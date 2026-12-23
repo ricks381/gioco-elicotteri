@@ -143,7 +143,7 @@ export class Filo {
       for (let giro = 0; giro < 2; giro++) {
         for (let j = 0; j < n - 1; j++) this.lega(giro ? n - 2 - j : j, giro ? n - 1 - j : j + 1, l, wn);
         // una corda spessa non fa spigoli: due nodi distanti due posti non si avvicinano troppo
-        for (let j = 0; j < n - 2; j++) this.allarga(j, j + 2, l * 1.25, wn);
+        for (let j = 0; j < n - 2; j++) this.allarga(j, j + 2, l * 1.6, wn);
       }
       if (libero) for (const g of legacci) this.trattieni(n - 1, g.p, g.lunga);
       for (let i = 1; i < n; i++) {
@@ -289,7 +289,7 @@ export class Filo {
     const d = Math.hypot(dx, dy, dz);
     const [pa, pb] = [peso(a), peso(b)];
     if (d >= minimo || d < 1e-6 || pa + pb === 0) return;
-    const e = ((d - minimo) / d / (pa + pb)) * 0.12;
+    const e = ((d - minimo) / d / (pa + pb)) * 0.25;
     x[ka]! += dx * e * pa;
     x[ka + 1]! += dy * e * pa;
     x[ka + 2]! += dz * e * pa;

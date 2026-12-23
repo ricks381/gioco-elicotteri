@@ -131,6 +131,7 @@ export class Corda {
     this.velocita = 0;
     if (l < 0.3) return this.raccogli();
     this.lunghezza = l;
+    this.mondo.aggiorna();
     const p = this.alto;
     p.y = Math.max(p.y - l, this.mondo.sotto(p.x, p.y, p.z, this.volo.corpo).quota + 0.15);
     this.liberaGancio(p, v3(this.volo.corpo.linvel()));

@@ -136,7 +136,7 @@ export class Imbraco {
             this.lega(x, i, i + 1, l, i === 0 ? 0 : 1, i + 1 === NODI - 1 ? (gancio ? 0 : 0.12) : 1);
           }
           // la fettuccia è un po' rigida: niente spigoli
-          for (let i = 0; i < NODI - 2; i++) this.allarga(x, i, i + 2, l * 1.15, i === 0 ? 0 : 1, i + 2 === NODI - 1 ? 0 : 1);
+          for (let i = 0; i < NODI - 2; i++) this.allarga(x, i, i + 2, l * 1.3, i === 0 ? 0 : 1, i + 2 === NODI - 1 ? 0 : 1);
           for (let i = 1; i < NODI - 1; i++) this.fuori(x, i * 3, RAGGIO);
         }
         if (!gancio) {

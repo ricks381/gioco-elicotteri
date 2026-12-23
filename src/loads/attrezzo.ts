@@ -3,7 +3,7 @@ import { CONFIG } from '../config';
 import { soffioRotore } from '../physics/carico';
 import type { Corda } from '../physics/corda';
 import { Filo } from '../physics/filo';
-import { gradino, insegui, limita } from '../physics/numeri';
+import { gradino, insegui, limita, mescola } from '../physics/numeri';
 import type { Pezzo } from './cortile';
 import { Funi } from './funi';
 import type { Modelli } from './modelli';
@@ -12,6 +12,8 @@ import type { Modelli } from './modelli';
 const CORPO = 0.52;
 /** Perno della sicura, visto dal gancio (come in tools/blender/oggetti.py). */
 const PERNO = new THREE.Vector3(0.024, 0.152, 0);
+/** A terra: quanto il peso sta più in alto della punta, e di quanto scende, coricato o in piedi, rispetto alla palla con cui il gancio urta. */
+const CORICATO = { pende: 0.2, scende: 0.1, inPiedi: 0.06 };
 const TINTA = new THREE.Color('#b9a679');
 const ACCIAIO = new THREE.Color('#8d9196');
 
@@ -108,7 +110,18 @@ export class Attrezzo {
       const asse = su.clone().normalize();
       const prua = c.volo.letture.prua;
       const base = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -prua);
+      // posato con la corda molle si corica su un fianco: tocca terra con il peso e con la punta
+      const steso = (1 - this.filo.tesa) * gradino(asse.y, 0.8, 0.35);
+      const piano = new THREE.Vector3(asse.x, 0, asse.z);
+      if (steso > 0 && piano.lengthSq() > 1e-4) {
+        asse.lerp(piano.normalize().setY(CORICATO.pende).normalize(), steso).normalize();
+      }
+      punta.y -= (1 - this.filo.tesa) * mescola(CORICATO.inPiedi, CORICATO.scende, steso);
       const meta = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), asse).multiply(base);
+      if (steso > 0) {
+        const z = new THREE.Vector3(0, 1, 0).addScaledVector(asse, -asse.y).normalize();
+        if (z.lengthSq() > 0.5) meta.slerp(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(asse.clone().cross(z), asse, z)), steso);
+      }
       if (dt > 0.2) this.giro.copy(meta);
       else this.giro.slerp(meta, 1 - Math.exp(-dt / 0.04));
       this.gancio.position.copy(punta);

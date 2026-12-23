@@ -95,6 +95,14 @@ export class MondoFisico {
     this.rapier.step();
   }
 
+  /** I raggi trovano gli oggetti appena spostati solo dopo un passo: ne fa uno di un milionesimo di secondo, che non muove nulla. */
+  aggiorna(): void {
+    const dt = this.rapier.timestep;
+    this.rapier.timestep = 1e-6;
+    this.rapier.step();
+    this.rapier.timestep = dt;
+  }
+
   libera(): void {
     this.rapier.free();
   }

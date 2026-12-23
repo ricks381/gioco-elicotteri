@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { attribute, color, faceDirection, float, max, mix, modelScale, normalMap, normalWorld, output, positionLocal, positionViewDirection, normalView, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { attribute, color, faceDirection, float, max, mix, modelScale, normalMap, normalWorld, output, positionLocal, positionView, positionViewDirection, normalView, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { CONFIG } from '../config';
 import { caso } from '../physics/numeri';
 import { MaterialeOpaco } from '../world/opaco';
@@ -11,6 +11,8 @@ export class Stato {
   /** Polvere e acqua accumulate, da 0 a 1 (le useranno sabbia e pioggia). */
   readonly polvere = uniform(0);
   readonly bagnato = uniform(0);
+  /** Dall'abitacolo si guarda con gli occhi del pilota: il suo busto, più vicino di così (metri), non si disegna. */
+  readonly busto = uniform(0);
   /** Spostamento, in metri, di mani e piedi dei piloti: cloche, collettivo, pedale destro e sinistro. */
   readonly arti = [0, 1, 2, 3].map(() => uniform(new THREE.Vector3())) as [Vettore, Vettore, Vettore, Vettore];
 }
@@ -133,6 +135,7 @@ function pilota(m: THREE.MeshStandardMaterial, stato: Stato): THREE.Material {
   const [a, b, c, d] = stato.arti;
   // la geometria è compressa: un'unità dei vertici non è un metro
   v.positionNode = positionLocal.add(a.mul(p.x).add(b.mul(p.y)).add(c.mul(p.z)).add(d.mul(p.w)).div(modelScale));
+  v.maskNode = positionView.length().greaterThan(stato.busto);
   const orm = texture(m.roughnessMap!, uv());
   v.colorNode = texture(m.map!, uv()).rgb.mul(mix(float(0.55), float(1), orm.r));
   v.roughnessNode = orm.g;

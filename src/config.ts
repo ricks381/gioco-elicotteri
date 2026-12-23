@@ -179,8 +179,8 @@ export const CONFIG = {
     /** Oltre questa velocità, in km/h, il portellone non si apre. */
     portelloneMassimo: 180,
     /** Ripiegamento, in gradi: quanto divergono dalla coda le pale davanti e dietro, quanto si alzano, quanto stanno di taglio. */
-    pale: { destra: { davanti: 6, dietro: 0.5 }, sinistra: { davanti: 4, dietro: -1.5 }, alzaDavanti: 2.6, alzaDietro: 0.6, taglio: 74 },
-    coda: 162,
+    pale: { destra: { davanti: 4, dietro: -2 }, sinistra: { davanti: 1.5, dietro: -5 }, alzaDavanti: 4, alzaDietro: 0.6, taglio: 74 },
+    coda: 154,
     semiali: 88,
     /** Di quanto scorre il portellone per chiudersi, in metri. */
     corsaPortellone: 1.04,
@@ -194,7 +194,7 @@ export const CONFIG = {
     lampi: 48,
     lampo: 0.11,
     /** Faro di atterraggio: forza, apertura in gradi, portata in metri, inclinazione verso il basso in gradi. */
-    faro: { forza: 26_000, apertura: 15, portata: 420, inclinazione: 24, alzaInVolo: 14 },
+    faro: { forza: 14_000, apertura: 15, portata: 420, inclinazione: 24, alzaInVolo: 14 },
     /** Luminosità degli strumenti dell'abitacolo. */
     strumenti: 1.6,
   },
@@ -205,6 +205,8 @@ export const CONFIG = {
     curiosi: 26,
     /** Secondi per girare la testa. */
     ritardo: 0.32,
+    /** Dall'abitacolo non si disegna il proprio busto, cioè il pilota più vicino di così, in metri. */
+    busto: 0.5,
   },
 
   /** Vernice, vetri e sporco degli elicotteri. */

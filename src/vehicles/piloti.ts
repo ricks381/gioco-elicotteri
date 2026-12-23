@@ -34,6 +34,7 @@ export class Piloti {
   inCabina(si: boolean): void {
     const t = this.teste[1];
     if (t) t.nodo.visible = !si;
+    this.stato.busto.value = si ? CONFIG.piloti.busto : 0;
   }
 
   anima(dt: number, g: Gesti): void {

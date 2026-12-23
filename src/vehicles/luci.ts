@@ -52,7 +52,7 @@ export class Luci {
       this.lampade.push({ tipo: l.tipo, ritardo: l.ritardo ?? 0, accesa, alone });
       if (l.tipo === 'faro') {
         // resta sempre nella scena, anche spento: aggiungerlo al volo farebbe ricompilare tutti i materiali
-        this.faro = new THREE.SpotLight(l.colore, 0, c.faro.portata, THREE.MathUtils.degToRad(c.faro.apertura), 0.55, 2);
+        this.faro = new THREE.SpotLight(l.colore, 0, c.faro.portata, THREE.MathUtils.degToRad(c.faro.apertura), 0.9, 2);
         nodo.add(this.faro, this.faro.target);
         this.faro.position.set(0, 0, 0);
         this.faro.target.position.set(0, 0, -10);
@@ -83,10 +83,16 @@ export class Luci {
         const n = l.alone.parent!;
         const verso = new THREE.Vector3(0, 0, -1).transformDirection(n.matrixWorld);
         const a = occhio.clone().sub(new THREE.Vector3().setFromMatrixPosition(n.matrixWorld)).normalize().dot(verso);
-        alone = THREE.MathUtils.smoothstep(a, 0.15, 0.95);
+        alone = THREE.MathUtils.smoothstep(a, 0.35, 0.97);
         l.alone.scale.setScalar(0.4 + 3.2 * alone * alone);
       }
       l.alone.visible = alone > 0.01;
+      if (l.alone.visible) {
+        // l'alone si sposta un poco verso l'occhio, altrimenti la fusoliera lo taglierebbe a metà
+        const n = l.alone.parent!;
+        const verso = n.worldToLocal(occhio.clone());
+        l.alone.position.copy(verso.setLength(Math.min(verso.length() * 0.5, Math.max(0.3, l.alone.scale.x * 0.6))));
+      }
     }
     if (this.perno) {
       // spento sta chiuso contro la pancia; acceso guarda il suolo, e in velocità più avanti

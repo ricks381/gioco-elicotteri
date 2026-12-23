@@ -191,7 +191,8 @@ export class Cruscotto {
     }
     g.font = `500 ${Math.round(l * 0.07)}px -apple-system, "Helvetica Neue", Arial, sans-serif`;
     g.fillStyle = '#aab0ab';
-    g.fillText(nome, c, c + l * 0.17);
+    // il nome sta nella metà alta: in basso c'è il numero esatto
+    g.fillText(nome, c, c - l * 0.15);
   }
 
   private lancetta(q: Quadro, a: number, lunga: number, larga: number, colore = BIANCO): void {
@@ -245,14 +246,14 @@ export class Cruscotto {
     this.bussola(d);
     const Q = QUADRI;
     this.lancetta(Q.velocita, this.angolo(limita(d.velocita, 0, 350), 0, 350), 0.37, 4);
-    if (vivo) this.numero(Q.velocita, d.velocita.toFixed(0), 106, 172, 24, VERDE);
+    if (vivo) this.numero(Q.velocita, d.velocita.toFixed(0), 106, 150, 24, VERDE);
     // quota: lancetta lunga = metri dentro il centinaio di mille, corta = migliaia
     const q = Math.max(0, d.quota);
     this.lancetta(Q.quota, (q / 10_000) * TAU, 0.22, 6);
     this.lancetta(Q.quota, ((q % 1000) / 1000) * TAU, 0.38, 3.6);
-    if (vivo) this.numero(Q.quota, q.toFixed(0), 106, 172, 24, VERDE);
+    if (vivo) this.numero(Q.quota, q.toFixed(0), 106, 150, 24, VERDE);
     this.lancetta(Q.altezza, this.angolo(limita(d.altezza, 0, 104), 0, 100), 0.37, 4, d.altezza > 100 ? '#6d726e' : BIANCO);
-    if (vivo) this.numero(Q.altezza, d.altezza > 999 ? '---' : d.altezza.toFixed(d.altezza < 9.5 ? 1 : 0), 106, 172, 24, d.altezza < 10 ? GIALLO : VERDE);
+    if (vivo) this.numero(Q.altezza, d.altezza > 999 ? '---' : d.altezza.toFixed(d.altezza < 9.5 ? 1 : 0), 106, 150, 24, d.altezza < 10 ? GIALLO : VERDE);
     this.lancetta(Q.verticale, this.angolo(limita(d.verticale, -10.5, 10.5), -10, 10, 0.86, this.inizio(0.86, Math.PI)), 0.37, 4);
     const ore = new Date();
     this.lancetta(Q.orologio, ((ore.getHours() % 12) / 12 + ore.getMinutes() / 720) * TAU, 0.24, 4);

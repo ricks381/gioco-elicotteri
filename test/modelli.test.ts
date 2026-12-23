@@ -6,11 +6,14 @@ import { MeshoptDecoder } from 'meshoptimizer';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ELICOTTERI, type IdElicottero } from '../src/vehicles/dati';
 
-const triangoliAttesi: Record<IdElicottero, number> = { seahawk: 63968, ch47: 15386 };
+/** Triangoli dell'originale: la copia di gioco non deve averne persi. */
+const originali: Record<IdElicottero, number> = { seahawk: 63968, ch47: 15386 };
+const LIMITE = 90_000;
 
 describe.each(Object.keys(ELICOTTERI) as IdElicottero[])('modello di gioco %s', (id) => {
   const nodi = new Map<string, Nodo>();
-  let triangoli = 0;
+  /** Triangoli del modello completo e delle due versioni leggere. */
+  const triangoli = [0, 0, 0];
   let radice: Nodo;
   beforeAll(async () => {
     await MeshoptDecoder.ready;
@@ -19,11 +22,33 @@ describe.each(Object.keys(ELICOTTERI) as IdElicottero[])('modello di gioco %s', 
     radice = doc.getRoot().listScenes()[0]!.listChildren()[0]!;
     for (const n of doc.getRoot().listNodes()) {
       nodi.set(n.getName(), n);
-      for (const p of n.getMesh()?.listPrimitives() ?? []) triangoli += p.getIndices()!.getCount() / 3;
+      const livello = Number(/_lod(\d)$/.exec(n.getName())?.[1] ?? 0);
+      for (const p of n.getMesh()?.listPrimitives() ?? []) triangoli[livello]! += p.getIndices()!.getCount() / 3;
     }
   });
 
-  it('non ha perso triangoli rispetto all\'originale', () => expect(triangoli).toBe(triangoliAttesi[id]));
+  it('non ha perso triangoli rispetto all\'originale e sta nei limiti', () => {
+    expect(triangoli[0]).toBeGreaterThanOrEqual(originali[id]);
+    expect(triangoli[0]).toBeLessThanOrEqual(LIMITE);
+  });
+
+  it.runIf(id === 'seahawk')('ha le versioni leggere per quando è lontano', () => {
+    expect(triangoli[1]! / triangoli[0]!).toBeLessThan(0.5);
+    expect(triangoli[2]! / triangoli[0]!).toBeLessThan(0.15);
+    expect(triangoli[2]).toBeGreaterThan(3000);
+  });
+
+  it.runIf(id === 'seahawk')('ha tutti i punti di riferimento e le luci', () => {
+    for (const n of ['punto_gancio', 'punto_verricello', 'cam_pilota', 'cam_gancio', 'luce_rossa', 'luce_verde', 'luce_bianca', 'luce_anticoll_1', 'luce_anticoll_2', 'luce_faro', 'imbracatura', 'gancio_verricello']) expect(nodi.has(n), n).toBe(true);
+    const x = (n: string) => nodi.get(n)!.getWorldTranslation()[0];
+    // rosso a sinistra, verde a destra, come su ogni aereo; rotore di coda e verricello a destra
+    expect(x('luce_rossa')).toBeLessThan(-0.9);
+    expect(x('luce_verde')).toBeGreaterThan(0.9);
+    expect(x('mozzo_coda')).toBeGreaterThan(0.2);
+    expect(x('punto_verricello')).toBeGreaterThan(1.1);
+    const occhi = nodi.get('cam_pilota')!.getWorldTranslation();
+    ELICOTTERI[id].volo.occhi.forEach((v, i) => expect(Math.abs(v - occhi[i]!)).toBeLessThan(0.12));
+  });
 
   it('contiene tutte le parti mobili dichiarate nel gioco', () => {
     for (const gruppo of ELICOTTERI[id].parti) for (const nome of gruppo.nodi) expect(nodi.has(nome), nome).toBe(true);
@@ -33,8 +58,10 @@ describe.each(Object.keys(ELICOTTERI) as IdElicottero[])('modello di gioco %s', 
     const b = getBounds(radice);
     expect(b.min[1]!).toBeCloseTo(ELICOTTERI[id].suolo, 1);
     const f = getBounds(nodi.get('corpo')!);
-    expect(f.max[2]! - f.min[2]!).toBeGreaterThan(ELICOTTERI[id].reale.lunghezzaFusoliera - 1.2);
-    expect(f.max[2]! - f.min[2]!).toBeLessThan(ELICOTTERI[id].reale.lunghezzaFusoliera + 1.2);
+    // la coda del Seahawk è un pezzo a parte: si ripiega
+    const fine = nodi.has('coda_pieghevole') ? getBounds(nodi.get('coda_pieghevole')!).max[2]! : f.max[2]!;
+    expect(fine - f.min[2]!).toBeGreaterThan(ELICOTTERI[id].reale.lunghezzaFusoliera - 1.2);
+    expect(fine - f.min[2]!).toBeLessThan(ELICOTTERI[id].reale.lunghezzaFusoliera + 1.2);
   });
 
   it('ha il muso verso -Z: il rotore di coda / la rampa stanno dietro', () => {

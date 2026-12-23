@@ -20,13 +20,13 @@ describe('spostamento della telecamera', () => {
 
   it.each(['seahawk', 'ch47'] as const)('non attraversa mai la fusoliera: %s', (id) => {
     const inizio = { posizione: new Vector3(-0.62, 0.17, -0.77).normalize().multiplyScalar(26).add(new Vector3(0, 2, 0)), bersaglio: new Vector3(0, 2, 0) };
-    // la cloche sta dentro l'abitacolo: lì bisogna entrare per forza
-    const viste = [inizio, ...ELICOTTERI[id].parti.filter((g) => g.nome !== 'Cloche e collettivo').map(sguardo)];
+    // le leve stanno dentro l'abitacolo: lì bisogna entrare per forza
+    const viste = [inizio, ...ELICOTTERI[id].parti.filter((g) => !g.nome.startsWith('Cloche')).map(sguardo)];
     const { da: primo, alto } = PROFILO[id];
     for (const da of viste) for (const a of viste) for (let i = 0; i <= 60; i++) {
       const { posizione: p } = tragitto(da, a, i / 60);
       const tetto = alto[Math.round(p.z) - primo] ?? 0;
-      expect(Math.abs(p.x) < (p.z > 6 && id === 'seahawk' ? 0.6 : 1.9) && p.y < tetto, `${p.toArray().map((x) => x.toFixed(1))}`).toBe(false);
+      expect(Math.abs(p.x) < (p.z > 6 && id === 'seahawk' ? 0.6 : 1.9) && p.y < tetto, `${p.toArray().map((x) => x.toFixed(1))} da ${da.posizione.toArray()} a ${a.posizione.toArray()}`).toBe(false);
     }
   });
 });

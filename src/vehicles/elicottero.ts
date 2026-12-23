@@ -197,6 +197,7 @@ export class Elicottero {
       this.gira(`pedale_${n}_dx`, new THREE.Euler(-0.3 * pedali, 0, 0));
       this.gira(`pedale_${n}_sx`, new THREE.Euler(0.3 * pedali, 0, 0));
     }
+    this.piloti.presenti = !volo.vuoto;
     this.piloti.anima(dt, {
       cloche: new THREE.Quaternion().setFromEuler(cloche),
       collettivo: new THREE.Quaternion().setFromEuler(collettivo),

@@ -179,11 +179,17 @@ export class Volo {
   }
   private codaVia = false;
 
+  /** Pende dal gancio dell'altro elicottero, o ci è appena stato: nessuno a bordo, motore spento, corpo libero di muoversi. */
+  trasportato = false;
+  /** Equipaggio sceso: succede quando viene trasportato, e dura finché qualcuno riprende i comandi. */
+  vuoto = false;
+
   /** Chili di chi è stato portato a bordo. */
   passeggeri = 0;
 
   /** Massa totale in chilogrammi. */
   get massa(): number {
+    if (this.trasportato) return this.dati.reale.pesoVuoto;
     return this.dati.reale.pesoVuoto + this.carattere.equipaggio + this.carburante + this.passeggeri;
   }
 
@@ -224,8 +230,8 @@ export class Volo {
     this.corpo.setRotation(new Quaternion().setFromEuler(new Euler(inclina, -prua, 0, 'YXZ')), true);
     this.corpo.setLinvel({ x: 0, y: 0, z: 0 }, true);
     this.corpo.setAngvel({ x: 0, y: 0, z: 0 }, true);
-    if (this.parcheggiato) this.parcheggia(false);
-    this.distrutto = false;
+    if (this.parcheggiato || this.trasportato) this.parcheggia(false);
+    this.distrutto = this.vuoto = false;
     this.carburante = this.carattere.carburante;
     this.motore.salute = 1;
     this.motore.stato = 'spento';
@@ -302,10 +308,31 @@ export class Volo {
 
   /** Lascia l'elicottero dov'è, con il motore che si spegne, oppure riprende i comandi. */
   parcheggia(si: boolean): void {
+    this.trasportato = false;
+    if (!si) this.vuoto = false;
     this.parcheggiato = si;
     this.corpo.setBodyType(si ? RAPIER.RigidBodyType.Fixed : RAPIER.RigidBodyType.Dynamic, true);
     if (si) this.motore.spegni();
     Object.assign(this.comandi, comandiFermi());
+  }
+
+  /** Diventa un carico, oppure torna parcheggiato dov'è. */
+  trasporta(si: boolean): void {
+    this.parcheggia(!si);
+    this.vuoto = true;
+    this.motore.spegni();
+    this.trasportato = si;
+    this.pesa();
+  }
+
+  /** Metri tra un punto e la fusoliera. */
+  distanza(p: Vector3): number {
+    let vicino = Infinity;
+    for (const s of this.scafo) {
+      const t = s.isEnabled() ? s.projectPoint(p, true) : null;
+      if (t) vicino = Math.min(vicino, Math.hypot(t.point.x - p.x, t.point.y - p.y, t.point.z - p.z));
+    }
+    return vicino;
   }
 
   /** Calcola e applica le forze. Poi va fatto avanzare il mondo e chiamato `dopo`. */

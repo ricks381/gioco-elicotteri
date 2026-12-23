@@ -156,6 +156,7 @@ export class Squadra {
   private animaAddetto(k: number, dt: number): void {
     const s = this.soccorso;
     const f = this.figure.addetto;
+    f.nodo.visible = !s.volo.vuoto;
     const vera = s.addettoPrima + (s.addetto - s.addettoPrima) * k;
     this.tappa = dt > 0.2 ? vera : insegui(this.tappa, vera, 0.16, dt);
     const { p, prua } = lungo(ADDETTO, this.tappa);

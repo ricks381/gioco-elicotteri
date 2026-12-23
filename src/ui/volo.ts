@@ -258,7 +258,7 @@ export class InterfacciaVolo {
   private suggerisci(s: Sessione): void {
     const c = CONSIGLI[this.consiglio];
     let testo = '';
-    if (c && !s.volo.distrutto && s.volo.motore.stato === 'acceso' && (c.quando?.(s) ?? true)) {
+    if (c && !s.volo.distrutto && s.volo.motore.stato === 'acceso' && (c.quando?.(s) ?? true) && !s.operazioni.alVerricello) {
       if (c.fatto(s)) {
         this.consiglio++;
         try {

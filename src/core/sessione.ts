@@ -57,6 +57,9 @@ export class Sessione {
     this.operazioni = new Operazioni(mondo, this.voli, cortile);
     this.operazioni.alEvento = (e) => this.evento(e);
     this.operazioni.alSoccorso = (e) => this.soccorso(e);
+    const { trasporti } = this.operazioni;
+    trasporti.get('ch47')!.motivo = () => 'Il Chinook pesa più di 11 tonnellate: qui nessuno può sollevarlo';
+    trasporti.get('seahawk')!.motivo = () => (elicotteri.get('seahawk')!.impianti.pieghe.t === 1 ? null : 'Prima ripiega pale e coda del Seahawk, dal suo pannello');
     motore.scena.add(this.operazioni.gruppo);
     for (const id of this.voli.keys()) this.posto(id);
     this.applicaImpostazioni();
@@ -135,6 +138,9 @@ export class Sessione {
     this.operazioni.attiva(id);
     this.attivo = id;
     const v = this.volo;
+    // trasportato e finito male: si riparte dal suo posto
+    const dritto = new THREE.Vector3(0, 1, 0).applyQuaternion(v.adesso.rotazione).y;
+    if (v.distrutto || dritto < 0.85) this.posto(id);
     v.parcheggia(false);
     v.controllo.modalita = this.impostazioni.modalita;
     v.controllo.azzera();
@@ -198,6 +204,11 @@ export class Sessione {
     this.fermo = v.letture.suolo < 0.5 && v.letture.appoggio > 0.5 ? this.fermo + dt : 0;
     if (this.rifornisce) v.carburante = Math.min(v.carattere.carburante, v.carburante + CONFIG.volo.rifornimento * dt);
     for (const e of v.eventi.splice(0)) this.evento(e);
+    for (const altro of this.voli.values()) {
+      if (altro === v) continue;
+      // l'altro elicottero si fa sentire solo se, appeso o lasciato cadere, prende un colpo
+      for (const e of altro.eventi.splice(0)) if (e.tipo === 'incidente') this.avvisa({ testo: `${altro.dati.nome} distrutto. Con Riparti dalla base torna intero`, tono: 'grave', dura: 6 });
+    }
     this.confini(dt);
     if (this.dopoIncidente !== null) {
       this.dopoIncidente += dt;

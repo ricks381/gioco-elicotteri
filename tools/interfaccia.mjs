@@ -1,5 +1,5 @@
 // Prova l'interfaccia con tocchi simulati su uno schermo da iPad e salva gli screenshot.
-// Uso: npm run build && node tools/interfaccia.mjs [cartella] [menu | volo | scelte | impianti | rampa | corda]
+// Uso: npm run build && node tools/interfaccia.mjs [cartella] [menu | volo | scelte | impianti | rampa | corda | soccorso]
 import { mkdirSync } from 'node:fs';
 import { apri, IPAD } from './browser.mjs';
 
@@ -460,7 +460,7 @@ async function provaCorda() {
     await vivi(1);
     const alta = (await volo()).corda;
     verifica('la corda si recupera mentre la leva fa salire', alta.lunghezza < l0 - 1.5 && alta.altezza > 3, `${l0.toFixed(1)} -> ${alta.lunghezza.toFixed(1)} m, cassa a ${alta.altezza.toFixed(1)} m`);
-    verifica('strumenti della corda', /oscilla/.test(await testo('.corda')) && /500 kg.*max 2\.?700 kg/.test(await testo('.corda')), await testo('.corda'));
+    verifica('strumenti della corda', /oscilla/.test(await testo('.corda')) && /max 2\.?700 kg.*500 kg/.test(await testo('.corda')), await testo('.corda'));
     await foto('corda_appesa');
     await tocca('Ingrandisci la vista dal gancio');
     await vivi(0.1);
@@ -487,7 +487,76 @@ async function provaCorda() {
   }
 }
 
-const prove = { menu: provaMenu, volo: provaVolo, scelte: provaScelte, impianti: provaImpianti, rampa: provaRampa, corda: provaCorda };
+// --- verricello: recupero di una persona, tutto con le dita
+async function provaSoccorso() {
+  const { b, p, tocca, foto, verifica } = await banco('soccorso');
+  const vivi = (secondi) => p.evaluate((s) => window.__sim.vivi(s, { disegna: false }), secondi);
+  const volo = () => p.evaluate(() => window.__sim.stato().volo);
+  const testo = (s) => p.$eval(s, (e) => (e.hidden ? '' : e.innerText.replace(/\s+/g, ' ')));
+  try {
+    await b.vai('heli=seahawk&pos=-119.3,62.3&alt=15&hdg=0');
+    await p.waitForFunction(() => window.__sim.stato().volo, null, { timeout: 60_000 });
+    await p.evaluate(() => window.__sim.imposta({ risoluzione: 0.6 }));
+    await p.evaluate(() => window.__sim.gioco.arruolata);
+    const soccorso = () => p.evaluate(() => {
+      const r = window.__sim.gioco.sessione.operazioni.soccorso;
+      return { fase: r.fase, pronto: r.pronto, attivo: r.attivo, salva: r.salva, lunga: r.corda.lunghezza };
+    });
+    const finche = async (f, massimo) => {
+      for (let t = 0; t < massimo; t += 1.5) {
+        if (f(await soccorso(), await volo())) return true;
+        await vivi(1.5);
+      }
+      return false;
+    };
+    await tocca('Hovering');
+    await tocca('Motore ed elicottero');
+    await tocca('Usa il verricello');
+    await vivi(0.5);
+    await tocca('Gancio');
+    verifica('prima che l\'addetto sia pronto il cavo non scende', (await soccorso()).lunga === 0);
+    verifica('la squadra si prepara', await finche((r) => r.pronto, 9));
+    verifica('indica dove si trova la persona', /Persona da soccorrere/.test(await testo('.etichetta')), await testo('.etichetta'));
+    await foto('soccorso_pronto');
+    await tocca('Motore ed elicottero');
+    verifica('col verricello in uso il portellone non si chiude dal pannello', !(await p.isVisible('text=Chiudi portellone')) && (await p.isVisible('text=Torna al gancio')));
+    await tocca('Motore ed elicottero');
+    await tocca('Gancio');
+    verifica('il cavo scende fino alla persona', await finche((r, v) => v.corda.vicino === 'Persona', 15));
+    await vivi(1.5);
+    verifica('nome e peso della persona', /Persona\s*80 kg/.test(await testo('.etichetta')), await testo('.etichetta'));
+    await foto('soccorso_vicino');
+    await tocca('Gancio');
+    await vivi(1.5);
+    verifica('un tocco la aggancia', (await soccorso()).fase === 'cavo');
+    verifica('il pulsante propone di portarla a bordo', /Porta a bordo/.test(await testo('.gancio')), await testo('.gancio'));
+    await tocca('Gancio');
+    await vivi(3);
+    await foto('soccorso_sale');
+    verifica('sale a bordo da sola', await finche((r) => r.fase === 'bordo', 18));
+    await vivi(0.3);
+    await foto('soccorso_bordo');
+    await p.evaluate(() => {
+      const v = window.__sim.gioco.sessione.volo;
+      v.comandi.hovering = false;
+      v.riparti({ x: 0, z: 0 });
+    });
+    await vivi(2.5);
+    await tocca('Motore ed elicottero');
+    await tocca('Fai scendere la persona');
+    verifica('a terra scende', await finche((r) => r.fase === 'terra' && r.salva, 9), JSON.stringify(await soccorso()));
+    await vivi(0.3);
+    await foto('soccorso_salva');
+    await tocca('Motore ed elicottero');
+    await tocca('Torna al gancio');
+    verifica('si torna al gancio dei carichi', await finche((r) => !r.attivo, 5));
+    verifica('nessun errore in console', b.errori.length === 0, b.errori.join(' | '));
+  } finally {
+    await b.chiudi();
+  }
+}
+
+const prove = { menu: provaMenu, volo: provaVolo, scelte: provaScelte, impianti: provaImpianti, rampa: provaRampa, corda: provaCorda, soccorso: provaSoccorso };
 const finite = await Promise.allSettled(Object.entries(prove).filter(([n]) => !solo || n === solo).map(([, f]) => f()));
 for (const f of finite) if (f.status === 'rejected') (esiti.push(false), console.log('NO ', f.reason.message));
 if (esiti.includes(false)) process.exitCode = 1;

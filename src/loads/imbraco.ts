@@ -32,7 +32,7 @@ export class Imbraco {
   private quieto = 0;
   private readonly basso: number;
 
-  constructor(private readonly dati: DatiCarico) {
+  constructor(private readonly dati: Pick<DatiCarico, 'scafo' | 'punti' | 'apice'>) {
     this.basso = RAGGIO;
     const apice = new Vector3(0, dati.apice, 0);
     this.tiranti = dati.punti.map((p) => {

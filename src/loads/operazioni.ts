@@ -1,15 +1,17 @@
 import * as THREE from 'three/webgpu';
 import { CONFIG } from '../config';
-import { Carico, type Agganciabile } from '../physics/carico';
+import { Carico, type Agganciabile, type PosaCarico } from '../physics/carico';
 import { Corda } from '../physics/corda';
 import type { MondoFisico } from '../physics/mondo';
 import type { Volo } from '../physics/volo';
-import type { IdElicottero } from '../vehicles/dati';
+import type { IdElicottero, Punto } from '../vehicles/dati';
 import type { Elicottero } from '../vehicles/elicottero';
+import { Trasporto } from '../physics/trasporto';
 import { Attrezzo } from './attrezzo';
+import { Cinghie, type DatiImbraco } from './cinghie';
 import type { Cortile, Pezzo } from './cortile';
 import type { IdCarico } from './dati';
-import { vistoDa } from './imbraco';
+import { vistoDa, type Imbraco } from './imbraco';
 import { postoIniziale } from './posti';
 import { Soccorso, type EventoSoccorso } from './soccorso';
 import { Squadra } from './squadra';
@@ -31,7 +33,11 @@ export class Operazioni {
   /** Lunghezza a cui la corda si ferma da sola quando il gancio si cala con un tocco. */
   private calaFino: number | null = null;
   private lenta = 0;
+  private daPosare = false;
   private segnalato: Pezzo | null = null;
+  /** I due elicotteri visti come carichi: il Chinook può portare via il Seahawk ripiegato. */
+  readonly trasporti: ReadonlyMap<IdElicottero, Trasporto>;
+  private readonly cinghie: Cinghie<DatiImbraco>;
   /** Verricello con le sue persone: c'è appena il loro modello è scaricato. */
   soccorso: Soccorso | null = null;
   squadra: Squadra | null = null;
@@ -48,6 +54,18 @@ export class Operazioni {
     });
     this.attrezzi = new Map([...voli].map(([id, v]) => [id, new Attrezzo(new Corda(mondo, v, 'gancio'), cortile.modelli)]));
     for (const a of this.attrezzi.values()) this.gruppo.add(a.gruppo);
+    const seahawk = voli.get('seahawk')!;
+    const { punti, apice } = CONFIG.trasporto;
+    // la testa del rotore è una scatola in più, su cui le cinghie si appoggiano
+    const scafo = [...seahawk.dati.volo.scafo.filter((s) => !s.coda), { centro: [0, 1.6, -0.05] as const, mezzi: [0.36, 0.42, 0.36] as const }].map((s) => ({ centro: [...s.centro] as Punto, mezzi: [...s.mezzi] as Punto }));
+    this.cinghie = new Cinghie({ massa: seahawk.dati.reale.pesoVuoto, scafo, imbraco: 'cinghie', punti, apice }, { posizione: new THREE.Vector3(), rotazione: new THREE.Quaternion() });
+    this.trasporti = new Map([...voli].map(([id, v]) => [id, new Trasporto(mondo, v, apice, id === 'seahawk' ? this.cinghie.imbraco.anello.clone() : new THREE.Vector3(0, 2.6, 0))]));
+  }
+
+  /** Il Seahawk, mentre pende dal Chinook o si sta ancora posando. */
+  private get trasportato(): Trasporto | null {
+    const t = this.trasporti.get('seahawk')!;
+    return t.volo.trasportato ? t : null;
   }
 
   private posa(p: Pezzo, c: Carico): void {
@@ -136,7 +154,7 @@ export class Operazioni {
   aggancia(): boolean {
     const c = this.corda;
     this.calaFino = null;
-    return c.vicino !== null && c.attacca(c.vicino);
+    return c.vicino !== null && !c.vicino.impedimento && c.attacca(c.vicino);
   }
 
   sgancia(): void {
@@ -237,13 +255,26 @@ export class Operazioni {
   /** Da chiamare dopo il passo del mondo e degli elicotteri. */
   dopo(dt: number): void {
     for (const o of this.oggetti) o.carico.dopo(dt);
+    for (const t of this.trasporti.values()) t.dopo(dt);
     for (const a of this.attrezzi.values()) a.corda.dopo(dt);
     this.soccorso?.dopo(dt);
     this.squadra?.passo(dt);
     const c = this.corda;
     const appeso = this.appeso;
-    const legacci = appeso ? appeso.pezzo.imbraco.tiranti.map((t) => ({ p: this.nelMondo(appeso.carico, t.punto), lunga: t.lunga })) : null;
+    const portato = this.trasportato;
+    const lega = (i: Imbraco, posa: PosaCarico) => i.tiranti.map((t) => ({ p: this.nelMondo(posa, t.punto), lunga: t.lunga }));
+    const legacci = appeso ? lega(appeso.pezzo.imbraco, appeso.carico.adesso) : portato?.corda ? lega(this.cinghie.imbraco, portato.volo.adesso) : null;
     this.attrezzi.get(this.attivo)!.passo(dt, legacci);
+    if (portato) {
+      const { posizione, rotazione } = portato.volo.adesso;
+      this.cinghie.imbraco.sveglia();
+      this.cinghie.imbraco.passo(dt, portato.corda ? vistoDa(this.attrezzo.punta, posizione, rotazione) : null, new THREE.Vector3(0, -1, 0).applyQuaternion(rotazione.clone().invert()));
+      this.daPosare = true;
+    } else if (this.daPosare) {
+      // sfilate le cinghie, sono pronte per la prossima volta
+      this.daPosare = false;
+      this.cinghie.imbraco.posa();
+    }
     if (c.carico) {
       const era = this.lenta;
       this.lenta = c.tensione > c.carico.massa * 2 ? 0 : this.lenta + dt;
@@ -273,8 +304,8 @@ export class Operazioni {
     }
   }
 
-  private nelMondo(k: Carico, p: THREE.Vector3): THREE.Vector3 {
-    return p.clone().applyQuaternion(k.adesso.rotazione).add(k.adesso.posizione);
+  private nelMondo(k: PosaCarico, p: THREE.Vector3): THREE.Vector3 {
+    return p.clone().applyQuaternion(k.rotazione).add(k.posizione);
   }
 
   /** Posizioni interpolate, contorno dell'oggetto a portata, corde e cinghie. */
@@ -294,7 +325,13 @@ export class Operazioni {
       vicino?.segnala(true);
       this.segnalato = vicino;
     }
-    const vivi = this.oggetti.filter((o) => o.pezzo.vivo).map((o) => ({ pezzo: o.pezzo, appeso: o === appeso }));
+    const vivi: { pezzo: Pick<Pezzo, 'linee'>; appeso: boolean }[] = this.oggetti.filter((o) => o.pezzo.vivo).map((o) => ({ pezzo: o.pezzo, appeso: o === appeso }));
+    const portato = this.trasportato;
+    if (portato) {
+      const { prima, adesso } = portato.volo;
+      this.cinghie.posto = { posizione: new THREE.Vector3().lerpVectors(prima.posizione, adesso.posizione, k), rotazione: new THREE.Quaternion().slerpQuaternions(prima.rotazione, adesso.rotazione, k) };
+      vivi.push({ pezzo: this.cinghie, appeso: portato.corda !== null });
+    }
     const suo = this.attrezzi.get(this.attivo);
     for (const a of this.attrezzi.values()) a.anima(k, dt, a === suo ? vivi : []);
     this.squadra?.anima(k, dt);

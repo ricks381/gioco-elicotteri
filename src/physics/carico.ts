@@ -15,6 +15,8 @@ export interface Agganciabile {
   readonly corpo: RAPIER.RigidBody;
   /** È una persona: la prende solo il verricello, e il gancio dei carichi non la vede. */
   readonly persona?: boolean;
+  /** Perché adesso non si può agganciare: è il messaggio per il pilota. */
+  readonly impedimento?: string | null;
   /** Punto in cui le cinghie si riuniscono sul gancio, rispetto all'oggetto. */
   readonly apice: Vector3;
   /** Dove il gancio va a prendere le cinghie quando l'oggetto è posato, rispetto all'oggetto. Se manca, l'apice. */

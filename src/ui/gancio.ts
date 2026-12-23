@@ -145,7 +145,8 @@ export class ComandiGancio {
       suona('tocco');
       this.avvisa({ testo: `${o.alVerricello ? 'Il cavo' : 'Il gancio'} scende. Con le frecce lo regoli`, tono: 'normale' });
     } else if (c.vicino) {
-      if (!o.aggancia()) this.avvisa({ testo: 'La corda non arriva: scendi un po’', tono: 'attenzione' });
+      if (c.vicino.impedimento) this.avvisa({ testo: c.vicino.impedimento, tono: 'attenzione', dura: 5 });
+      else if (!o.aggancia()) this.avvisa({ testo: 'La corda non arriva: scendi un po’', tono: 'attenzione' });
     } else {
       suona('tocco');
       this.avvisa({ testo: o.alVerricello ? `Nessuno a portata: porta il gancio entro ${numero(CONFIG.corda.portata, 1)} m dalla persona` : o.fissoVicino ? 'Questo è fisso a terra: non si può sollevare' : `Niente a portata: porta il gancio entro ${numero(CONFIG.corda.portata, 1)} m da un oggetto`, tono: 'attenzione', dura: 3.5 });
@@ -156,7 +157,7 @@ export class ComandiGancio {
   aggiorna(s: Sessione): void {
     const { operazioni: o } = s;
     const c = o.corda;
-    const [stato, testo] = c.presa ? ['prende', 'Aggancio…'] : c.carico?.persona ? (o.staSalendo ? ['prende', 'Sale a bordo…'] : ['pronto', 'Porta a bordo']) : c.carico ? ['carico', 'Sgancia'] : c.riposto ? ['', o.alVerricello ? 'Cala cavo' : 'Cala gancio'] : c.vicino ? ['pronto', 'Aggancia'] : ['', 'Aggancia'];
+    const [stato, testo] = c.presa ? ['prende', 'Aggancio…'] : c.carico?.persona ? (o.staSalendo ? ['prende', 'Sale…'] : ['pronto', 'Porta a bordo']) : c.carico ? ['carico', 'Sgancia'] : c.riposto ? ['', o.alVerricello ? 'Cala cavo' : 'Cala gancio'] : c.vicino ? ['pronto', 'Aggancia'] : ['', 'Aggancia'];
     if (this.gancio.dataset.stato !== stato) this.gancio.dataset.stato = stato;
     if (this.scritta.textContent !== testo) this.scritta.textContent = testo;
 
@@ -176,7 +177,10 @@ export class ComandiGancio {
       if (kg.textContent !== peso) kg.textContent = peso;
       this.nome.dataset.tono = troppo ? 'grave' : '';
       // sotto l'oggetto, così non copre né lui né il gancio
-      this.nome.style.transform = `translate(${(((p.x + 1) / 2) * innerWidth).toFixed(1)}px, ${(((1 - p.y) / 2) * innerHeight + 26).toFixed(1)}px) translate(-50%, 0)`;
+      const x = ((p.x + 1) / 2) * innerWidth;
+      const y = ((1 - p.y) / 2) * innerHeight;
+      // in fondo allo schermo ci sono gli strumenti: lì il nome si mette di fianco
+      this.nome.style.transform = y + 80 > innerHeight - 120 ? `translate(${(x + 34).toFixed(1)}px, ${Math.min(y - 16, innerHeight - 175).toFixed(1)}px)` : `translate(${x.toFixed(1)}px, ${(y + 26).toFixed(1)}px) translate(-50%, 0)`;
     }
     this.vista(s);
   }

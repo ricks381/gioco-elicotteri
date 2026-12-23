@@ -45,8 +45,10 @@ export class Riquadro {
     camera.lookAt(corda.riposto ? da.clone().setY(da.y - 10) : gancio);
     camera.up.set(0, 1, 0);
     const giu = Math.max(1, da.y - gancio.y + (corda.carico ? corda.carico.apice.y * 0.6 : 0));
-    const largo = corda.carico ? 6.5 : 3.2;
-    return limita(THREE.MathUtils.radToDeg(2 * Math.atan((largo + giu * 0.12) / giu)) * zoom, 14, 74);
+    // una persona è piccola: al verricello si stringe di più
+    const cavo = corda.tipo === 'verricello';
+    const largo = cavo ? 1.5 : corda.carico ? 6.5 : 3.2;
+    return limita(THREE.MathUtils.radToDeg(2 * Math.atan((largo + giu * (cavo ? 0.05 : 0.12)) / giu)) * zoom, cavo ? 5 : 14, 74);
   }
 
   /** Prima del disegno grande. Vero se ha disegnato anche la vista piccola. */

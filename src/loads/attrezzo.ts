@@ -88,7 +88,7 @@ export class Attrezzo {
   }
 
   /** Disegna corda, gancio e cinghie dell'oggetto appeso o ancora in movimento. */
-  anima(k: number, dt: number, vivi: readonly { pezzo: Pezzo; appeso: boolean }[]): void {
+  anima(k: number, dt: number, vivi: readonly { pezzo: Pick<Pezzo, 'linee'>; appeso: boolean }[]): void {
     const c = this.corda;
     this.gruppo.visible = !c.riposto || vivi.length > 0;
     if (!this.gruppo.visible) return;

@@ -161,6 +161,11 @@ export const CONFIG = {
     dettaglio: 16,
     lontano: 60,
   },
+  /** Il Seahawk ripiegato appeso al Chinook: le cinghie si legano alla testa del rotore, come nei recuperi veri, e si riuniscono sul gancio a `apice` metri. Rispetto all'elicottero. */
+  trasporto: {
+    punti: [[0.3, 2.06, -0.35], [-0.3, 2.06, -0.35], [0.3, 2.06, 0.25], [-0.3, 2.06, 0.25]] as [number, number, number][],
+    apice: 5.2,
+  },
   carichi: {
     /** Quanto il soffio del rotore spinge i carichi vicini (1 = vero). */
     soffio: 1,

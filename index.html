@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <title>Elicotteri: Seahawk e Chinook</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="description" content="Simulatore di elicotteri per iPad" />
+    <meta name="theme-color" content="#12181d" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Elicotteri" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="%BASE_URL%icone/icona-192.png" />
+    <link rel="apple-touch-icon" href="%BASE_URL%icone/icona-180.png" />
+  </head>
+  <body>
+    <canvas id="gioco"></canvas>
+    <div class="avvio" role="status">
+      <p>Preparo gli elicotteri…</p>
+      <progress max="1" value="0"></progress>
+    </div>
+    <div class="ruota"><p>Ruota l’iPad in orizzontale</p></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

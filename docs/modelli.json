@@ -1,0 +1,440 @@
+{
+  "seahawk": {
+    "originale": "modelli/seahawk.glb",
+    "scala": 0.008319349097381133,
+    "isole": 571,
+    "triangoli": 63968,
+    "dimensioni": {
+      "larghezza": 14.06,
+      "altezza": 5.38,
+      "lunghezza": 18.27
+    },
+    "suolo": -1.712,
+    "parti": {
+      "corpo": {
+        "triangoli": 40140,
+        "isole": 401,
+        "perno": [
+          0,
+          0,
+          0
+        ]
+      },
+      "portellone_dx": {
+        "triangoli": 443,
+        "isole": 4,
+        "perno": [
+          1.065,
+          -0.399,
+          0.582
+        ]
+      },
+      "ruota_sx": {
+        "triangoli": 1364,
+        "isole": 2,
+        "perno": [
+          -1.265,
+          -1.414,
+          -1.22
+        ]
+      },
+      "ruota_dx": {
+        "triangoli": 1364,
+        "isole": 2,
+        "perno": [
+          1.265,
+          -1.414,
+          -1.22
+        ]
+      },
+      "ammort_coda": {
+        "triangoli": 1090,
+        "isole": 5,
+        "perno": [
+          0,
+          -0.998,
+          3.785
+        ]
+      },
+      "ruota_coda": {
+        "triangoli": 2080,
+        "isole": 2,
+        "perno": [
+          0,
+          -1.502,
+          3.552
+        ]
+      },
+      "ammort_dx": {
+        "triangoli": 959,
+        "isole": 5,
+        "perno": [
+          1.098,
+          -1.123,
+          -1.947
+        ]
+      },
+      "ammort_sx": {
+        "triangoli": 959,
+        "isole": 5,
+        "perno": [
+          -1.098,
+          -1.123,
+          -1.947
+        ]
+      },
+      "verricello": {
+        "triangoli": 772,
+        "isole": 3,
+        "perno": [
+          1.165,
+          0.607,
+          -0.308
+        ]
+      },
+      "stabilizzatore": {
+        "triangoli": 550,
+        "isole": 2,
+        "perno": [
+          0,
+          0.067,
+          8.86
+        ]
+      },
+      "mozzo_princ": {
+        "triangoli": 8921,
+        "isole": 106,
+        "perno": [
+          -0.019,
+          1.997,
+          -0.054
+        ]
+      },
+      "piatto_oscillante": {
+        "triangoli": 314,
+        "isole": 5,
+        "perno": [
+          -0.019,
+          1.289,
+          -0.054
+        ]
+      },
+      "mozzo_coda": {
+        "triangoli": 976,
+        "isole": 21,
+        "perno": [
+          -0.299,
+          2.005,
+          9.523
+        ]
+      },
+      "pala_1": {
+        "triangoli": 763,
+        "isole": 1,
+        "perno": [
+          -0.019,
+          1.997,
+          -0.054
+        ],
+        "gradi": 32
+      },
+      "pala_2": {
+        "triangoli": 763,
+        "isole": 1,
+        "perno": [
+          -0.019,
+          1.997,
+          -0.054
+        ],
+        "gradi": 122
+      },
+      "pala_3": {
+        "triangoli": 763,
+        "isole": 1,
+        "perno": [
+          -0.019,
+          1.997,
+          -0.054
+        ],
+        "gradi": 212
+      },
+      "pala_4": {
+        "triangoli": 763,
+        "isole": 1,
+        "perno": [
+          -0.019,
+          1.997,
+          -0.054
+        ],
+        "gradi": 302
+      },
+      "pala_coda_1": {
+        "triangoli": 246,
+        "isole": 1,
+        "perno": [
+          -0.299,
+          2.005,
+          9.523
+        ],
+        "gradi": 90
+      },
+      "pala_coda_2": {
+        "triangoli": 246,
+        "isole": 1,
+        "perno": [
+          -0.299,
+          2.005,
+          9.523
+        ],
+        "gradi": 180
+      },
+      "pala_coda_3": {
+        "triangoli": 246,
+        "isole": 1,
+        "perno": [
+          -0.299,
+          2.005,
+          9.523
+        ],
+        "gradi": 270
+      },
+      "pala_coda_4": {
+        "triangoli": 246,
+        "isole": 1,
+        "perno": [
+          -0.299,
+          2.005,
+          9.523
+        ],
+        "gradi": 360
+      }
+    }
+  },
+  "ch47": {
+    "originale": "modelli/ch47.glb",
+    "scala": 0.07674886763965778,
+    "isole": 595,
+    "triangoli": 15386,
+    "dimensioni": {
+      "larghezza": 16.38,
+      "altezza": 5.93,
+      "lunghezza": 24.04
+    },
+    "suolo": -1.923,
+    "parti": {
+      "corpo": {
+        "triangoli": 12880,
+        "isole": 498,
+        "perno": [
+          0,
+          0,
+          0
+        ]
+      },
+      "vetri": {
+        "triangoli": 526,
+        "isole": 29,
+        "perno": [
+          0.031,
+          0,
+          0
+        ]
+      },
+      "collettivo_2": {
+        "triangoli": 26,
+        "isole": 2,
+        "perno": [
+          0.276,
+          -0.537,
+          -6.002
+        ]
+      },
+      "collettivo_1": {
+        "triangoli": 26,
+        "isole": 2,
+        "perno": [
+          -0.269,
+          -0.537,
+          -6.002
+        ]
+      },
+      "rampa": {
+        "triangoli": 466,
+        "isole": 12,
+        "perno": [
+          0,
+          -1.113,
+          3.96
+        ]
+      },
+      "ammort_ant_sx": {
+        "triangoli": 30,
+        "isole": 3,
+        "perno": [
+          -1.558,
+          -0.998,
+          -2.103
+        ]
+      },
+      "ammort_ant_dx": {
+        "triangoli": 30,
+        "isole": 3,
+        "perno": [
+          1.573,
+          -0.998,
+          -2.103
+        ]
+      },
+      "cloche_2": {
+        "triangoli": 65,
+        "isole": 1,
+        "perno": [
+          0.457,
+          -0.522,
+          -6.524
+        ]
+      },
+      "cloche_1": {
+        "triangoli": 65,
+        "isole": 1,
+        "perno": [
+          -0.572,
+          -0.522,
+          -6.524
+        ]
+      },
+      "ruota_post_dx": {
+        "triangoli": 112,
+        "isole": 2,
+        "perno": [
+          1.642,
+          -1.581,
+          4.632
+        ]
+      },
+      "ruota_ant_sx": {
+        "triangoli": 224,
+        "isole": 4,
+        "perno": [
+          -1.558,
+          -1.566,
+          -2.103
+        ]
+      },
+      "ruota_ant_dx": {
+        "triangoli": 224,
+        "isole": 4,
+        "perno": [
+          1.573,
+          -1.566,
+          -2.103
+        ]
+      },
+      "ruota_post_sx": {
+        "triangoli": 112,
+        "isole": 2,
+        "perno": [
+          -1.612,
+          -1.581,
+          4.632
+        ]
+      },
+      "ammort_post_dx": {
+        "triangoli": 46,
+        "isole": 2,
+        "perno": [
+          1.489,
+          -1.036,
+          4.659
+        ]
+      },
+      "ammort_post_sx": {
+        "triangoli": 46,
+        "isole": 2,
+        "perno": [
+          -1.458,
+          -1.036,
+          4.659
+        ]
+      },
+      "mozzo_post": {
+        "triangoli": 158,
+        "isole": 11,
+        "perno": [
+          0.002,
+          3.837,
+          5.95
+        ]
+      },
+      "mozzo_ant": {
+        "triangoli": 158,
+        "isole": 11,
+        "perno": [
+          -0.024,
+          2.763,
+          -5.809
+        ]
+      },
+      "pala_ant_1": {
+        "triangoli": 32,
+        "isole": 1,
+        "perno": [
+          -0.024,
+          2.763,
+          -5.809
+        ],
+        "gradi": 54
+      },
+      "pala_ant_2": {
+        "triangoli": 32,
+        "isole": 1,
+        "perno": [
+          -0.024,
+          2.763,
+          -5.809
+        ],
+        "gradi": 173
+      },
+      "pala_ant_3": {
+        "triangoli": 32,
+        "isole": 1,
+        "perno": [
+          -0.024,
+          2.763,
+          -5.809
+        ],
+        "gradi": 295
+      },
+      "pala_post_1": {
+        "triangoli": 32,
+        "isole": 1,
+        "perno": [
+          0.002,
+          3.837,
+          5.95
+        ],
+        "gradi": 16
+      },
+      "pala_post_2": {
+        "triangoli": 32,
+        "isole": 1,
+        "perno": [
+          0.002,
+          3.837,
+          5.95
+        ],
+        "gradi": 135
+      },
+      "pala_post_3": {
+        "triangoli": 32,
+        "isole": 1,
+        "perno": [
+          0.002,
+          3.837,
+          5.95
+        ],
+        "gradi": 253
+      }
+    }
+  }
+}

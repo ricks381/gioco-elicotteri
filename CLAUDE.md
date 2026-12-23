@@ -1,0 +1,83 @@
+# Gioco elicotteri: guida per chi lavora al progetto
+
+Simulatore di elicotteri per iPad (SH-60B Seahawk e CH-47 Chinook). La specifica completa è `PROMPT.md`.
+
+**All'inizio di ogni sessione** leggi questo file, `PROGRESSI.md` e solo le sezioni di `PROMPT.md` che servono alla fase in corso.
+
+## L'utente
+
+- Non è un programmatore e usa **solo un iPad** (Air M2, iPadOS 27.2.1). Non chiedergli mai terminale, F12 o localhost.
+- Rispondi in **italiano semplice**. Prova tutto dal link: https://ricks381.github.io/gioco-elicotteri/
+- Si fa **una fase alla volta**, poi ci si ferma e si aspetta il suo ok.
+- Fine fase: pull request verso `main` e unione, controllo che la pubblicazione sia riuscita, link e foto, 5 righe (cosa è cambiato, cosa provare con le dita, cosa non convince).
+
+## Regole che non si toccano
+
+- Gli originali in `modelli/` non si modificano mai. Si lavora sulle copie in `public/modelli/`, generate da `npm run modelli`.
+- Livrea del Chinook intatta ("U.S. ARMY", "157", stelle). Verniciatura a due toni del Seahawk intatta.
+- Niente portaerei, navi grandi o combattimento. Solo materiale CC0 o con licenza libera, registrato in `CREDITI.md` **e** in `src/ui/crediti.ts`.
+- Tutti i valori regolabili stanno in `src/config.ts`, commentati in italiano.
+- Mai dichiarare gli fps misurati nel cloud: sono falsi.
+- Mai schermo nero: ogni errore grave passa da `erroreGrave` in `src/core/errori.ts`.
+- Niente segnaposto e niente pulsanti che non fanno nulla. Pulsanti di almeno 56 punti.
+- Commit in italiano a ogni passo funzionante, poi push.
+
+## Convenzioni
+
+- Metri, chilogrammi, secondi. Y in alto, X a est, Z a sud. Il muso guarda verso **−Z**.
+- Fisica a 120 passi al secondo fissi, con interpolazione nel disegno (`src/core/ciclo.ts`).
+- Origine di ogni elicottero: sotto l'albero del rotore, circa all'altezza del baricentro. `suolo` in `src/vehicles/dati.ts` dice dove stanno le ruote.
+- Nomi di file, variabili e commenti in italiano.
+- Limiti dei modelli: LOD0 al massimo 90.000 triangoli.
+
+## Tecnologia
+
+Vite, TypeScript strict, Three.js 0.188 (`three/webgpu` e TSL), Rapier. Versioni bloccate in `package.json`.
+WebGPU con WebGL2 di riserva. Profondità invertita, curva colori ACES.
+
+Attenzione, in questa versione di Three.js:
+- `trackTimestamp` non c'è più: si usa `THREE.GPUTimer`.
+- `renderer.info.render` si azzera a ogni fotogramma: va letto subito dopo `render()` (vedi `Gioco.disegna`).
+- `PMREMGenerator.fromScene` restituisce un `CubeRenderTarget`.
+- Rapier pesa molto (1,7 MB compressi): si carica con `import()` solo quando serve.
+
+## Comandi
+
+| Comando | Cosa fa |
+|---|---|
+| `npm test` | test veloci (circa 1 s) |
+| `npm run build` | controllo dei tipi e compilazione in `dist/` |
+| `npm run foto -- cartella [scene] [--sequenza=12] [--passi=30] [--parametri="..."]` | foto o sequenze delle scene di controllo |
+| `node tools/confronto.mjs cartella` | WebGPU e WebGL2 devono dare la stessa immagine |
+| `node tools/interfaccia.mjs cartella` | tocchi, trascinamenti e misure dei pulsanti su schermo da iPad |
+| `node tools/prova.mjs cartella [breve]` | prova di 60 s, misure, schermata d'errore |
+| `npm run modelli` | rigenera le copie di gioco dagli originali |
+| `python tools/blender/fotografa.py file.glb cartella nome` | foto di un modello con Blender |
+
+`foto`, `confronto`, `interfaccia` e `prova` usano `dist/`: prima serve `npm run build`. Vanno lanciati **in parallelo** per risparmiare tempo.
+
+Blender non è nel repository: serve un ambiente Python con `bpy`, `numpy`, `scipy`, `pillow`.
+Playwright e Chromium sono già nella macchina cloud: non vanno installati.
+
+### WebGPU nel cloud
+
+La macchina non ha scheda video. WebGPU funziona solo con il Chromium completo e SwiftShader e **non riesce a mostrare l'immagine sullo schermo**: le foto sarebbero nere. Per questo gli script aggiungono `fuorischermo=1`, che disegna su un'immagine da rileggere con `__sim.foto()`. È un limite del cloud, non del gioco.
+
+## Parametri nell'indirizzo
+
+Attivi ora: `heli` (seahawk, ch47), `hdg` (gradi), `ora` (0-24), `hud=0`, `parti=1`, `diagnosi=1`, `prova=1`, `webgl=1`, `fuorischermo=1`.
+Letti e controllati, ma **avranno effetto nelle prossime fasi**: `pos`, `alt`, `cam` (Fase 1), `carico`, `corda` (Fase 4), `meteo`, `seed` (Fase 6).
+
+## Interfaccia di prova
+
+`window.__sim`: `stato()`, `imposta({vista, ora, parti, gira, risoluzione, nuvole})`, `pausa(si)`, `avanza(passi)`, `camera(posizione, bersaglio)`, `muovi(id, gruppo, gradi)`, `provaParte(id, gruppo)`, `disegna()`, `foto()`.
+
+## Struttura
+
+- `src/core` motore, ciclo, parametri, statistiche, errori, prova automatica
+- `src/vehicles` dati reali degli elicotteri (`dati.ts`) e modello (`elicottero.ts`)
+- `src/world` cielo, sole, piazzale
+- `src/fx` particelle
+- `src/ui` menu, diagnosi, crediti, prova
+- `tools` preparazione dei modelli e controlli
+- `docs/modelli.md` cosa è separato e cosa no nei due modelli

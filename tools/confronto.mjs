@@ -12,11 +12,25 @@ const scatta = async (webgpu) => {
     await b.vai('hud=0');
     const nome = webgpu ? 'webgpu' : 'webgl';
     const immagini = [];
-    for (const scena of ['fermi', 'volo']) {
+    for (const scena of ['fermi', 'volo', 'corda']) {
       await b.pagina.evaluate(async (scena) => {
         const s = window.__sim;
         s.imposta({ vista: 'entrambi', risoluzione: 1, nuvole: 0 });
-        if (scena !== 'volo') return;
+        if (scena === 'fermi') return;
+        if (scena === 'corda') {
+          // corda lenta, cinghie, contorno giallo e gancio, da vicino
+          await s.vola('seahawk', { x: 33, z: 15.5, altezza: 9, prua: 20 });
+          await s.gioco.arruolata;
+          s.comandi({ hovering: true });
+          s.corda({ cala: 11 });
+          s.avanza(400);
+          const t = s.gioco.sessione.telecamere;
+          t.tipo = 'foto';
+          Object.assign(t.libera, { giro: -2.54, alto: -0.26, fov: 50 });
+          t.libera.posizione.set(30, 2.4, 10.6);
+          s.prepara();
+          return;
+        }
         await s.vola('seahawk', { x: 200, z: 250, altezza: 30, prua: 240 });
         s.comandi({ avanti: 0.8 });
         for (let i = 0; i < 90; i++) (s.avanza(6), s.prepara());
@@ -32,7 +46,7 @@ const scatta = async (webgpu) => {
   }
 };
 const [a, c] = await Promise.all([scatta(true), scatta(false)]);
-for (const [n, scena] of ['elicotteri fermi', 'in volo'].entries()) {
+for (const [n, scena] of ['elicotteri fermi', 'in volo', 'corda e carichi'].entries()) {
   let d = 0;
   for (let i = 0; i < a[n].length; i++) d += Math.abs(a[n][i] - c[n][i]);
   d /= a[n].length;

@@ -49,10 +49,11 @@ Attenzione, in questa versione di Three.js:
 | `npm test` | test veloci (circa 1 s) |
 | `npm run build` | controllo dei tipi e compilazione in `dist/` |
 | `npm run foto -- cartella [scene] [--sequenza=12] [--passi=30] [--parametri="..."]` | foto o sequenze delle scene di controllo |
-| `node tools/confronto.mjs cartella` | WebGPU e WebGL2 devono dare la stessa immagine, da fermi e in volo |
-| `node tools/interfaccia.mjs cartella [menu\|volo\|scelte\|impianti\|rampa]` | tocchi, leve, trascinamenti e misure dei pulsanti su schermo da iPad (senza nome: tutte e cinque le parti insieme, 55 s) |
+| `node tools/confronto.mjs cartella` | WebGPU e WebGL2 devono dare la stessa immagine, da fermi, in volo e con la corda |
+| `node tools/interfaccia.mjs cartella [menu\|volo\|scelte\|impianti\|rampa\|corda\|soccorso]` | tocchi, leve, trascinamenti e misure dei pulsanti su schermo da iPad (senza nome: tutte e sette le parti; meglio due file di parti in parallelo, 85 s) |
 | `node tools/prova.mjs cartella [breve]` | prova di 60 s, misure, schermata d'errore |
 | `npm run modelli [-- seahawk\|ch47]` | rigenera le copie di gioco dagli originali (15 s; due minuti se cambia la forma). Il file del Seahawk deve restare identico se non si tocca la sua regia |
+| `npm run carichi`, `npm run persone` | rigenerano `carichi.glb` (oggetti, gancio, cinghie) e `persone.glb` (persona da soccorrere e addetto) |
 | `python tools/blender/incastri.py` | controlla che pale e coda non si tocchino mentre si ripiegano |
 | `python tools/blender/fotografa.py file.glb cartella nome` | foto di un modello con Blender |
 
@@ -67,21 +68,23 @@ La macchina non ha scheda video. WebGPU funziona solo con il Chromium completo e
 
 ## Parametri nell'indirizzo
 
-Attivi ora: `heli` (seahawk, ch47), `hdg` (gradi), `pos` (x,z), `alt`, `cam` (con uno di questi tre si parte già in volo), `ora` (0-24), `hud=0`, `parti=1`, `diagnosi=1`, `prova=1`, `webgl=1`, `fuorischermo=1`.
-Letti e controllati, ma **avranno effetto nelle prossime fasi**: `carico`, `corda` (Fase 4), `meteo`, `seed` (Fase 6).
+Attivi ora: `heli` (seahawk, ch47), `hdg` (gradi), `pos` (x,z), `alt`, `cam` (con uno di questi tre si parte già in volo), `ora` (0-24), `hud=0`, `parti=1`, `diagnosi=1`, `prova=1`, `webgl=1`, `fuorischermo=1`, `carico` (nome di un oggetto di `src/loads/dati.ts`: si parte con quello appeso) e `corda` (metri).
+Letti e controllati, ma **avranno effetto nelle prossime fasi**: `meteo`, `seed` (Fase 6).
 
 ## Interfaccia di prova
 
-`window.__sim`: `stato()`, `imposta({vista, ora, parti, gira, risoluzione, nuvole})`, `pausa(si)`, `avanza(passi)`, `vivi(secondi, {fps, disegna})`, `vola(id, {x, z, altezza, prua})`, `comandi({su, gira, avanti, destra}, modalita)`, `impianti({portellone, porta, pieghe, luci, faro}, id)` (in volo; con la telecamera `foto` il mondo è fermo), `inquadra(telecamera)`, `prepara()`, `finisci()`, `camera(posizione, bersaglio)`, `muovi(id, gruppo, gradi)`, `provaParte(id, gruppo)`, `disegna()`, `foto()`.
+`window.__sim`: `stato()`, `imposta({vista, ora, parti, gira, risoluzione, nuvole})`, `pausa(si)`, `avanza(passi)`, `vivi(secondi, {fps, disegna})`, `vola(id, {x, z, altezza, prua})`, `comandi({su, gira, avanti, destra}, modalita)`, `impianti({portellone, porta, pieghe, luci, faro}, id)` (in volo; con la telecamera `foto` il mondo è fermo), `corda({cala, muovi, aggancia, sgancia, appendi, metti, verricello})`, `inquadra(telecamera)`, `prepara()`, `finisci()`, `camera(posizione, bersaglio)`, `muovi(id, gruppo, gradi)`, `provaParte(id, gruppo)`, `disegna()`, `foto()`.
 
 ## Struttura
 
-- `src/core` motore, ciclo, parametri, statistiche, errori, prova automatica; `sessione.ts` (un volo dall'inizio alla fine), `telecamere.ts`, `comandi.ts` e `leva.ts` (dita, tastiera, gamepad), `risoluzione.ts` (risoluzione automatica), `impostazioni.ts` (scelte salvate)
+- `src/core` `riquadro.ts` (vista dal gancio), `glb.ts` (lettura dei modelli), motore, ciclo, parametri, statistiche, errori, prova automatica; `sessione.ts` (un volo dall'inizio alla fine), `telecamere.ts`, `comandi.ts` e `leva.ts` (dita, tastiera, gamepad), `risoluzione.ts` (risoluzione automatica), `impostazioni.ts` (scelte salvate)
 - `src/physics` volo, senza grafica e provabile da solo: `volo.ts` mette insieme `rotore.ts`, `turbina.ts`, `carrello.ts`, `controllo.ts` (il pilota automatico), `atmosfera.ts`, `mondo.ts` (terreno e ostacoli)
+  - corda e carichi: `corda.ts` (la fisica: due estremi e una molla), `filo.ts` (i 32 punti che si vedono), `carico.ts` (un oggetto: urti, aria, galleggiamento), `persona.ts`, `trasporto.ts` (un elicottero appeso all'altro)
+- `src/loads` oggetti da sollevare: `dati.ts` (pesi, forme, attacchi), `operazioni.ts` (mette insieme tutto durante un volo), `cortile.ts` e `posti.ts` (dove stanno, anche salvati), `attrezzo.ts` e `funi.ts` (disegno di corda e gancio), `imbraco.ts` e `cinghie.ts` (cinghie molli e tese), `sagoma.ts` (contorno giallo), `soccorso.ts` e `squadra.ts` (persona e addetto al verricello)
 - `src/vehicles` dati reali degli elicotteri (`dati.ts`), modello (`elicottero.ts`), pale che girano (`rotori.ts`), `materiali.ts` (vernice, vetri, usura), `impianti.ts` (portellone e ripiegamento), `luci.ts`, `piloti.ts`, `cruscotto.ts` (strumenti con dati veri)
 - `src/world` cielo, sole, terreno di prova (`rilievo.ts`, `mappaSuolo.ts`, calcolati fuori dal filo principale da `generatore.ts`), campo di volo, `opaco.ts` (terra che non luccica)
 - `src/fx` particelle
-- `src/ui` menu, volo (`volo.ts`, `leve.ts`, `strumenti.ts`), impostazioni, foto, diagnosi, crediti, prova
+- `src/ui` menu, volo (`volo.ts`, `leve.ts`, `strumenti.ts`, `gancio.ts`), impostazioni, foto, diagnosi, crediti, prova
 - `tools` preparazione dei modelli e controlli; `finitura.mjs` (texture KTX2 e versioni leggere)
-- `tools/blender` completamento dei modelli: `seahawk.py` e `chinook.py` (regie), `officina.py` (attrezzi comuni alle due), `pilota.py`, `vetri.py`, `pezzi.py`, `forme.py`, `texture.py`; per il Chinook `curve.py` (arrotonda la fusoliera), `ingrandisci.py` (texture più nitide), `plancia.py` (disegna cruscotto e consolle). Con `BOZZA=1` si controlla solo la geometria in 6 s. Attenzione al verso dei triangoli: Blender mostra anche le facce rovesciate, il gioco no
+- `tools/blender` completamento dei modelli: `seahawk.py` e `chinook.py` (regie), `officina.py` (attrezzi comuni alle due), `pilota.py`, `vetri.py`, `pezzi.py`, `forme.py`, `texture.py`; per il Chinook `curve.py` (arrotonda la fusoliera), `ingrandisci.py` (texture più nitide), `plancia.py` (disegna cruscotto e consolle). Per i carichi `banco.py` (attrezzi), `oggetti.py` (gli oggetti), `carichi.py` e `persone.py` (regie). Con `BOZZA=1` si controlla solo la geometria in 6 s. Attenzione al verso dei triangoli: Blender mostra anche le facce rovesciate, il gioco no
 - `docs/modelli.md` cosa è separato e cosa no nei due modelli

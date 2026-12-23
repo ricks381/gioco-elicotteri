@@ -44,6 +44,9 @@ export interface DatiVolo {
   /** Occhi del pilota (posto di destra), gancio baricentrico e telecamera del portellone o della rampa. */
   occhi: Punto;
   gancio: Punto;
+  /** Da dove esce la corda del gancio, e il cavo del verricello se c'è. */
+  corda: Punto;
+  verricello: Punto | null;
   portellone: { da: Punto; verso: Punto };
 }
 
@@ -129,6 +132,8 @@ export const ELICOTTERI: Record<IdElicottero, DatiElicottero> = {
       ],
       occhi: [0.5, 0.13, -2.64],
       gancio: [0, -1.3, -0.05],
+      corda: [0, -1.12, 0],
+      verricello: [1.262, 0.438, -0.33],
       portellone: { da: [1.75, 0.35, -0.9], verso: [2.6, -3.2, 0.9] },
     },
   },
@@ -179,6 +184,8 @@ export const ELICOTTERI: Record<IdElicottero, DatiElicottero> = {
       ],
       occhi: [0.675, 0.66, -5.9],
       gancio: [0, -1.2, -0.42],
+      corda: [0, -1.524, 0],
+      verricello: null,
       portellone: { da: [0, 0.45, 2.2], verso: [0, -1.4, 9] },
     },
   },

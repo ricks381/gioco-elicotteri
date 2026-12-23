@@ -41,11 +41,33 @@ const SCENE = {
   volo_cinematica: { volo: ['seahawk', { x: -200, z: 330, altezza: 30, prua: 300 }], inquadra: 'cinematica', manovre: [[{ avanti: 0.8 }, 900]] },
   volo_collina: { volo: ['seahawk', { x: -640, z: -700, altezza: 9, prua: 0 }], manovre: [[{}, 480]] },
   volo_alto: { volo: ['seahawk', { x: 300, z: 700, altezza: 380, prua: 330 }], manovre: [[{ avanti: 0.5 }, 600]] },
+  // corda e carichi: `corda` come in __sim.corda, `vicino` = telecamera e punto guardato rispetto al gancio (o all'elicottero, con `da: 'eli'`)
+  carichi: { camera: [[24, 9, 40], [46, 0.5, 10]] },
+  corda_molle: { volo: ['seahawk', { x: 33, z: 15.5, altezza: 9, prua: 20 }], hovering: true, corda: { cala: 9 }, manovre: [[{ muovi: 1 }, 260], [{}, 120]], vicino: [[4.2, 1.6, -4.6], [0, 0.4, 0]], ogni: 24 },
+  corda_oscilla: { volo: ['seahawk', { x: 0, z: 260, altezza: 32, prua: 330 }], corda: { appendi: 'auto', cala: 14 }, manovre: [[{ avanti: 0.8 }, 700], [{ avanti: -0.7 }, 200]], vicino: [[-16, 4, 13], [0, 4.5, 0]], ogni: 40 },
+  corda_tesa: { volo: ['ch47', { x: 0, z: 90, altezza: 15, prua: 0 }], corda: { metti: { id: 'containerPieno', x: 0, z: 90 } }, aggancia: 13, manovre: [[{}, 60]], poi: { su: 0.35 }, vicino: [[11, 1.5, -12], [0, -1.5, 0]], ogni: 60 },
+  corda_vuota: { volo: ['seahawk', { x: 200, z: 250, altezza: 45, prua: 240 }], corda: { cala: 18 }, manovre: [[{ avanti: 0.7 }, 1100]], vicino: [[13, 9, 13], [0, 8, 0]], ogni: 12 },
+  corda_esterna: { volo: ['ch47', { x: 0, z: 200, altezza: 40, prua: 330 }], corda: { appendi: 'camion', cala: 15 }, manovre: [[{ avanti: 0.5 }, 900]] },
+  verricello: { volo: ['seahawk', { x: -119.26, z: 62.33, altezza: 14 }], hovering: true, soccorso: true, da: 'eli', vicino: [[5, -2.4, -5.5], [1.2, -2.4, -0.3]], ogni: 60 },
+  trasporto: { volo: ['ch47', { x: -11, z: 0.42, altezza: 13 }], hovering: true, trasporto: true, vicino: [[14, -1, -13], [0, -2, 0]] },
   volo_incidente: { volo: ['seahawk', { x: 0, z: -30, altezza: 6, prua: 0 }], manovre: [[{ avanti: 1 }, 420]] },
 };
 const scelte = parametri && !solo.length ? { indirizzo: {} } : Object.fromEntries(Object.entries(SCENE).filter(([n]) => !solo.length || solo.includes(n)));
 const ignote = solo.filter((n) => !SCENE[n]);
 if (ignote.length) throw new Error(`Scene sconosciute: ${ignote.join(', ')}. Ci sono: ${Object.keys(SCENE).join(', ')}`);
+
+/** Mette la telecamera libera accanto al gancio o all'elicottero, dove si trovano in questo momento. */
+const mira = ({ vicino: [da, verso], da: chi }) => {
+  const { sessione } = window.__sim.gioco;
+  const o = (chi === 'eli' ? sessione.volo.adesso.posizione : sessione.operazioni.attrezzo.punta).toArray();
+  sessione.telecamere.tipo = 'foto';
+  const l = sessione.telecamere.libera;
+  const d = verso.map((x, i) => x - da[i]);
+  l.posizione.set(...da.map((x, i) => x + o[i]));
+  l.fov = 50;
+  l.alto = Math.asin(d[1] / Math.hypot(...d));
+  l.giro = Math.atan2(-d[0], -d[2]);
+};
 
 const b = await apri();
 try {
@@ -56,20 +78,54 @@ try {
         window.__sim.imposta({ risoluzione: 1 });
         await window.__sim.vola(...s.volo);
         window.__sim.inquadra(s.inquadra ?? 'esterna');
-        for (const [comandi, passi] of s.manovre) {
-          window.__sim.comandi({ su: 0, gira: 0, avanti: 0, destra: 0, ...comandi });
-          // la telecamera segue a scatti di un ventesimo di secondo
-          for (let i = 0; i < passi; i += 6) (window.__sim.avanza(6), window.__sim.prepara());
+        const sim = window.__sim;
+        const sessione = sim.gioco.sessione;
+        const o = sessione.operazioni;
+        // la corda si muove da sola solo se qualcuno la comanda a ogni passo
+        let muovi = 0;
+        window.passa = (n) => {
+          for (let i = 0; i < n; i += 4) (o.muovi(muovi), sim.avanza(4));
+        };
+        const finche = (f) => {
+          for (let i = 0; i < 4000 && !f(); i += 4) window.passa(4);
+        };
+        if (s.hovering) sessione.volo.comandi.hovering = true;
+        if (s.soccorso) {
+          await sim.gioco.arruolata;
+          sim.corda({ verricello: true });
         }
+        if (s.trasporto) sim.impianti({ pieghe: 1 }, 'seahawk');
+        if (s.corda) sim.corda(s.corda);
+        if (s.aggancia || s.soccorso || s.trasporto) {
+          sessione.volo.comandi.hovering = true;
+          window.passa(120);
+          o.calaDaSolo();
+          finche(() => !o.scendeDaSolo);
+          window.passa(60);
+          if (!o.aggancia()) throw new Error('aggancio non riuscito');
+          window.passa(200);
+          if (s.soccorso) (o.portaABordo(true), window.passa(260));
+          if (s.trasporto) ((muovi = -1), window.passa(360), (muovi = 0), window.passa(200));
+          sessione.volo.comandi.hovering = !!s.hovering;
+        }
+        for (const [{ muovi: m = 0, ...comandi }, passi] of s.manovre ?? []) {
+          muovi = m;
+          sim.comandi({ su: 0, gira: 0, avanti: 0, destra: 0, ...comandi });
+          // la telecamera segue a scatti di un ventesimo di secondo
+          for (let i = 0; i < passi; i += 6) (o.muovi(muovi), sim.avanza(6), sim.prepara());
+        }
+        if (s.poi) sim.comandi(s.poi);
         return;
       }
+      window.passa = undefined;
       window.__sim.finisci();
       window.__sim.imposta(s.imposta || s.camera ? { parti: false, risoluzione: 1, ...s.imposta } : { risoluzione: 1 });
       if (s.camera) window.__sim.camera(...s.camera);
       if (s.parte) window.__sim.provaParte(...s.parte);
     }, s);
     for (let i = 0; i < scatti; i++) {
-      if (i) await b.pagina.evaluate((n) => window.__sim.avanza(n), passi);
+      if (i) await b.pagina.evaluate((n) => (window.passa ?? window.__sim.avanza)(n), s.ogni ?? passi);
+      if (s.vicino) await b.pagina.evaluate(mira, s);
       await b.foto(`${cartella}/${nome}${scatti > 1 ? `_${String(i + 1).padStart(2, '0')}` : ''}.jpg`);
     }
     console.log('foto', nome);

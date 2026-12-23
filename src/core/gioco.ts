@@ -3,6 +3,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CONFIG } from '../config';
 import { ELICOTTERI, ID_ELICOTTERI, type GruppoParti, type IdElicottero } from '../vehicles/dati';
 import { Elicottero } from '../vehicles/elicottero';
+import { Cortile } from '../loads/cortile';
+import { Funi } from '../loads/funi';
+import { FILE_CARICHI, Modelli } from '../loads/modelli';
 import { Campo } from '../world/campo';
 import { Cielo } from '../world/cielo';
 import { generaTerreno } from '../world/genera';
@@ -15,6 +18,7 @@ import type { Motore } from './motore';
 import type { Parametri } from './parametri';
 import type { Sessione } from './sessione';
 import { RisoluzioneAutomatica } from './risoluzione';
+import { Riquadro } from './riquadro';
 import { type Riassunto, Statistiche } from './statistiche';
 import type { Telecamera } from './telecamere';
 import { type Inquadratura, tragitto } from './tragitto';
@@ -63,8 +67,11 @@ export class Gioco {
   private cielo!: Cielo;
   private terreno!: Terreno;
   private campo!: Campo;
+  cortile!: Cortile;
   private tempo = 0;
   private disegnato = 0;
+  /** Vista dal gancio in un angolo. */
+  readonly riquadro: Riquadro;
   private readonly controlli: OrbitControls;
   private readonly timer: THREE.GPUTimer;
   private readonly cpu = new Statistiche(120);
@@ -83,6 +90,7 @@ export class Gioco {
   constructor(readonly motore: Motore, private readonly parametri: Parametri) {
     const { camera, renderer } = motore;
     this.timer = new THREE.GPUTimer(renderer);
+    this.riquadro = new Riquadro(motore);
     this.controlli = new OrbitControls(camera, renderer.domElement);
     const v = CONFIG.vetrina;
     Object.assign(this.controlli, { enableDamping: true, dampingFactor: 0.08, enablePan: false, minDistance: v.distanzaMinima, maxDistance: v.distanzaMassima, maxPolarAngle: Math.PI * 0.62, rotateSpeed: 0.7 });
@@ -94,9 +102,13 @@ export class Gioco {
 
   async carica(avanzamento: (frazione: number) => void): Promise<void> {
     const { renderer, scena, camera } = this.motore;
-    const pesi = Object.values(ELICOTTERI).map((d) => __PESI__[d.file]!);
+    const pesi = [...Object.values(ELICOTTERI).map((d) => d.file), FILE_CARICHI].map((f) => __PESI__[f]!);
     const letti = pesi.map(() => 0);
     const totale = pesi.reduce((a, b) => a + b, 0);
+    const letto = (i: number) => (byte: number) => {
+      letti[i] = Math.min(byte, pesi[i]!);
+      avanzamento((0.9 * letti.reduce((a, b) => a + b, 0)) / totale);
+    };
     this.cielo = new Cielo(renderer, scena);
     const [campo] = await Promise.all([
       generaTerreno().then(({ rilievo, mappa }) => {
@@ -105,15 +117,12 @@ export class Gioco {
         return Campo.crea(rilievo, mappa.alberi);
       }),
       ...ID_ELICOTTERI.map(async (id, i) => {
-        const e = await Elicottero.carica(id, renderer, (byte) => {
-          letti[i] = Math.min(byte, pesi[i]!);
-          avanzamento((0.9 * letti.reduce((a, b) => a + b, 0)) / totale);
-        });
-        this.elicotteri.set(id, e);
+        this.elicotteri.set(id, await Elicottero.carica(id, renderer, letto(i)));
       }),
+      Modelli.carica(renderer, letto(pesi.length - 1)).then((m) => (this.cortile = new Cortile(m))),
     ]);
     this.campo = campo;
-    scena.add(this.terreno.gruppo, campo.gruppo);
+    scena.add(this.terreno.gruppo, campo.gruppo, this.cortile.gruppo);
     for (const id of ID_ELICOTTERI) scena.add(this.elicotteri.get(id)!.radice);
     this.alPosto();
     this.cielo.ora(this.parametri.ora);
@@ -135,7 +144,11 @@ export class Gioco {
   /** Scarica e prepara la fisica. Si può chiamare in anticipo, così il volo parte subito. */
   prepara(): Promise<Sessione> {
     this.preparata ??= scarica('il motore fisico', import('./sessione'))
-      .then(({ Sessione }) => Sessione.crea(this.motore, this.elicotteri, this.rilievo, this.campo, this.impostazioni, this.parametri.seed))
+      .then(({ Sessione }) => Sessione.crea(this.motore, this.elicotteri, this.rilievo, this.campo, this.cortile, this.impostazioni, this.parametri.seed))
+      .then((s) => {
+        void this.arruola(s);
+        return s;
+      })
       .catch((e: unknown) => {
         this.preparata = null;
         throw e;
@@ -143,9 +156,29 @@ export class Gioco {
     return this.preparata;
   }
 
+  /** Le persone del verricello arrivano dopo, senza far aspettare. Senza rete si riprova al volo seguente. */
+  arruolata: Promise<void> | null = null;
+
+  private arruola(s: Sessione): Promise<void> {
+    return (this.arruolata ??= (async () => {
+      try {
+        const { Squadra } = await import('../loads/squadra');
+        const scena = await Squadra.scarica(this.motore.renderer);
+        s.operazioni.arruola(scena, this.elicotteri.get('seahawk')!);
+        s.operazioni.squadra!.tutteVisibili(true);
+        await this.motore.renderer.compileAsync(this.motore.scena, this.motore.camera);
+        s.operazioni.squadra!.tutteVisibili(false);
+      } catch (e) {
+        this.arruolata = null;
+        registraErrore(e);
+      }
+    })());
+  }
+
   /** Comincia a volare: dal posto sul piazzale, o da un punto preciso. */
   async vola(id: IdElicottero, dove?: { x: number; z: number; altezza: number; prua: number }): Promise<Sessione> {
     const s = await this.prepara();
+    void this.arruola(s);
     this.fermaProva();
     this.passaggio = null;
     this.mostraParti(false);
@@ -316,6 +349,9 @@ export class Gioco {
     this.cielo.segui(camera.position, centro, alto, daVicino);
     this.terreno.aggiorna(camera);
     this.campo.aggiorna(camera, vento, ora, centro);
+    Funi.guarda(camera, this.motore.renderer.domElement.height);
+    this.cortile.aggiorna(camera);
+    this.sessione?.operazioni.squadra?.guardataDa(camera);
   }
 
   avvia(): void {
@@ -369,6 +405,7 @@ export class Gioco {
     if (cronometra) this.timer.begin();
     // i contatori si azzerano da soli a ogni fotogramma: si leggono qui, appena disegnato
     const prima = { d: conta.drawCalls, t: conta.triangles };
+    this.vistaDalGancio();
     renderer.render(scena, camera);
     this.lavoro = { disegni: conta.drawCalls - prima.d, triangoli: Math.round(conta.triangles - prima.t) };
     if (cronometra) {
@@ -380,6 +417,15 @@ export class Gioco {
         .finally(() => (this.misuraInCorso = false));
     }
     this.cpu.aggiungi(performance.now() - inizio);
+  }
+
+  private vistaDalGancio(): void {
+    const s = this.sessione;
+    const { attrezzo, corda } = s?.operazioni ?? {};
+    const mostra = s && corda && attrezzo && !corda.riposto && s.telecamere.tipo !== 'gancio' && s.telecamere.tipo !== 'foto';
+    if (!mostra) return void this.riquadro.disegna(null, new THREE.Vector3(), 0, new THREE.Vector3());
+    const da = s.telecamere.occhioGancio(s.volo, s.elicottero.radice.position, s.elicottero.radice.quaternion, corda);
+    this.riquadro.disegna(corda, attrezzo.vista, s.volo.letture.prua, da);
   }
 
   /** Ricomincia a misurare da zero (a ogni nuova scena di prova). */

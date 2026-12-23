@@ -2,7 +2,7 @@
 
 ## A che punto siamo
 
-**Fase 3 (Chinook) completata, in attesa dell'ok dell'utente.** Dopo l'ok si passa alla Fase 4 (corda e carichi).
+**Fase 4 (Corda e carichi) completata, in attesa dell'ok dell'utente.** Dopo l'ok si passa alla Fase 5 (mondo).
 
 | Fase | Stato |
 |---|---|
@@ -10,7 +10,7 @@
 | 1. Volo | fatta |
 | 2. Seahawk | fatta, fluida su iPad |
 | 3. Chinook | fatta, da misurare su iPad |
-| 4. Corda e carichi | da fare |
+| 4. Corda e carichi | fatta, da misurare su iPad |
 | 5. Mondo | da fare |
 | 6. Effetti | da fare |
 | 7. Gioco | da fare |
@@ -57,6 +57,20 @@
 - Misure nel cloud (fps esclusi, perché sarebbero falsi): al massimo 198 disegni e 435.000 triangoli per fotogramma nelle viste provate, circa 245 MB di memoria grafica stimata, 37 MB il gioco intero.
 - Corretti per tutti e due: le lampade restavano spente dopo la vista "Parti mobili"; il cielo diventava di un colore solo da certe angolazioni.
 
+## Fase 4: cosa c'è
+
+- **Corda vera** (`src/physics/corda.ts`): tira e non spinge mai, cede al massimo dell'1,2%, da 0 a 40 m a 3 m/s. Il gancio pesa 25 kg, pende, si appoggia agli oggetti e non ci entra. Test 3, 4 e 5 di `PROMPT.md` §18 superati (`test/corda.test.ts`).
+- **Aspetto della corda** (`src/physics/filo.ts`): 32 punti; molle si piega e si adagia a terra, tesa vibra, in velocità s'incurva e sventola. Gancio con sicura a molla, che a terra si corica.
+- **Undici oggetti** sul piazzale: barile 200 kg, cassa 500, rete di merci 900, automobile 1.400, tronchi 1.500, container vuoto 2.300, fuoristrada 2.500, masso 3.500, camion 8.000, container pieno 10.000, caccia 14.500 (troppo pesante per tutti e due). Ognuno con cinghie, rete o cappio che da molli ricadono e da tese si stendono.
+- **Il Chinook solleva il Seahawk** ripiegato (6.190 kg), come nei recuperi veri.
+- **Aggancio facile**: entro 2,5 m contorno giallo, nome e peso, poi un tocco su *Aggancia*. Messaggi chiari se è troppo pesante, se è fisso a terra o se non si può. In volo *Sgancia* va tenuto premuto mezzo secondo.
+- **Riquadro con la vista dal gancio**, che si può chiudere. Strumenti: metri di corda, altezza del carico, oscillazione, peso e peso massimo.
+- **Verricello del Seahawk**: 75 m, 270 kg, con portellone aperto e addetto alla soglia. A ovest del piazzale c'è una persona da recuperare e riportare a terra.
+- In *Assistita* le oscillazioni si smorzano da sole; in *Realistica* restano al pilota. Gli oggetti restano dove li si lascia anche chiudendo il gioco; dalla pausa si rimettono al loro posto.
+- Indirizzo: `?carico=camion&corda=15` parte già con il carico appeso (`auto` = un'automobile).
+- Test 8 (galleggiamento) superato con un'acqua simulata: il mare vero arriva nella Fase 5.
+- Misure nel cloud (fps esclusi, perché sarebbero falsi): al massimo 183 disegni e 544.000 triangoli per fotogramma nelle viste provate, circa 288 MB di memoria grafica stimata. Primo caricamento circa 43 MB; le persone (4,7 MB) si scaricano dopo.
+
 ## Richieste dell'utente da ricordare
 
 - iPad dell'utente: Air M2, iPadOS 27.2.1.
@@ -81,10 +95,12 @@ Memoria grafica 230-254 MB, WebGPU attivo, nessun errore. Per i 60 fps ogni foto
 ## Problemi aperti
 
 - Seahawk: ripiegato è lungo 13,15 m contro i 12,5 veri, perché il modello ha la torretta sul muso. Il tessuto dei sedili è sfocato da meno di mezzo metro.
-- Seahawk: verricello e gancio si vedono ma non lavorano ancora. Fase 4.
-- Chinook: con la rampa chiusa resta aperta la parte alta del portello, come nei Chinook veri in volo con il portello superiore riposto. I tre ganci si vedono ma non lavorano ancora: Fase 4.
+- Oggetti che aspettano la Fase 5, perché hanno bisogno di mare, strade o pista: piccolo aereo 750 kg, gommone 1.600, furgone 3.800, autobus 11.000. Con il mare arrivano anche spruzzi, oggetti bagnati e gocce.
+- Le cinghie molli hanno pieghe un po' spigolose, se guardate da meno di un metro.
+- Se la corda tesa incontra uno spigolo (per esempio di un hangar) la si vede appoggiarsi, ma il tiro continua in linea retta: non si impiglia e non si arrotola.
+- Chinook: con la rampa chiusa resta aperta la parte alta del portello, come nei Chinook veri in volo con il portello superiore riposto. Dei tre ganci lavora quello centrale.
 - Chinook: guardando dritto in basso dall'abitacolo, le maniche del pilota sono tagliate.
-- Le misure sull'iPad qui sopra sono di prima del nuovo Chinook: vanno rifatte.
+- Le misure sull'iPad qui sopra sono di prima del nuovo Chinook e dei carichi: vanno rifatte.
 - Terreno, alberi e hangar sono di prova: il mondo vero arriva nella Fase 5. Nuvole ancora semplici: il cielo definitivo arriva nella Fase 6.
 - Il volo è ancora muto, senza polvere sollevata dal rotore e senza vibrazioni: suoni ed effetti arrivano nella Fase 6.
 - Se la scheda video si interrompe compare un messaggio con "Riprova". Il recupero automatico è rimandato alla Fase 8.
@@ -92,7 +108,10 @@ Memoria grafica 230-254 MB, WebGPU attivo, nessun errore. Per i 60 fps ogni foto
 ## Decisioni
 
 - **Leva sinistra in verticale**: in *Realistica* è il collettivo e resta dove la si lascia, come chiede `PROMPT.md`. In *Assistita* torna al centro e la quota si mantiene da sola: è più facile con i pollici.
-- **Gancio e mappa senza pulsanti** finché non fanno qualcosa (niente pulsanti finti).
+- **Mappa senza pulsante** finché non fa qualcosa (niente pulsanti finti).
+- **Corda in due parti**: una fisica semplice (due estremi, una molla) che muove elicottero e carico, e una di 32 punti solo per l'aspetto. Così la corda non trema e non esplode mai.
+- **Calata con un tocco solo**: *Gancio* fa scendere la corda da solo fin quasi a terra, al massimo 15 m; il resto si cala con la freccia.
+- **Il caccia è solo un oggetto parcheggiato**: niente combattimento.
 
 - **Parti riconosciute da posizione e forma**, non dai nomi: nei file i nomi non sono utili. Le regole stanno in `tools/parti.mjs`.
 - **Texture in KTX2** per il Seahawk, con tre livelli di dettaglio. Dalla Fase 3 anche per il Chinook.
@@ -100,5 +119,5 @@ Memoria grafica 230-254 MB, WebGPU attivo, nessun errore. Per i 60 fps ogni foto
 - **Finestre cercate solo nella pelle esterna**: la plancia sfiora il parabrezza e veniva scambiata per la cornice.
 - **Curva colori ACES** al posto di AgX: con AgX la scena delle 17:30 era grigia e piatta.
 - **Rapier caricato solo quando serve**: la pagina si apre prima.
-- **Test di fisica di `PROMPT.md` §18**: 1 e 2 con il volo (Fase 1), 6 con il Chinook (Fase 3, superato), 3, 4, 5 e 8 con corda e carichi (Fase 4), 7 con il terreno vero (Fase 5).
+- **Test di fisica di `PROMPT.md` §18**: 1 e 2 con il volo (Fase 1), 6 con il Chinook (Fase 3, superato), 3, 4, 5 e 8 con corda e carichi (Fase 4, superati), 7 con il terreno vero (Fase 5).
 - **Scene di controllo A-H**: si aggiungono a `tools/foto.mjs` quando esistono i luoghi.

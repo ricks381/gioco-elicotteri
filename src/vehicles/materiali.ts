@@ -7,6 +7,10 @@ import type { IdElicottero } from './dati';
 
 /** Valori che cambiano durante il gioco, condivisi da tutti i materiali di un elicottero. */
 export class Stato {
+  static arti(): Stato['arti'] {
+    return [0, 1, 2, 3].map(() => uniform(new THREE.Vector3())) as Stato['arti'];
+  }
+
   /** Direzione "alto" dell'elicottero nel mondo. */
   readonly su = uniform(new THREE.Vector3(0, 1, 0));
   /** Polvere e acqua accumulate, da 0 a 1 (le useranno sabbia e pioggia). */
@@ -15,7 +19,7 @@ export class Stato {
   /** Dall'abitacolo si guarda con gli occhi del pilota: il suo busto, più vicino di così (metri), non si disegna. */
   readonly busto = uniform(0);
   /** Spostamento, in metri, di mani e piedi dei piloti: cloche, collettivo, pedale destro e sinistro. */
-  readonly arti = [0, 1, 2, 3].map(() => uniform(new THREE.Vector3())) as [Vettore, Vettore, Vettore, Vettore];
+  readonly arti: [Vettore, Vettore, Vettore, Vettore] = Stato.arti();
   /** Luci del vano di carico, da 0 a 1, e passaggio dal mondo all'elicottero per sapere dove sono. */
   readonly vano = uniform(0);
   readonly inverso = uniform(new THREE.Matrix4());
@@ -176,8 +180,8 @@ function vetro(m: THREE.Material): THREE.Material {
   return v;
 }
 
-/** Piloti: mani e piedi seguono i comandi spostando i vertici secondo il loro peso. */
-function pilota(m: THREE.MeshStandardMaterial, stato: Stato): THREE.Material {
+/** Piloti e altre persone: mani e piedi si muovono spostando i vertici secondo il loro peso. */
+export function persona(m: THREE.MeshStandardMaterial, stato: Pick<Stato, 'arti' | 'busto'>): THREE.Material {
   // dal posto di pilotaggio il busto e le maniche sono tagliati: dentro si vede stoffa scura, non il pavimento
   const v = new THREE.MeshStandardNodeMaterial({ map: m.map, side: THREE.DoubleSide, shadowSide: THREE.BackSide });
   v.name = m.name;
@@ -241,7 +245,7 @@ export function materiale(m: THREE.Material, stato: Stato): THREE.Material {
     case 'vetro':
       return vetro(m);
     case 'pilota':
-      return pilota(s, stato);
+      return persona(s, stato);
     case 'meccanica':
       return meccanica(s, stato);
     case 'accessori':

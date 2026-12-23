@@ -7,22 +7,26 @@ import type { Volo } from '../physics/volo';
 import { el } from './dom';
 
 export type NomeLeva = 'sinistra' | 'destra';
-export type NomeComando = NomeLeva | 'hovering';
+export type NomeComando = NomeLeva | 'hovering' | 'gancio';
 
 /** Posto di un comando in punti dello schermo, tenendo conto delle scelte dell'utente e dello scambio per mancini. */
 export function posto(nome: NomeComando, i: Impostazioni): { x: number; y: number } {
   const c = CONFIG.comandi;
   const [l, a] = [innerWidth, innerHeight];
-  const leva = nome === 'destra' ? { x: 1 - c.posto.x, y: c.posto.y } : c.posto;
+  const destra = nome === 'destra' || nome === 'gancio';
+  const leva = destra ? { x: 1 - c.posto.x, y: c.posto.y } : c.posto;
   let p: Posto = i.posti[nome] ?? leva;
-  if (nome === 'hovering' && !i.posti.hovering) {
-    // sopra la leva sinistra, ovunque sia stata messa
-    const s = i.posti.sinistra ?? leva;
+  const pulsante = nome === 'hovering' || nome === 'gancio';
+  if (pulsante && !i.posti[nome]) {
+    // sopra la sua leva, ovunque sia stata messa: Hovering a sinistra, Gancio a destra
+    const s = i.posti[destra ? 'destra' : 'sinistra'] ?? leva;
     p = { x: s.x, y: s.y - (96 * i.grandezza + 80) / a };
   }
   const x = i.mancino ? 1 - p.x : p.x;
-  const bordo = nome === 'hovering' ? 92 : 100;
-  return { x: Math.min(l - bordo, Math.max(bordo, x * l)), y: Math.min(a - 60, Math.max(60, p.y * a)) };
+  const bordo = pulsante ? 92 : 100;
+  // sopra il pulsante Gancio ci sono le due frecce della corda
+  const cima = nome === 'gancio' ? 190 : 60;
+  return { x: Math.min(l - bordo, Math.max(bordo, x * l)), y: Math.min(a - 60, Math.max(cima, p.y * a)) };
 }
 
 interface LevaViva {

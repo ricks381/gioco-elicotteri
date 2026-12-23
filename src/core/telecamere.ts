@@ -1,10 +1,12 @@
 import * as THREE from 'three/webgpu';
 import { CONFIG } from '../config';
 import { angolo, caso, gradino, insegui, limita, mescola, rumore1 } from '../physics/numeri';
+import type { Corda } from '../physics/corda';
 import type { MondoFisico } from '../physics/mondo';
 import type { Volo } from '../physics/volo';
 import type { Rilievo } from '../world/rilievo';
 import type { Motore } from './motore';
+import { Riquadro } from './riquadro';
 
 export const TELECAMERE = ['esterna', 'abitacolo', 'gancio', 'portellone', 'cinematica', 'foto'] as const;
 export type Telecamera = (typeof TELECAMERE)[number];
@@ -16,7 +18,7 @@ export class Telecamere {
   tipo: Telecamera = 'esterna';
   /** Sguardo scelto col dito: giro e altezza in radianti, zoom come moltiplicatore. */
   private readonly dito = { giro: 0, alto: 0, zoom: 1, fermo: 0, tocca: false };
-  private readonly esterna = { prua: 0, distanza: 1, alto: 0, bersaglio: new THREE.Vector3(), pronta: false };
+  private readonly esterna = { prua: 0, distanza: 1, alto: 0, pende: 0, bersaglio: new THREE.Vector3(), pronta: false };
   private readonly fissa = { posizione: new THREE.Vector3(), numero: 0, da: 0, fov: 40, coperta: 0 };
   private readonly libera = { posizione: new THREE.Vector3(), giro: 0, alto: 0, fov: 45 };
   private tempo = 0;
@@ -85,8 +87,18 @@ export class Telecamere {
     this.dito.tocca = tocca;
   }
 
-  /** `p`, `q` = posizione e rotazione interpolate dell'elicottero. */
-  aggiorna(dt: number, volo: Volo, p: THREE.Vector3, q: THREE.Quaternion): void {
+  /** Occhio della telecamera del gancio, sotto la pancia. */
+  occhioGancio(volo: Volo, p: THREE.Vector3, q: THREE.Quaternion, corda: Corda): THREE.Vector3 {
+    const [x, y, z] = volo.dati.volo.gancio;
+    const c = CONFIG.telecamere;
+    // al verricello si guarda da fuori del portellone, accanto al cavo
+    const da = (corda.tipo === 'verricello' ? corda.punto.clone().add(new THREE.Vector3(...c.verricello)) : new THREE.Vector3(x, y, z - c.gancioAvanti)).applyQuaternion(q).add(p);
+    da.y = Math.max(da.y, volo.letture.quota - volo.letture.altezza + 0.25);
+    return da;
+  }
+
+  /** `p`, `q` = posizione e rotazione interpolate dell'elicottero; `corda` e `gancio` = ciò che gli pende sotto. */
+  aggiorna(dt: number, volo: Volo, p: THREE.Vector3, q: THREE.Quaternion, corda: Corda, gancio: THREE.Vector3): void {
     const { camera } = this.motore;
     const l = volo.letture;
     const c = CONFIG.telecamere;
@@ -96,6 +108,8 @@ export class Telecamere {
     if (!d.tocca) d.fermo += dt;
     let fov: number = c.campoVisivo;
     const dati = volo.dati.volo;
+    // metri tra l'elicottero e il punto più basso di ciò che è appeso
+    const pende = corda.riposto ? 0 : Math.max(0, p.y - gancio.y) + (corda.carico ? corda.carico.apice.y : 0.3);
 
     switch (this.tipo) {
       case 'esterna': {
@@ -106,7 +120,7 @@ export class Telecamere {
         // guarda un po' verso dove si va, non solo dove punta il muso
         const verso = l.prua + limita(angolo(muove - l.prua), -0.5, 0.5) * gradino(l.suolo, 5, 20) * 0.6;
         if (!e.pronta) {
-          Object.assign(e, { prua: verso, distanza: lontano, alto: 0, pronta: true });
+          Object.assign(e, { prua: verso, distanza: lontano, alto: 0, pende, pronta: true });
           e.bersaglio.copy(p);
         }
         e.prua += angolo(verso - e.prua) * (1 - Math.exp(-dt / c.ritardoPrua));
@@ -121,9 +135,11 @@ export class Telecamere {
         }
         const giro = e.prua + d.giro;
         const alto = c.elevazione * RAD + d.alto;
-        const r = e.distanza * d.zoom;
+        // con la corda calata si allontana e guarda più in basso, fino a tenere insieme elicottero e carico
+        e.pende = insegui(e.pende, pende, 0.9, dt);
+        const r = (e.distanza + e.pende * c.allarga) * d.zoom;
         const bersaglio = e.bersaglio.clone();
-        bersaglio.y += 1.1 + r * 0.03;
+        bersaglio.y += 1.1 + r * 0.03 - e.pende * c.segueCarico;
         const pos = new THREE.Vector3(-Math.sin(giro) * Math.cos(alto), Math.sin(alto), Math.cos(giro) * Math.cos(alto)).multiplyScalar(r).add(bersaglio);
         // mai dentro il terreno, nemmeno quando sale tra la telecamera e l'elicottero
         let minimo = -Infinity;
@@ -162,11 +178,9 @@ export class Telecamere {
         break;
       }
       case 'gancio': {
-        camera.position.copy(new THREE.Vector3(...dati.gancio).applyQuaternion(q).add(p));
-        camera.position.y = Math.max(camera.position.y, l.quota - l.altezza + 0.25);
+        const da = this.occhioGancio(volo, p, q, corda);
         // guarda dritto in basso, con il muso verso l'alto dello schermo
-        camera.quaternion.setFromEuler(new THREE.Euler(-Math.PI / 2, -l.prua, 0, 'YXZ'));
-        fov = limita(c.campoGancio * d.zoom, 22, 80);
+        fov = Riquadro.punta(camera, corda, da, corda.riposto ? da.clone().setY(l.quota - l.altezza) : gancio, l.prua, d.zoom);
         break;
       }
       case 'cinematica': {
@@ -185,9 +199,9 @@ export class Telecamere {
         f.posizione.y = Math.max(f.posizione.y, this.rilievo.altezza(f.posizione.x, f.posizione.z) + 1.2);
         camera.position.copy(f.posizione);
         camera.up.set(0, 1, 0);
-        camera.lookAt(p.x, p.y + 0.8, p.z);
+        camera.lookAt(p.x, p.y + 0.8 - pende * 0.42, p.z);
         // come un operatore con lo zoom: l'elicottero riempie sempre una buona parte dell'immagine
-        f.fov = insegui(f.fov, limita((2 * Math.atan((volo.id === 'ch47' ? 19 : 15) / Math.max(10, via))) / RAD, 9, 50), 0.5, dt);
+        f.fov = insegui(f.fov, limita((2 * Math.atan(((volo.id === 'ch47' ? 19 : 15) + pende * 0.9) / Math.max(10, via))) / RAD, 9, 50), 0.5, dt);
         fov = f.fov * d.zoom;
         break;
       }

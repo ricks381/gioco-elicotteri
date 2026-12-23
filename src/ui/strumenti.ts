@@ -31,6 +31,11 @@ export class Strumenti {
   private readonly carburante = this.barra('Carburante');
   private readonly vento = el('span');
   private readonly freccia = el('i', 'freccia');
+  private readonly carico = this.barra('Carico');
+  private readonly lunghezza = el('b');
+  private readonly sotto = el('span');
+  private readonly oscilla = el('span');
+  private readonly corda = el('div', 'corda', el('div', '', this.lunghezza, el('span', '', 'm corda')), this.sotto, this.oscilla, this.carico.corpo);
   private readonly mirino = el('div', 'mirino', el('b'));
   private daScrivere = 0;
 
@@ -53,6 +58,7 @@ export class Strumenti {
       el('div', 'velocita', this.velocita, el('span', '', 'km/h')),
       el('div', 'altezza', scala, el('div', '', this.altezza, el('span', '', 'm dal suolo'), this.verticale, this.quota)),
       el('div', 'motore', this.potenza.corpo, this.giri.corpo, this.carburante.corpo, el('div', 'vento', el('span', 'nome', 'Vento'), el('div', '', this.freccia, this.vento))),
+      this.corda,
       this.mirino,
     );
     this.corpo.setAttribute('aria-hidden', 'true');
@@ -105,8 +111,20 @@ export class Strumenti {
     this.freccia.hidden = forza < 1;
     // la freccia indica dove va il vento rispetto al muso
     this.freccia.style.transform = `rotate(${((Math.atan2(w.x, -w.z) - l.prua) * GRADI).toFixed(0)}deg)`;
+    const { corda } = s.operazioni;
+    this.corda.hidden = corda.riposto;
+    if (!corda.riposto) {
+      const sotto = corda.altezza;
+      scrivi(this.lunghezza, numero(corda.lunghezza, corda.lunghezza < 10 ? 1 : 0));
+      scrivi(this.sotto, sotto < 0.05 ? `${corda.carico ? 'carico' : 'gancio'} a terra` : `${corda.carico ? 'carico' : 'gancio'} a ${numero(sotto, sotto < 10 ? 1 : 0)} m`);
+      scrivi(this.oscilla, `oscilla ${numero(corda.inclinazione)}°`);
+      const kg = corda.carico?.massa ?? 0;
+      this.carico.corpo.hidden = !corda.carico;
+      scrivi(this.carico.corpo.firstElementChild as HTMLElement, `max ${numero(corda.capacita)} kg`);
+      this.riempi(this.carico, kg / corda.capacita, `${numero(kg)} kg`, corda.troppo ? 'grave' : corda.sforzo > 0.9 ? 'attento' : '');
+    }
     const gancio = s.telecamere.tipo === 'gancio';
     this.mirino.hidden = !gancio;
-    if (gancio) scrivi(this.mirino.firstElementChild as HTMLElement, `${numero(alto, 1)} m dal suolo`);
+    if (gancio) scrivi(this.mirino.firstElementChild as HTMLElement, corda.riposto ? `${numero(alto, 1)} m dal suolo` : `${corda.carico ? 'carico' : 'gancio'} a ${numero(corda.altezza, 1)} m`);
   }
 }

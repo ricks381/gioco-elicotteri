@@ -2,6 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { Vector3 } from 'three/webgpu';
 import { CONFIG } from '../config';
 import type { Rilievo } from '../world/rilievo';
+import type { Agganciabile } from './carico';
 
 /** Ostacolo fermo: scatola o cilindro, con la posizione del centro. */
 export type Ostacolo =
@@ -18,11 +19,22 @@ const GIU = { x: 0, y: -1, z: 0 };
 /** Gruppi di Rapier: il terreno sta da solo, così i raggi verso il basso cercano solo ciò che vi sta sopra. */
 const TERRENO = 0x0001_ffff;
 const OGGETTI = 0x0002_ffff;
-const SOLO_OGGETTI = 0xffff_0002;
+/** Oggetti sollevabili, e quello che in questo momento pende da un elicottero: i raggi verso il basso non lo devono vedere. */
+export const SOLLEVABILI = 0x0004_ffff;
+export const APPESI = 0x0008_ffff;
+/** Le persone poggiano su terreno, tetti e piazzole, ma l'elicottero non le urta mai. */
+export const PERSONE = 0x0010_0003;
+export const SCAFI = 0xffff_ffef;
+const SOLO_OGGETTI = 0xffff_0006;
+const SOLO_FISSI = 0xffff_0002;
 
 /** Mondo fisico di Rapier con il terreno e gli ostacoli fermi. */
 export class MondoFisico {
   readonly rapier: RAPIER.World;
+  /** Oggetti a cui ci si può agganciare. */
+  readonly carichi = new Set<Agganciabile>();
+  /** Quota dell'acqua in un punto, dove ce n'è. */
+  acqua: ((x: number, z: number) => number | null) | null = null;
 
   private constructor(readonly rilievo: Rilievo) {
     this.rapier = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
@@ -73,8 +85,22 @@ export class MondoFisico {
     return this.rapier.intersectionWithShape(centro, rotazione, new RAPIER.Cylinder(0.1, raggio), undefined, undefined, undefined, escludi) !== null;
   }
 
+  /** Distanza dall'ostacolo fisso più vicino (edifici, alberi, piazzole escluse le superfici piatte), entro `raggio` metri. */
+  fissoVicino(p: Vector3, raggio: number): boolean {
+    const t = this.rapier.projectPoint(p, true, undefined, SOLO_FISSI);
+    return !!t && Math.hypot(t.point.x - p.x, t.point.y - p.y, t.point.z - p.z) < raggio && t.point.y - this.rilievo.altezza(t.point.x, t.point.z) > 0.4;
+  }
+
   passo(): void {
     this.rapier.step();
+  }
+
+  /** I raggi trovano gli oggetti appena spostati solo dopo un passo: ne fa uno di un milionesimo di secondo, che non muove nulla. */
+  aggiorna(): void {
+    const dt = this.rapier.timestep;
+    this.rapier.timestep = 1e-6;
+    this.rapier.step();
+    this.rapier.timestep = dt;
   }
 
   libera(): void {

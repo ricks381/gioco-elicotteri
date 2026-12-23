@@ -22,6 +22,8 @@ export interface Impostazioni {
   invertiSali: boolean;
   mancino: boolean;
   suoni: boolean;
+  /** Con la corda calata, vista dal gancio in un riquadro. */
+  riquadro: boolean;
   /** Posizione dei comandi spostati dall'utente. */
   posti: Partial<Record<string, Posto>>;
 }
@@ -39,6 +41,7 @@ export const PREDEFINITE: Impostazioni = {
   invertiSali: false,
   mancino: false,
   suoni: true,
+  riquadro: true,
   posti: {},
 };
 

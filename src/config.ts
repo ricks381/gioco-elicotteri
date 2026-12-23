@@ -107,6 +107,95 @@ export const CONFIG = {
     },
   },
 
+  /** Corda del gancio baricentrico e cavo del verricello. */
+  corda: {
+    /** Allungamento con il peso massimo appeso (0,012 = 1,2%) e quanto si smorza il rimbalzo (1 = subito). */
+    cede: 0.012,
+    smorza: 0.35,
+    /** Velocità massima, in m/s, e quanto in fretta parte e si ferma, in m/s². */
+    velocita: 3,
+    rampa: 3,
+    /** Con il peso massimo appeso la velocità scende a questa frazione. */
+    lentaConPeso: 0.45,
+    /** Lunghezza minima con un carico appeso, in metri. */
+    minima: 1.2,
+    /** Peso del gancio vuoto in kg, e del gancio con l'imbracatura del verricello. */
+    pesoGancio: 25,
+    /** Entro quanti metri dal gancio un oggetto è a portata, e quanti secondi dura l'aggancio. */
+    portata: 2.5,
+    tempoAggancio: 0.8,
+    /** Modalità assistita: quanto resta dell'oscillazione a ogni giro (0,5 = si dimezza). */
+    restaAssistita: 0.5,
+    /** Oltre il peso massimo di questa frazione il limitatore non lascia salire l'elicottero. */
+    tolleranza: 1.05,
+    /** Verricello del Seahawk: lunghezza in metri, peso massimo in kg, velocità, lunghezza minima con una persona appesa, spessore del cavo e peso di un metro. */
+    verricello: { lunga: 75, massimo: 270, velocita: 2.2, pesoGancio: 8, minima: 0.4, spessore: 0.0064, pesoMetro: 0.14 },
+    /** Lunghezza massima della corda del gancio, in metri, e a quanti metri si ferma quando si cala con un tocco solo. */
+    lunga: 40,
+    calaDaSola: 15,
+    /** In volo il pulsante Sgancia va tenuto premuto per questi secondi, così un tocco per sbaglio non fa cadere il carico. A terra basta un tocco. */
+    tieniPerSganciare: 0.5,
+    /** Aspetto: punti in cui si piega, spessore in metri, peso di un metro in kg, quanto vibra da tesa (1 = normale). */
+    nodi: 32,
+    spessore: 0.044,
+    pesoMetro: 1.1,
+    vibra: 1,
+    /** Quanto sventola in velocità con il gancio vuoto (0 = niente). */
+    sventola: 7,
+  },
+  /** Recupero di una persona col verricello del Seahawk. */
+  soccorso: {
+    massa: 80,
+    /** Dove aspetta: metri a est, metri a sud, prua in gradi. */
+    posto: [-118, 62, 60],
+    /** Appesa: giro su se stessa, in radianti al secondo. Sotto questa lunghezza di cavo volta la schiena alla cabina. */
+    gira: 0.42,
+    siGira: 4,
+    /** L'addetto si toglie dalla soglia quando mancano questi metri di cavo; secondi per ogni suo spostamento. */
+    lascia: 3.2,
+    passo: 0.8,
+    /** Secondi per salire a bordo e per scendere a terra. */
+    aBordo: 3,
+    /** Quanto si agita la mano di chi saluta, in metri, e quanti saluti al secondo. */
+    saluto: 0.13,
+    saluti: 1.15,
+    /** Entro quanti metri si usa il modello completo; più lontano, quello leggero; oltre la seconda distanza, quello minimo. */
+    dettaglio: 16,
+    lontano: 60,
+  },
+  /** Il Seahawk ripiegato appeso al Chinook: le cinghie si legano alla testa del rotore, come nei recuperi veri, e si riuniscono sul gancio a `apice` metri. Rispetto all'elicottero. */
+  trasporto: {
+    punti: [[0.3, 2.06, -0.35], [-0.3, 2.06, -0.35], [0.3, 2.06, 0.25], [-0.3, 2.06, 0.25]] as [number, number, number][],
+    apice: 5.2,
+  },
+  carichi: {
+    /** Quanto il soffio del rotore spinge i carichi vicini (1 = vero). */
+    soffio: 1,
+    /** Quanto girano su se stessi appesi: spinta delle raffiche e freno, da 0 a 1. */
+    gira: 1,
+    frenaGiro: 0.12,
+    /** Forza del rilievo (assi, nervature, corteccia). */
+    rilievo: 1,
+    /** Spessore del contorno giallo che segnala l'oggetto a portata, in puntini dello schermo. */
+    contorno: 3,
+    /** Entro quanti metri si usa il modello completo; più lontano, quello leggero; oltre la seconda distanza, quello minimo. */
+    dettaglio: 26,
+    lontano: 240,
+    /** Dove si trovano all'inizio, sul lato est del piazzale: metri a est, metri a sud, prua in gradi. */
+    posti: {
+      barile: [33, 24, 0],
+      cassa: [33, 15, 12],
+      rete: [33, 5, 0],
+      tronchi: [34, -7, 74],
+      auto: [45, 23, 200],
+      fuoristrada: [46, 11, 188],
+      masso: [45, -1, 40],
+      container: [48, -15, 90],
+      camion: [60, 20, 182],
+      containerPieno: [62, 2, 4],
+      caccia: [62, -24, 236],
+    },
+  },
   /** Leve a schermo, tastiera e gamepad. */
   comandi: {
     /** Parte centrale della leva che non fa nulla (0,04 = 4% della corsa). */
@@ -135,15 +224,21 @@ export const CONFIG = {
   },
 
   telecamere: {
-    /** Campo visivo verticale in gradi: esterna, abitacolo e portellone, gancio. */
+    /** Campo visivo verticale in gradi: esterna, abitacolo e portellone. */
     campoVisivo: 46,
     campoInterno: 62,
-    campoGancio: 52,
     /** Dall'abitacolo, di quanti gradi si guarda in basso all'inizio: abbastanza da leggere gli strumenti. */
     abbassaInterno: 11.5,
     /** Distanza dalla fusoliera, in metri, ed elevazione in gradi. */
     distanza: { seahawk: 27, ch47: 33 },
     elevazione: 11,
+    /** Vista dal gancio: metri davanti all'uscita della corda. */
+    gancioAvanti: 0.9,
+    /** Vista dal verricello: metri a destra, in alto e indietro rispetto all'uscita del cavo. */
+    verricello: [0.75, 0.05, -0.15] as [number, number, number],
+    /** Con la corda calata l'esterna si allontana: metri in più per ogni metro appeso, e quanto guarda più in basso. */
+    allarga: 1.1,
+    segueCarico: 0.5,
     /** Secondi di ritardo dietro alla posizione e alla prua. */
     ritardo: 0.045,
     ritardoPrua: 0.45,

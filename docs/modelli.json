@@ -561,5 +561,29 @@
         "gradi": 253
       }
     }
+  },
+  "carichi": {
+    "triangoli": {
+      "lod0": 106904,
+      "lod1": 47837,
+      "lod2": 13082
+    },
+    "texture": {
+      "carichi-colore": 2.73,
+      "carichi-rilievo": 3.75,
+      "carichi-maschera": 0.76
+    }
+  },
+  "persone": {
+    "triangoli": {
+      "lod0": 28645,
+      "lod1": 11992,
+      "lod2": 2852
+    },
+    "texture": {
+      "persone-colore": 1.6,
+      "persone-normali": 2.04,
+      "persone-orm": 0.43
+    }
   }
 }

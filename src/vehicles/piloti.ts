@@ -20,6 +20,9 @@ export interface Gesti {
 
 /** I due piloti: le mani seguono le leve, i piedi i pedali, la testa guarda dove si va. */
 export class Piloti {
+  /** A bordo c'è qualcuno? */
+  presenti = true;
+  private readonly corpi: THREE.Object3D[] = [];
   private readonly teste: { nodo: THREE.Object3D; giro: number; alto: number }[] = [];
   private tempo = 0;
 
@@ -27,13 +30,15 @@ export class Piloti {
     for (const n of [1, 2]) {
       const nodo = modello.getObjectByName(`testa_${n}`);
       if (nodo) this.teste.push({ nodo, giro: 0, alto: 0 });
+      const corpo = modello.getObjectByName(`pilota_${n}`);
+      if (corpo) this.corpi.push(corpo);
     }
   }
 
   /** Dall'abitacolo la testa del pilota di destra è la telecamera: non si deve vedere. */
   inCabina(si: boolean): void {
-    const t = this.teste[1];
-    if (t) t.nodo.visible = !si;
+    for (const c of this.corpi) c.visible = this.presenti;
+    this.teste.forEach((t, i) => (t.nodo.visible = this.presenti && !(si && i === 1)));
     this.stato.busto.value = si ? CONFIG.piloti.busto : 0;
   }
 

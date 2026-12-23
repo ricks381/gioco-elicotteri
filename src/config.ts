@@ -107,6 +107,25 @@ export const CONFIG = {
     },
   },
 
+  /** Leve a schermo, tastiera e gamepad. */
+  comandi: {
+    /** Parte centrale della leva che non fa nulla (0,04 = 4% della corsa). */
+    zonaMorta: 0.04,
+    zonaMortaRotazione: 0.12,
+    zonaMortaGamepad: 0.1,
+    /** Quanto il centro della leva è più fine dei bordi: 0 = lineare, 1 = tutto cubico. */
+    progressiva: 0.6,
+    /** Corsa delle leve in punti, e corsa verticale della leva sinistra nella modalità realistica. */
+    corsa: 70,
+    corsaCollettivo: 105,
+    /** Con tastiera e gamepad, in realistica: quanto cambia il collettivo al secondo a fondo corsa. */
+    collettivoAlSecondo: 0.45,
+    /** Zona in cui la leva risponde al pollice, in punti attorno al suo posto: verso il centro dello schermo e verso l'alto. */
+    zona: { dentro: 215, su: 175 },
+    /** Posto delle leve, in frazioni dello schermo (la destra è allo specchio). */
+    posto: { x: 0.125, y: 0.77 },
+  },
+
   incidente: {
     /** Secondi prima che lo schermo si oscuri, e durata della dissolvenza. */
     attesa: 3.2,
@@ -190,6 +209,10 @@ export const CONFIG = {
   disegno: {
     /** Risoluzione rispetto ai punti dello schermo: 2 = piena su iPad, 1,5 = consigliata. */
     risoluzione: 1.5,
+    /** In volo si adatta da sola tra questi limiti, un passo alla volta. */
+    risoluzioneMinima: 1,
+    risoluzioneMassima: 2,
+    passoRisoluzione: 0.125,
     /** Distanza minima e massima visibile, in metri. */
     vicino: 0.1,
     lontano: 25_000,

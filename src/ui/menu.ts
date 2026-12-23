@@ -1,17 +1,20 @@
 import type { Gioco, Vista } from '../core/gioco';
-import { ELICOTTERI, ID_ELICOTTERI } from '../vehicles/dati';
+import { ELICOTTERI, ID_ELICOTTERI, type IdElicottero } from '../vehicles/dati';
+import { mostraComandi } from './comandi';
 import { mostraCrediti } from './crediti';
 import { mostraDiagnosi } from './diagnosi';
 import { el, numero, tasto, testoVersione } from './dom';
+import { mostraImpostazioni } from './impostazioni';
 import { avviaProva } from './prova';
+import type { InterfacciaVolo } from './volo';
 
 /** Spazio occupato a sinistra dalla scheda (stile.css), in punti. */
 const LARGHEZZA_SCHEDA = 330;
 
 const VISTE: [Vista, string][] = [['seahawk', 'Seahawk'], ['entrambi', 'Entrambi'], ['ch47', 'Chinook']];
 
-/** Comandi della vetrina: scelta dell'elicottero, parti mobili, diagnosi, prova e crediti. */
-export function creaMenu(gioco: Gioco): void {
+/** Menu della vetrina: scelta dell'elicottero, decollo, impostazioni; il resto sta sotto "Altro". */
+export function creaMenu(gioco: Gioco, volo: InterfacciaVolo): void {
   const scheda = el('aside', 'scheda');
   const scelta = el('div', 'scelta');
   scelta.setAttribute('role', 'group');
@@ -32,12 +35,15 @@ export function creaMenu(gioco: Gioco): void {
     return [vista, b] as const;
   });
 
+  const decolli = ID_ELICOTTERI.map((id: IdElicottero) => [id, tasto(`Vola col ${ELICOTTERI[id].nome}`, 'primario vola', () => void volo.vola(id))] as const);
+
   function aggiorna(): void {
     gioco.motore.spostaCentro(gioco.vista === 'entrambi' ? 0 : LARGHEZZA_SCHEDA / 2);
     for (const [vista, b] of tasti) b.setAttribute('aria-pressed', String(vista === gioco.vista));
     parti.setAttribute('aria-pressed', String(gioco.partiVisibili));
     scheda.replaceChildren();
     const id = ID_ELICOTTERI.find((x) => x === gioco.vista);
+    for (const [quale, b] of decolli) b.hidden = !!id && quale !== id;
     scheda.hidden = !id;
     if (!id) return;
     const d = ELICOTTERI[id];
@@ -61,8 +67,17 @@ export function creaMenu(gioco: Gioco): void {
     );
   }
 
-  const barra = el('nav', 'barra', scelta, parti, tasto('Diagnosi', '', () => void mostraDiagnosi(gioco)), tasto('Prova 60 s', '', () => void avviaProva(gioco)), tasto('Crediti', '', mostraCrediti));
-  document.body.append(el('div', 'interfaccia', scheda, barra, el('p', 'versione', testoVersione())));
+  const altre = el('div', 'altre', parti, tasto('Diagnosi', '', () => void mostraDiagnosi(gioco)), tasto('Prova 60 s', '', () => void avviaProva(gioco)), tasto('Crediti', '', mostraCrediti));
+  altre.hidden = true;
+  const altro = tasto('Altro', '', () => {
+    altre.hidden = !altre.hidden;
+    altro.setAttribute('aria-expanded', String(!altre.hidden));
+  });
+  altro.setAttribute('aria-expanded', 'false');
+
+  const barra = el('nav', 'barra', scelta, ...decolli.map(([, b]) => b));
+  const alto = el('nav', 'alto', tasto('Comandi', '', mostraComandi), tasto('Impostazioni', '', () => mostraImpostazioni(gioco, volo, () => {})), altro, altre);
+  document.body.append(el('div', 'interfaccia', scheda, alto, barra, el('p', 'versione', testoVersione())));
   gioco.alCambio = aggiorna;
   aggiorna();
 }

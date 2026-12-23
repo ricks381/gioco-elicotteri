@@ -11,7 +11,7 @@ export interface Parametri {
   hdg: number;
   ora: number;
   meteo: (typeof METEO)[number];
-  cam: (typeof CAMERE)[number];
+  cam: (typeof CAMERE)[number] | null;
   carico: string | null;
   corda: number | null;
   hud: boolean;
@@ -45,7 +45,7 @@ export function leggiParametri(cerca: string): Parametri {
     hdg: numero('hdg', -360, 360) ?? 0,
     ora: numero('ora', 0, 24) ?? CONFIG.cielo.oraIniziale,
     meteo: scelta('meteo', METEO) ?? 'sereno',
-    cam: scelta('cam', CAMERE) ?? 'esterna',
+    cam: scelta('cam', CAMERE),
     carico: q.get('carico'),
     corda: numero('corda', 0, 75),
     hud: q.get('hud') !== '0',

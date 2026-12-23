@@ -14,6 +14,7 @@ import { caricaImpostazioni } from './impostazioni';
 import type { Motore } from './motore';
 import type { Parametri } from './parametri';
 import type { Sessione } from './sessione';
+import { RisoluzioneAutomatica } from './risoluzione';
 import { type Riassunto, Statistiche } from './statistiche';
 import type { Telecamera } from './telecamere';
 import { type Inquadratura, tragitto } from './tragitto';
@@ -53,7 +54,10 @@ export class Gioco {
   dopoIlDisegno: ((dt: number) => void) | null = null;
   /** Avvisa quando il sistema interrompe il gioco. */
   alleInterruzioni: (() => void) | null = null;
+  /** In volo la risoluzione si adatta da sola ai tempi misurati; gli script di prova la fissano. */
+  risoluzioneAutomatica = true;
 
+  private readonly adatta = new RisoluzioneAutomatica();
   private preparata: Promise<Sessione> | null = null;
   private rilievo!: Rilievo;
   private cielo!: Cielo;
@@ -332,15 +336,25 @@ export class Gioco {
     if (this.inPausa) return;
     const ms = this.ultimo === null ? null : t - this.ultimo;
     this.ultimo = t;
-    if (ms !== null) {
-      this.statistiche.aggiungi(ms);
-      const dt = Math.min(ms / 1000, 0.25);
-      this.leggiComandi?.(dt);
-      if (!this.congelato) this.ciclo.avanza(ms / 1000);
-      this.primaDiDisegnare?.(ms / 1000);
-      this.disegna();
-      this.dopoIlDisegno?.(dt);
-    } else this.disegna();
+    if (ms === null) return this.disegna();
+    this.statistiche.aggiungi(ms);
+    this.avanza(ms);
+    if (this.sessione && !this.congelato && this.risoluzioneAutomatica) {
+      const gpu = this.gpu.riassunto();
+      const nuova = this.adatta.aggiungi(ms, gpu.campioni ? gpu.msMedi : null);
+      if (nuova !== null) this.motore.risoluzione(nuova);
+    }
+  }
+
+  /** Un fotogramma intero: comandi, fisica, disegno, interfaccia. Senza disegno serve solo agli script di prova. */
+  avanza(ms: number, disegna = true): void {
+    const dt = Math.min(ms / 1000, 0.25);
+    this.leggiComandi?.(dt);
+    if (!this.congelato) this.ciclo.avanza(ms / 1000);
+    this.primaDiDisegnare?.(ms / 1000);
+    if (disegna) this.disegna();
+    else this.applica();
+    this.dopoIlDisegno?.(dt);
   }
 
   /** Disegna un fotogramma con lo stato attuale. */

@@ -53,7 +53,10 @@ export function creaSim(gioco: Gioco) {
     },
     imposta: (s: { vista?: Vista; ora?: number; parti?: boolean; gira?: boolean; risoluzione?: number; nuvole?: number }) => {
       if (s.gira !== undefined) gioco.giraDaSola(s.gira);
-      if (s.risoluzione !== undefined) gioco.motore.risoluzione(s.risoluzione);
+      if (s.risoluzione !== undefined) {
+        gioco.risoluzioneAutomatica = false;
+        gioco.motore.risoluzione(s.risoluzione);
+      }
       if (s.vista !== undefined) gioco.guarda(s.vista, true);
       if (s.nuvole !== undefined) gioco.nuvole(s.nuvole);
       if (s.ora !== undefined) gioco.ora(s.ora);
@@ -90,6 +93,10 @@ export function creaSim(gioco: Gioco) {
       const g = ELICOTTERI[id].parti.find((x) => x.nome === nomeGruppo);
       if (!g) throw new Error(`Gruppo sconosciuto: ${nomeGruppo}`);
       gioco.provaParte(id, g);
+    },
+    /** Fa passare dei secondi di gioco a fotogrammi interi (comandi delle dita compresi), disegnando al massimo l'ultimo. */
+    vivi: (secondi: number, { fps = 60, disegna = true } = {}) => {
+      for (let i = Math.round(secondi * fps); i > 0; i--) gioco.avanza(1000 / fps, disegna && i === 1);
     },
     /** Aggiorna animazioni e telecamera senza disegnare. */
     prepara: () => gioco.applica(),

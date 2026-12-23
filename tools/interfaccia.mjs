@@ -1,106 +1,303 @@
 // Prova l'interfaccia con tocchi simulati su uno schermo da iPad e salva gli screenshot.
-// Uso: npm run build && node tools/interfaccia.mjs [cartella]
+// Uso: npm run build && node tools/interfaccia.mjs [cartella] [menu | volo | scelte]
 import { mkdirSync } from 'node:fs';
 import { apri, IPAD } from './browser.mjs';
 
 const cartella = process.argv[2] ?? 'foto';
 mkdirSync(cartella, { recursive: true });
-const b = await apri({ webgpu: false });
-const p = b.pagina;
+const solo = process.argv[3];
 const esiti = [];
-const verifica = (nome, ok, extra = '') => { esiti.push(ok); console.log(ok ? 'ok ' : 'NO ', nome, extra); };
-const foto = (n) => p.screenshot({ path: `${cartella}/ui_${n}.jpg`, quality: 88 });
-const tocca = (nome) => p.getByRole('button', { name: nome, exact: true }).tap();
-/** Ferma il tempo dopo aver lasciato finire lo spostamento della telecamera, poi disegna. */
-const assesta = () => p.evaluate(() => { const s = window.__sim; s.avanza(240); s.disegna(); });
-const distanza = () => p.evaluate(() => { const [x, y, z] = window.__sim.stato().camera; return Math.hypot(x - -11, y - 1.9, z); });
 
-try {
-  await b.vai('');
-  await p.evaluate(() => window.__sim.imposta({ risoluzione: 1 }));
-  await assesta();
-  await foto('inizio');
-
-  const misure = await p.$$eval('.barra .tasto', (t) => t.map((x) => { const r = x.getBoundingClientRect(); return { nome: x.textContent, l: r.width, a: r.height, dx: r.right, giu: r.bottom, x: r.left }; }));
-  verifica('tasti di almeno 56 punti', misure.every((m) => m.l >= 56 && m.a >= 56), JSON.stringify(misure.map((m) => [m.nome, Math.round(m.l), Math.round(m.a)])));
-  verifica('tasti dentro lo schermo', misure.every((m) => m.x >= 0 && m.dx <= IPAD.width && m.giu <= IPAD.height));
-
-  await tocca('Seahawk');
-  await assesta();
-  verifica('tocco su Seahawk', (await p.evaluate(() => window.__sim.stato().vista)) === 'seahawk');
-  await foto('seahawk');
-
-  // un dito gira attorno, due dita avvicinano
+/** Browser con gli attrezzi comuni alle due prove. */
+async function banco(titolo) {
+  const b = await apri({ webgpu: false });
+  const p = b.pagina;
+  const inizio = performance.now();
   const cdp = await p.context().newCDPSession(p);
-  const dito = (tipo, punti) => cdp.send('Input.dispatchTouchEvent', { type: tipo, touchPoints: punti.map(([x, y], id) => ({ x, y, id })) });
-  const prima = await p.evaluate(() => window.__sim.stato().camera);
-  await dito('touchStart', [[600, 380]]);
-  for (let i = 1; i <= 8; i++) await dito('touchMove', [[600 + i * 25, 380]]);
-  await dito('touchEnd', []);
-  await assesta();
-  const dopo = await p.evaluate(() => window.__sim.stato().camera);
-  verifica('un dito gira attorno all\'elicottero', Math.hypot(dopo[0] - prima[0], dopo[2] - prima[2]) > 5);
-  const d0 = await distanza();
-  await dito('touchStart', [[540, 400], [640, 400]]);
-  for (let i = 1; i <= 8; i++) await dito('touchMove', [[540 - i * 25, 400], [640 + i * 25, 400]]);
-  await dito('touchEnd', []);
-  await assesta();
-  const d1 = await distanza();
-  verifica('due dita avvicinano', d1 < d0 * 0.8, `${d0.toFixed(1)} m -> ${d1.toFixed(1)} m`);
-  verifica('la pagina non si ingrandisce', (await p.evaluate(() => visualViewport.scale)) === 1);
-
-  await tocca('Parti mobili');
-  await tocca('Chinook');
-  await assesta();
-  await foto('parti_chinook');
-  await tocca('Seahawk');
-  await assesta();
-  await foto('parti_seahawk');
-  const pale = await p.$$eval('.parte', (t) => t.length);
-  verifica('elenco delle parti presente', pale === 9, `${pale} voci`);
-  const angolo = () => p.evaluate(() => { let q; window.__sim.gioco.elicotteri.get('seahawk').radice.traverse((o) => { if (o.name === 'stabilizzatore') q = o.quaternion.x; }); return q; });
-  await tocca('Stabilizzatore');
-  await p.evaluate(() => { window.__sim.avanza(290); window.__sim.disegna(); });
-  verifica('toccando una parte, quella si muove', Math.abs(await angolo()) > 0.02);
-  await p.evaluate(() => { window.__sim.avanza(500); window.__sim.disegna(); });
-  verifica('poi torna a riposo', Math.abs(await angolo()) < 1e-6);
-
-  for (const nome of ['Portellone destro', 'Piatto oscillante', 'Rotore di coda']) { await tocca(nome); await p.evaluate(() => { window.__sim.avanza(290); window.__sim.disegna(); }); await foto(`parte_${nome.replaceAll(' ', '_')}`); }
-  await tocca('Chinook');
-  for (const nome of ['Cloche e collettivo', 'Rampa', 'Vetri']) { await tocca(nome); await p.evaluate(() => { window.__sim.avanza(290); window.__sim.disegna(); }); await foto(`parte_${nome.replaceAll(' ', '_')}`); }
-
-  // la prova automatica cambia vista senza passare dai tasti: il menu deve seguirla
-  const menu = await p.evaluate(() => {
-    window.__sim.gioco.guarda('entrambi', true);
-    window.__sim.gioco.mostraParti(false);
-    return { premuti: [...document.querySelectorAll('.barra [aria-pressed=true]')].map((x) => x.textContent), scheda: !document.querySelector('.scheda').hidden };
-  });
-  verifica('il menu segue la vista', menu.premuti.join() === 'Entrambi' && !menu.scheda, JSON.stringify(menu));
-
-  await tocca('Crediti');
-  await foto('crediti');
-  verifica('crediti con autore e licenza', (await p.locator('.crediti').innerText()).includes('Muhamad Mirza Arrafi') && (await p.locator('.crediti').innerText()).includes('CC BY 4.0'));
-  await tocca('Chiudi');
-
-  await p.evaluate(() => window.__sim.pausa(false));
-  await tocca('Diagnosi');
-  await p.waitForFunction(() => /casse in/.test(document.querySelector('.diagnosi')?.textContent ?? ''), null, { timeout: 30_000 });
-  const zona = await p.locator('.dita').boundingBox();
-  const punti = Array.from({ length: 5 }, (_, i) => [zona.x + 40 + i * 70, zona.y + 40]);
-  await dito('touchStart', punti);
-  verifica('sente 5 dita insieme', (await p.locator('.dita').innerText()).includes('massimo 5'), await p.locator('.dita').innerText());
-  await dito('touchEnd', []);
-  await p.waitForTimeout(1200);
-  await foto('diagnosi');
-  const alta = await p.$eval('.diagnosi', (x) => [x.scrollHeight, x.clientHeight]);
-  verifica('diagnosi tutta in una schermata', alta[0] <= alta[1] + 1, alta.join(' / '));
-  await tocca('Chiudi');
-
-  await p.setViewportSize({ width: 820, height: 1180 });
-  verifica('in verticale invita a ruotare', await p.locator('.ruota').isVisible());
-  await foto('verticale');
-  verifica('nessun errore in console', b.errori.length === 0, b.errori.join(' | '));
-} finally {
-  await b.chiudi();
+  return {
+    b, p,
+    verifica: (nome, ok, extra = '') => { esiti.push(ok); console.log(ok ? 'ok ' : 'NO ', `${titolo} ${((performance.now() - inizio) / 1000).toFixed(0)} s: ${nome}`, extra); },
+    foto: (n) => p.evaluate(() => window.__sim.disegna()).then(() => p.screenshot({ path: `${cartella}/ui_${n}.jpg`, type: 'jpeg', quality: 88 })),
+    tocca: (nome) => p.getByRole('button', { name: nome, exact: true }).tap(),
+    /** Ogni punto è [x, y] oppure [x, y, dito]. */
+    dito: (tipo, punti) => cdp.send('Input.dispatchTouchEvent', { type: tipo, touchPoints: punti.map(([x, y, id], i) => ({ x, y, id: id ?? i })) }),
+  };
 }
-if (esiti.includes(false)) process.exit(1);
+
+async function provaMenu() {
+  const { b, p, verifica, foto, tocca, dito } = await banco('menu');
+  /** Ferma il tempo dopo aver lasciato finire lo spostamento della telecamera, poi disegna. */
+  const assesta = () => p.evaluate(() => { const s = window.__sim; s.avanza(240); s.prepara(); });
+  const distanza = () => p.evaluate(() => { const [x, y, z] = window.__sim.stato().camera; return Math.hypot(x - -11, y - 1.9, z); });
+  try {
+    await b.vai('');
+    await p.evaluate(() => window.__sim.imposta({ risoluzione: 1 }));
+    await assesta();
+    await foto('inizio');
+
+    const misure = await p.$$eval('.barra .tasto, .alto > .tasto', (t) => t.map((x) => { const r = x.getBoundingClientRect(); return { nome: x.textContent, l: r.width, a: r.height, dx: r.right, giu: r.bottom, x: r.left }; }));
+    verifica('tasti di almeno 56 punti', misure.every((m) => m.l >= 56 && m.a >= 56), JSON.stringify(misure.map((m) => [m.nome, Math.round(m.l), Math.round(m.a)])));
+    verifica('tasti dentro lo schermo', misure.every((m) => m.x >= 0 && m.dx <= IPAD.width && m.giu <= IPAD.height));
+
+    await tocca('Seahawk');
+    await assesta();
+    verifica('tocco su Seahawk', (await p.evaluate(() => window.__sim.stato().vista)) === 'seahawk');
+    await foto('seahawk');
+
+    // un dito gira attorno, due dita avvicinano
+    const prima = await p.evaluate(() => window.__sim.stato().camera);
+    await dito('touchStart', [[600, 380]]);
+    for (let i = 1; i <= 8; i++) await dito('touchMove', [[600 + i * 25, 380]]);
+    await dito('touchEnd', []);
+    await assesta();
+    const dopo = await p.evaluate(() => window.__sim.stato().camera);
+    verifica('un dito gira attorno all\'elicottero', Math.hypot(dopo[0] - prima[0], dopo[2] - prima[2]) > 5);
+    const d0 = await distanza();
+    await dito('touchStart', [[540, 400], [640, 400]]);
+    for (let i = 1; i <= 8; i++) await dito('touchMove', [[540 - i * 25, 400], [640 + i * 25, 400]]);
+    await dito('touchEnd', []);
+    await assesta();
+    const d1 = await distanza();
+    verifica('due dita avvicinano', d1 < d0 * 0.8, `${d0.toFixed(1)} m -> ${d1.toFixed(1)} m`);
+    verifica('la pagina non si ingrandisce', (await p.evaluate(() => visualViewport.scale)) === 1);
+
+    await tocca('Altro');
+    await tocca('Parti mobili');
+    await tocca('Chinook');
+    await assesta();
+    await foto('parti_chinook');
+    await tocca('Seahawk');
+    await assesta();
+    await foto('parti_seahawk');
+    const pale = await p.$$eval('.parte', (t) => t.length);
+    verifica('elenco delle parti presente', pale === 9, `${pale} voci`);
+    const angolo = () => p.evaluate(() => { let q; window.__sim.gioco.elicotteri.get('seahawk').radice.traverse((o) => { if (o.name === 'stabilizzatore') q = o.quaternion.x; }); return q; });
+    await tocca('Stabilizzatore');
+    await p.evaluate(() => { window.__sim.avanza(290); window.__sim.prepara(); });
+    verifica('toccando una parte, quella si muove', Math.abs(await angolo()) > 0.02);
+    await p.evaluate(() => { window.__sim.avanza(500); window.__sim.prepara(); });
+    verifica('poi torna a riposo', Math.abs(await angolo()) < 1e-6);
+
+    for (const nome of ['Portellone destro', 'Piatto oscillante', 'Rotore di coda']) { await tocca(nome); await p.evaluate(() => { window.__sim.avanza(290); }); await foto(`parte_${nome.replaceAll(' ', '_')}`); }
+    await tocca('Chinook');
+    for (const nome of ['Cloche e collettivo', 'Rampa', 'Vetri']) { await tocca(nome); await p.evaluate(() => { window.__sim.avanza(290); }); await foto(`parte_${nome.replaceAll(' ', '_')}`); }
+
+    // la prova automatica cambia vista senza passare dai tasti: il menu deve seguirla
+    const menu = await p.evaluate(() => {
+      window.__sim.gioco.guarda('entrambi', true);
+      window.__sim.gioco.mostraParti(false);
+      return { premuti: [...document.querySelectorAll('.barra [aria-pressed=true]')].map((x) => x.textContent), scheda: !document.querySelector('.scheda').hidden };
+    });
+    verifica('il menu segue la vista', menu.premuti.join() === 'Entrambi' && !menu.scheda, JSON.stringify(menu));
+
+    await tocca('Crediti');
+    await foto('crediti');
+    verifica('crediti con autore e licenza', (await p.locator('.crediti').innerText()).includes('Muhamad Mirza Arrafi') && (await p.locator('.crediti').innerText()).includes('CC BY 4.0'));
+    await tocca('Chiudi');
+
+    await p.evaluate(() => window.__sim.pausa(false));
+    await tocca('Diagnosi');
+    await p.waitForFunction(() => /casse in/.test(document.querySelector('.diagnosi')?.textContent ?? ''), null, { timeout: 30_000 });
+    const zona = await p.locator('.dita').boundingBox();
+    const punti = Array.from({ length: 5 }, (_, i) => [zona.x + 40 + i * 70, zona.y + 40]);
+    await dito('touchStart', punti);
+    verifica('sente 5 dita insieme', (await p.locator('.dita').innerText()).includes('massimo 5'), await p.locator('.dita').innerText());
+    await dito('touchEnd', []);
+    await p.waitForTimeout(1200);
+    await foto('diagnosi');
+    const alta = await p.$eval('.diagnosi', (x) => [x.scrollHeight, x.clientHeight]);
+    verifica('diagnosi tutta in una schermata', alta[0] <= alta[1] + 1, alta.join(' / '));
+    await tocca('Chiudi');
+
+    await p.setViewportSize({ width: 820, height: 1180 });
+    verifica('in verticale invita a ruotare', await p.locator('.ruota').isVisible());
+    await foto('verticale');
+    verifica('nessun errore in console', b.errori.length === 0, b.errori.join(' | '));
+  } finally {
+    await b.chiudi();
+  }
+}
+
+async function provaVolo() {
+  const { b, p, verifica, foto, tocca, dito } = await banco('volo');
+  const vivi = (secondi) => p.evaluate((s) => window.__sim.vivi(s, { disegna: false }), secondi);
+  const volo = () => p.evaluate(() => window.__sim.stato().volo);
+  try {
+    await b.vai('');
+    await p.evaluate(() => window.__sim.imposta({ risoluzione: 0.6 }));
+    await tocca('Vola col Chinook');
+    await p.waitForFunction(() => window.__sim.stato().volo, null, { timeout: 60_000 });
+    await vivi(6);
+
+    const misure = await p.$$eval('.volo .tasto', (t) => t.map((x) => { const r = x.getBoundingClientRect(); return { nome: x.textContent || x.ariaLabel, l: r.width, a: r.height, x: r.left, dx: r.right, su: r.top, giu: r.bottom }; }));
+    verifica('pulsanti di almeno 56 punti e lontani dai bordi', misure.length === 4 && misure.every((m) => m.l >= 56 && m.a >= 56 && m.x >= 16 && m.dx <= IPAD.width - 16 && m.su >= 16 && m.giu <= IPAD.height - 16), JSON.stringify(misure.map((m) => [m.nome, Math.round(m.l), Math.round(m.a)])));
+    // gli strumenti non devono finire sotto i pollici, nemmeno con le leve più grandi
+    for (const [grandezza, l, a] of [[1, 1180, 820], [1.4, 1180, 820], [1, 1180, 730], [1, 1366, 1024]]) {
+      await p.setViewportSize({ width: l, height: a });
+      const sotto = await p.evaluate((g) => {
+        window.__sim.gioco.impostazioni.grandezza = g;
+        dispatchEvent(new Event('resize'));
+        const cerchi = [...document.querySelectorAll('.leva')].map((x) => new DOMMatrix(getComputedStyle(x).transform)).map((m) => ({ x: m.m41, y: m.m42, r: 96 * g }));
+        const h = document.querySelector('.hovering').getBoundingClientRect();
+        const male = [];
+        for (const e of document.querySelectorAll('.velocita, .altezza > div, .motore > div, .bussola, .angolo')) {
+          const r = e.getBoundingClientRect();
+          for (const c of cerchi) if (Math.hypot(Math.max(r.left - c.x, 0, c.x - r.right), Math.max(r.top - c.y, 0, c.y - r.bottom)) < c.r) male.push(e.className || e.textContent);
+          if (r.left < h.right && r.right > h.left && r.top < h.bottom && r.bottom > h.top) male.push(`hovering su ${e.className}`);
+        }
+        if (cerchi.some((c) => Math.hypot(Math.max(h.left - c.x, 0, c.x - h.right), Math.max(h.top - c.y, 0, c.y - h.bottom)) < c.r)) male.push('hovering sulla leva');
+        window.__sim.gioco.impostazioni.grandezza = 1;
+        return male;
+      }, grandezza);
+      verifica(`strumenti fuori dai pollici, ${l}×${a}, leve ${grandezza * 100}%`, sotto.length === 0, sotto.join(', '));
+    }
+    await p.setViewportSize(IPAD);
+    await p.evaluate(() => dispatchEvent(new Event('resize')));
+    await vivi(0.05);
+    await foto('volo_pronto');
+
+    // leva sinistra: sale; intanto due dita al centro muovono la telecamera e la destra inclina: 4 dita, poi un quinto tocca Hovering
+    await dito('touchStart', [[140, 640, 1]]);
+    await dito('touchMove', [[140, 575, 1]]);
+    await vivi(4);
+    const su = await volo();
+    verifica('la leva sinistra fa decollare', su.altezza > 5 && !su.posato, `${su.altezza.toFixed(1)} m`);
+    const tre = (dx) => [[140, 600, 1], [1030, 575, 2], [540 - dx, 300, 3], [640 + dx, 300, 4]];
+    await dito('touchStart', [[140, 575, 1], [1030, 640, 2]]);
+    await dito('touchStart', [[140, 575, 1], [1030, 640, 2], [540, 300, 3]]);
+    await dito('touchStart', [[140, 575, 1], [1030, 640, 2], [540, 300, 3], [640, 300, 4]]);
+    const zoom = () => p.evaluate(() => { const [x, y, z] = window.__sim.stato().camera; const v = window.__sim.stato().volo.posizione; return Math.hypot(x - v[0], y - v[1], z - v[2]); });
+    const z0 = await zoom();
+    for (let i = 1; i <= 6; i++) await dito('touchMove', tre(i * 25));
+    await vivi(0.6);
+    const quattro = await volo();
+    verifica('quattro dita: due leve e zoom insieme', quattro.comandi.su > 0.05 && quattro.comandi.avanti > 0.8 && (await zoom()) < z0 * 0.8, JSON.stringify(quattro.comandi));
+    const h = misure.find((m) => m.nome === 'Hovering');
+    await dito('touchStart', [...tre(150), [(h.x + h.dx) / 2, (h.su + h.giu) / 2, 5]]);
+    await vivi(0.3);
+    const cinque = await volo();
+    verifica('il quinto dito accende Hovering senza perdere le leve', cinque.comandi.hovering && cinque.comandi.avanti > 0.8 && cinque.comandi.su > 0.05, JSON.stringify(cinque.comandi));
+    await foto('volo_cinque_dita');
+    // un dito alla volta si stacca: gli altri restano
+    const [, seconda, ...centro] = tre(150);
+    await dito('touchEnd', [[(h.x + h.dx) / 2, (h.su + h.giu) / 2, 5], ...centro]);
+    await vivi(0.1);
+    verifica('staccando le dita al centro le leve restano', (await volo()).comandi.avanti > 0.8);
+    await dito('touchEnd', [seconda]);
+    await vivi(0.1);
+    const una = (await volo()).comandi;
+    verifica('la leva lasciata torna al centro, l\'altra resta', una.avanti === 0 && una.destra === 0 && una.su > 0.05, JSON.stringify(una));
+
+    verifica('nessun errore in console', b.errori.length === 0, b.errori.join(' | '));
+  } finally {
+    await b.chiudi();
+  }
+}
+
+async function provaScelte() {
+  const { b, p, verifica, foto, tocca, dito } = await banco('scelte');
+  const vivi = (secondi) => p.evaluate((s) => window.__sim.vivi(s, { disegna: false }), secondi);
+  const volo = () => p.evaluate(() => window.__sim.stato().volo);
+  try {
+    // un indirizzo con posizione e altezza porta direttamente in volo
+    await b.vai('heli=ch47&pos=40,60&alt=20&hdg=30');
+    await p.evaluate(() => window.__sim.imposta({ risoluzione: 0.6 }));
+    await vivi(1);
+    const via = await volo();
+    verifica('si parte in volo dall\'indirizzo', via.elicottero === 'ch47' && Math.abs(via.posizione[0] - 40) < 3 && Math.abs(via.altezza - 20) < 3 && Math.abs(via.prua - Math.PI / 6) < 0.1, JSON.stringify(via.posizione));
+    await tocca('Hovering');
+    await dito('touchStart', [[140, 640, 1]]);
+    await dito('touchMove', [[140, 590, 1]]);
+    await vivi(0.2);
+
+    // interruzione: notifica o cambio di app
+    await p.evaluate(() => dispatchEvent(new Event('blur')));
+    await vivi(0.2);
+    const ferma = await volo();
+    verifica('un\'interruzione mette in pausa e azzera i comandi', ferma.congelato && ferma.comandi.su === 0 && (await p.locator('.pausa').isVisible()));
+    await dito('touchEnd', []);
+    await foto('pausa');
+
+    // impostazioni: realistica, leve spostate, tutto salvato
+    await tocca('Impostazioni');
+    await tocca('Realistico');
+    await foto('impostazioni');
+    const larga = await p.$eval('.impostazioni', (x) => [x.scrollWidth <= x.clientWidth, x.scrollHeight, x.clientHeight]);
+    verifica('impostazioni in una schermata', larga[0] && larga[1] <= larga[2] + 1, larga.join(' '));
+    await tocca('Sposta le leve');
+    await dito('touchStart', [[1032, 631]]);
+    await dito('touchMove', [[980, 600]]);
+    await dito('touchMove', [[932, 581]]);
+    await dito('touchEnd', []);
+    await foto('sposta_leve');
+    await tocca('Fatto');
+    await tocca('Chiudi');
+    const salvate = await p.evaluate(() => JSON.parse(localStorage.getItem('elicotteri.impostazioni')));
+    verifica('scelte salvate sull\'iPad', salvate.modalita === 'realistica' && Math.abs(salvate.posti.destra.x * 1180 - 932) < 6, JSON.stringify(salvate.posti));
+    await tocca('Riprendi');
+    await vivi(0.3);
+    const vero = await volo();
+    // in realistica la leva sinistra resta dove la lascio
+    await tocca('Hovering');
+    await vivi(0.1);
+    const c0 = (await volo()).comandi.collettivo;
+    await dito('touchStart', [[150, 640, 1]]);
+    await vivi(0.05);
+    const c1 = (await volo()).comandi.collettivo;
+    await dito('touchMove', [[150, 619, 1]]);
+    await vivi(0.05);
+    await dito('touchEnd', []);
+    await vivi(0.2);
+    const c2 = (await volo()).comandi;
+    verifica('in realistica il collettivo non salta e resta dove lo lascio', vero.comandi.hovering && !c2.hovering && Math.abs(c1 - c0) < 0.01 && Math.abs(c2.collettivo - c0 - 0.1) < 0.01, `${c0.toFixed(3)} ${c1.toFixed(3)} ${c2.collettivo.toFixed(3)}`);
+    await foto('volo_realistica');
+
+    // foto a gioco fermo, senza interfaccia
+    await tocca('Telecamera');
+    await foto('telecamere');
+    await tocca('Foto');
+    const prima = await volo();
+    await vivi(1);
+    const dopo = await volo();
+    verifica('in modalità foto il tempo è fermo e le leve spariscono', dopo.congelato && prima.posizione.join() === dopo.posizione.join() && !(await p.locator('.volo .hovering').isVisible()));
+    await foto('foto');
+    // lo scatto aspetta un fotogramma vero, disegnato a 2x
+    const scatto = p.evaluate(() => new Promise((r) => setTimeout(() => (window.__sim.vivi(0.02), r()), 100)));
+    await tocca('Scatta');
+    await scatto;
+    await p.waitForFunction(() => document.querySelector('.anteprima img')?.naturalWidth > 0, null, { timeout: 20_000 });
+    const larghezza = await p.$eval('.anteprima img', (x) => x.naturalWidth);
+    verifica('lo scatto è a piena risoluzione', larghezza === IPAD.width * 2, `${larghezza} pixel`);
+    await foto('scatto');
+    await tocca('Un’altra foto');
+    await tocca('Esci');
+    verifica('uscendo dalla foto si torna alla telecamera di prima', (await volo()).telecamera === 'esterna' && !(await volo()).congelato);
+
+    // tastiera: le leve spariscono, un tocco le riporta
+    await p.keyboard.press('KeyH');
+    await p.keyboard.down('KeyW');
+    await vivi(0.5);
+    verifica('la tastiera comanda e le leve spariscono', (await volo()).comandi.su > 0.9 && !(await p.locator('.leva.destra').isVisible()));
+    await p.keyboard.up('KeyW');
+    await dito('touchStart', [[600, 400]]);
+    await dito('touchEnd', []);
+    verifica('un tocco le riporta', await p.locator('.volo .hovering').isVisible());
+
+    await p.setViewportSize({ width: 820, height: 1180 });
+    await vivi(0.05);
+    verifica('girato in verticale va in pausa', (await volo()).congelato && (await p.locator('.ruota').isVisible()));
+    await p.setViewportSize(IPAD);
+    await tocca('Torna al menu');
+    await vivi(0.1);
+    verifica('si torna al menu', (await volo()) === null && (await p.getByRole('button', { name: 'Vola col Chinook' }).isVisible()));
+    verifica('la pagina non si ingrandisce', (await p.evaluate(() => visualViewport.scale)) === 1);
+    verifica('nessun errore in console', b.errori.length === 0, b.errori.join(' | '));
+  } finally {
+    await b.chiudi();
+  }
+}
+
+const prove = { menu: provaMenu, volo: provaVolo, scelte: provaScelte };
+const finite = await Promise.allSettled(Object.entries(prove).filter(([n]) => !solo || n === solo).map(([, f]) => f()));
+for (const f of finite) if (f.status === 'rejected') (esiti.push(false), console.log('NO ', f.reason.message));
+if (esiti.includes(false)) process.exitCode = 1;

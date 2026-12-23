@@ -20,7 +20,7 @@ export const MODELLI = {
     // origine provvisoria: sotto l'albero del rotore, circa all'altezza del baricentro
     origine: [0, 205, -250],
     parti: [
-      { nome: 'mozzo_princ', perno: [-2.3, 445, -256.5], asse: Y, prova: (r) => r.tri !== 763 && dentro(r, -112, 112, 293, 460, -372, -150) && r.hi[1] > 366 },
+      { nome: 'mozzo_princ', perno: [-2.3, 445, -256.5], asse: Y, prova: (r) => r.tri !== 763 && dentro(r, -112, 112, 293, 460, -345, -150) && r.hi[1] > 366 },
       { nome: 'pala', numera: 4, padre: 'mozzo_princ', asse: Z, prova: (r) => r.tri === 763 && r.lo[1] > 395 },
       { nome: 'piatto_oscillante', perno: [-2.3, 360, -256.5], asse: X, prova: (r) => dentro(r, -50, 50, 354, 366, -305, -205) },
       { nome: 'mozzo_coda', perno: [-36, 446, 894.7], asse: X, prova: (r) => r.tri !== 246 && dentro(r, -41, -17, 405, 487, 850, 935) },

@@ -47,12 +47,14 @@
 
 ## Fase 3: cosa c'è
 
-- Modello del Chinook completato in Blender (`tools/blender/chinook.py`): da 15.386 a 89.444 triangoli, più due versioni leggere. **Livrea dell'originale intatta**, confrontata fianco a fianco nella stessa luce.
+- Modello del Chinook completato in Blender (`tools/blender/chinook.py`): da 15.386 a 89.444 triangoli, più due versioni leggere. **Livrea dell'originale intatta**: disegno, scritte e stelle sono quelli del file, confrontati fianco a fianco con le foto dell'originale.
 - Due rotori nuovi, sfasati di 60° e in senso opposto: in un giro completo le pale restano ad almeno 1,35 m (test 6 di `PROMPT.md` §18, `test/rotori.test.ts`). Piatti oscillanti e aste seguono davvero i comandi; da ferme le pale si piegano sotto il loro peso.
 - Rampa in 8 secondi: scende, poi si ribaltano le due passerelle. Porta anteriore in due metà, quella bassa fa da scaletta. Pulsanti nel pannello dell'elicottero.
 - Vano di carico con 12 plafoniere che si accendono quando si apre qualcosa o con le luci. Oblò veri, forati.
 - Fusoliera arrotondata, carrelli, ganci, scarichi bruniti, antenne, tergicristalli, due piloti.
 - Cruscotto, consolle e pannello sul soffitto ridisegnati nitidi (`tools/blender/plancia.py`); gli strumenti leggono il volo.
+- Il verde al sole basso della sera tende al dorato, in ombra resta scuro ma leggibile: si regola con `tinta` e `luceCielo` in `config.ts`.
+- Misure nel cloud (fps esclusi, perché sarebbero falsi): al massimo 198 disegni e 435.000 triangoli per fotogramma nelle viste provate, circa 245 MB di memoria grafica stimata, 37 MB il gioco intero.
 - Corretti per tutti e due: le lampade restavano spente dopo la vista "Parti mobili"; il cielo diventava di un colore solo da certe angolazioni.
 
 ## Richieste dell'utente da ricordare

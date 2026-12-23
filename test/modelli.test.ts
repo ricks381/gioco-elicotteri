@@ -62,7 +62,7 @@ describe.each(Object.keys(ELICOTTERI) as IdElicottero[])('modello di gioco %s', 
   });
 
   it('ha i materiali con i nomi che il gioco riconosce', () => {
-    const nomi = { seahawk: ['vernice', 'cabina', 'abitacolo', 'vetro', 'pilota', 'accessori'], ch47: ['vernice', 'cabina', 'abitacolo', 'fodera', 'pale', 'plancia', 'vetro', 'pilota', 'meccanica', 'lente'] };
+    const nomi = { seahawk: ['vernice', 'cabina', 'abitacolo', 'vetro', 'pilota', 'accessori', 'lente'], ch47: ['vernice', 'cabina', 'abitacolo', 'fodera', 'pale', 'plancia', 'vetro', 'pilota', 'meccanica', 'lente'] };
     expect(new Set(materiali)).toEqual(new Set(nomi[id]));
   });
 

@@ -237,8 +237,8 @@ export const CONFIG = {
     /** Vista dal verricello: metri a destra, in alto e indietro rispetto all'uscita del cavo. */
     verricello: [0.75, 0.05, -0.15] as [number, number, number],
     /** Con la corda calata l'esterna si allontana: metri in più per ogni metro appeso, e quanto guarda più in basso. */
-    allarga: 0.95,
-    segueCarico: 0.42,
+    allarga: 1.1,
+    segueCarico: 0.5,
     /** Secondi di ritardo dietro alla posizione e alla prua. */
     ritardo: 0.045,
     ritardoPrua: 0.45,

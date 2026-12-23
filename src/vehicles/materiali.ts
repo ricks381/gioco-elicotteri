@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu';
-import { attribute, color, faceDirection, float, max, mix, modelScale, normalMap, normalWorld, output, positionLocal, positionView, positionViewDirection, normalView, reflectVector, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { attribute, color, faceDirection, float, max, mix, modelScale, normalMap, normalWorld, output, positionLocal, positionView, positionViewDirection, positionWorld, normalView, reflectVector, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { CONFIG } from '../config';
 import { caso } from '../physics/numeri';
 import { MaterialeOpaco } from '../world/opaco';
+import type { IdElicottero } from './dati';
 
 /** Valori che cambiano durante il gioco, condivisi da tutti i materiali di un elicottero. */
 export class Stato {
@@ -15,6 +16,16 @@ export class Stato {
   readonly busto = uniform(0);
   /** Spostamento, in metri, di mani e piedi dei piloti: cloche, collettivo, pedale destro e sinistro. */
   readonly arti = [0, 1, 2, 3].map(() => uniform(new THREE.Vector3())) as [Vettore, Vettore, Vettore, Vettore];
+  /** Luci del vano di carico, da 0 a 1, e passaggio dal mondo all'elicottero per sapere dove sono. */
+  readonly vano = uniform(0);
+  readonly inverso = uniform(new THREE.Matrix4());
+
+  constructor(readonly id: IdElicottero) {}
+
+  /** Il vano del Chinook è illuminato da due file di lampade sul soffitto. */
+  get plafoniere(): boolean {
+    return this.id === 'ch47';
+  }
 }
 const vettore = () => uniform(new THREE.Vector3());
 type Vettore = ReturnType<typeof vettore>;
@@ -70,6 +81,7 @@ const rilievo = (campione: { rg: THREE.Node<'vec2'> }, forza: number) => {
  * colore = disegno originale; rilievo = pannelli e rivetti (blu = ruvidità); maschera (seconda mappa) = ombre di contatto, spigoli, sporco.
  */
 function vernice(m: THREE.MeshStandardMaterial, stato: Stato, dentro: boolean): THREE.Material {
+  const vano = m.name === 'cabina' || m.name === 'fodera';
   const c = CONFIG.aspetto;
   const v = new MaterialeOpaco();
   v.name = m.name;
@@ -85,7 +97,7 @@ function vernice(m: THREE.MeshStandardMaterial, stato: Stato, dentro: boolean): 
   const usura = maschera.g.mul(c.usura);
   const sporco = maschera.b.mul(c.sporco);
 
-  let col = base.mul(!dentro ? c.tinta : m.name === 'abitacolo' ? c.tintaAbitacolo : 1).mul(grana.mul(0.09).add(1)).add(segni.r.mul(0.022));
+  let col = base.mul(!dentro ? c.tinta[stato.id] : m.name === 'abitacolo' ? c.tintaAbitacolo : 1).mul(grana.mul(0.09).add(1)).add(segni.r.mul(0.022));
   col = mix(col, color(0x9a9d97), usura.mul(0.6));
   col = mix(col, col.mul(vec3(0.42, 0.38, 0.33)), sporco);
   // le fessure restano scure anche al sole
@@ -102,9 +114,32 @@ function vernice(m: THREE.MeshStandardMaterial, stato: Stato, dentro: boolean): 
   v.normalNode = rilievo(dettaglio, dentro ? 0.8 : c.rilievo);
   // nella cabina la luce del cielo entra solo dalle aperture
   const rimbalzo = smoothstep(-0.7, 0.45, normalWorld.y).oneMinus().mul(c.rimbalzo).add(1);
-  v.aoNode = ombra.mul(m.name === 'cabina' ? c.luceCabina : m.name === 'abitacolo' ? c.luceAbitacolo : rimbalzo);
+  v.aoNode = ombra.mul(vano ? c.luceCabina : m.name === 'abitacolo' ? c.luceAbitacolo : rimbalzo);
+  if (vano && stato.plafoniere) v.emissiveNode = luceVano(stato, col, ombra);
   return v;
 }
+
+/** Prima e ultima plafoniera del Chinook: altezza e posto lungo la fusoliera; a destra e a sinistra distano `x` dal centro. */
+const PLAFONIERE = { x: 0.465, da: [1.158, -3.51], a: [0.945, 2.19] } as const;
+
+/** Luce delle plafoniere su una superficie del vano: calcolata, senza lampade vere che costerebbero a tutta la scena. */
+function luceVano(stato: Stato, colore: Tre, ombra: THREE.Node<'float'>): Tre {
+  const p = stato.inverso.mul(vec4(positionWorld, 1)).xyz;
+  const n = stato.inverso.mul(vec4(normalWorld, 0)).xyz;
+  const { x, da, a } = PLAFONIERE;
+  const z = p.z.clamp(da[1], a[1]);
+  const lampada = vec3(p.x.clamp(-x, x), mix(float(da[0]), float(a[0]), z.sub(da[1]).div(a[1] - da[1])), z);
+  const verso = lampada.sub(p);
+  const d = max(verso.length(), 0.05);
+  // una fila di lampade illumina come una linea: la luce cala con la distanza, non col suo quadrato
+  const diretta = n.dot(verso.div(d)).mul(0.5).add(0.5).pow(1.6).div(d.add(0.45));
+  // vicino al soffitto si distinguono le macchie di luce delle singole lampade
+  const passo = (a[1] - da[1]) / 5;
+  const macchie = p.z.sub(da[1]).mul((2 * Math.PI) / passo).cos().mul(0.4).mul(smoothstep(0.1, 0.9, d).oneMinus()).add(1);
+  const dentro = smoothstep(1.32, 1.37, p.x.abs()).oneMinus().mul(smoothstep(-1.2, -1.14, p.y)).mul(smoothstep(-5.16, -5.1, p.z)).mul(smoothstep(4.4, 7.5, p.z).oneMinus());
+  return colore.mul(vec3(1, 0.9, 0.74)).mul(diretta).mul(macchie).mul(dentro).mul(ombra).mul(stato.vano).mul(CONFIG.luci.vano);
+}
+type Tre = THREE.Node<'vec3'>;
 
 /** Vetro: lascia vedere dietro, si scurisce poco e riflette il cielo, soprattutto di sbieco. */
 function vetro(m: THREE.Material): THREE.Material {
@@ -152,20 +187,52 @@ function pilota(m: THREE.MeshStandardMaterial, stato: Stato): THREE.Material {
   return v;
 }
 
+/** Metalli, gomme e tele dei pezzi aggiunti: tinta unita dalla tavolozza, ombre di contatto e spigoli lucidi cotti per ogni pezzo. */
+function meccanica(m: THREE.MeshStandardMaterial, stato: Stato): THREE.Material {
+  const c = CONFIG.aspetto;
+  const v = new THREE.MeshStandardNodeMaterial({ side: THREE.FrontSide });
+  v.name = m.name;
+  trama ??= graffi();
+  const maschera = texture(m.aoMap!, uv(1));
+  const orm = texture(m.roughnessMap!, uv());
+  const segni = texture(trama, uv(1).mul(22));
+  const grana = segni.g.sub(0.5);
+  const ombra = maschera.r;
+  const usura = maschera.g.mul(c.usura);
+  const sporco = maschera.b.mul(c.sporco);
+  let col: Tre = texture(m.map!, uv()).rgb.mul(grana.mul(0.16).add(1));
+  // sugli spigoli la vernice è andata via; la gomma e la tela no
+  col = mix(col, vec3(0.42, 0.43, 0.42), usura.mul(0.55).mul(smoothstep(0.9, 0.6, orm.g)));
+  col = mix(col, col.mul(vec3(0.42, 0.37, 0.31)), sporco);
+  col = col.mul(mix(float(0.6), float(1), smoothstep(0, 0.75, ombra)));
+  col = mix(col, color(0xb39a70), stato.polvere.mul(0.55));
+  col = col.mul(mix(float(1), float(0.66), stato.bagnato));
+  v.colorNode = vec4(col, 1);
+  v.roughnessNode = mix(orm.g.add(grana.mul(0.16)).add(segni.r.mul(0.1)).add(sporco.mul(0.18)), float(0.2), stato.bagnato.mul(0.8)).clamp(0.12, 1);
+  v.metalnessNode = orm.b.mul(sporco.mul(0.6).oneMinus());
+  v.aoNode = ombra.mul(smoothstep(-0.7, 0.45, normalWorld.y).oneMinus().mul(c.rimbalzo).add(1));
+  if (stato.plafoniere) v.emissiveNode = luceVano(stato, col, ombra);
+  return v;
+}
+
 /** Sostituisce i materiali del file con quelli del gioco, riconoscendoli dal nome. Gli altri restano com'erano. */
 export function materiale(m: THREE.Material, stato: Stato): THREE.Material {
   const s = m as THREE.MeshStandardMaterial;
   for (const t of [s.map, s.normalMap, s.aoMap]) if (t) t.anisotropy = 8;
   switch (m.name) {
     case 'vernice':
+    case 'pale':
       return vernice(s, stato, false);
     case 'cabina':
+    case 'fodera':
     case 'abitacolo':
       return vernice(s, stato, true);
     case 'vetro':
       return vetro(m);
     case 'pilota':
       return pilota(s, stato);
+    case 'meccanica':
+      return meccanica(s, stato);
     case 'accessori':
       return new THREE.MeshStandardNodeMaterial({ name: m.name, map: s.map, roughnessMap: s.roughnessMap, metalnessMap: s.metalnessMap, roughness: 1, metalness: 1, side: THREE.FrontSide });
     default:

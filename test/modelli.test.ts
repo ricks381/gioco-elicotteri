@@ -32,21 +32,29 @@ describe.each(Object.keys(ELICOTTERI) as IdElicottero[])('modello di gioco %s', 
     expect(triangoli[0]).toBeLessThanOrEqual(LIMITE);
   });
 
-  it.runIf(id === 'seahawk')('ha le versioni leggere per quando è lontano', () => {
+  it('ha le versioni leggere per quando è lontano', () => {
     expect(triangoli[1]! / triangoli[0]!).toBeLessThan(0.5);
     expect(triangoli[2]! / triangoli[0]!).toBeLessThan(0.15);
     expect(triangoli[2]).toBeGreaterThan(3000);
   });
 
-  it.runIf(id === 'seahawk')('ha tutti i punti di riferimento e le luci', () => {
-    for (const n of ['punto_gancio', 'punto_verricello', 'cam_pilota', 'cam_gancio', 'luce_rossa', 'luce_verde', 'luce_bianca', 'luce_anticoll_1', 'luce_anticoll_2', 'luce_faro', 'imbracatura', 'gancio_verricello']) expect(nodi.has(n), n).toBe(true);
-    const x = (n: string) => nodi.get(n)!.getWorldTranslation()[0];
-    // rosso a sinistra, verde a destra, come su ogni aereo; rotore di coda e verricello a destra
-    expect(x('luce_rossa')).toBeLessThan(-0.9);
-    expect(x('luce_verde')).toBeGreaterThan(0.9);
-    expect(x('mozzo_coda')).toBeGreaterThan(0.2);
-    expect(x('punto_verricello')).toBeGreaterThan(1.1);
-    const occhi = nodi.get('cam_pilota')!.getWorldTranslation();
+  it('ha tutti i punti di riferimento e le luci', () => {
+    const comuni = ['corpo', 'vetri', 'punto_gancio', 'cam_pilota', 'cam_gancio', 'luce_rossa', 'luce_verde', 'luce_bianca', 'luce_anticoll_1', 'luce_anticoll_2', 'faro', 'luce_faro', 'testa_1', 'testa_2'];
+    const suoi = { seahawk: ['punto_verricello', 'imbracatura', 'gancio_verricello'], ch47: ['rampa', 'porta_ant_dx', 'piatto_ant', 'piatto_post', 'luce_vano'] };
+    for (const n of [...comuni, ...suoi[id]]) expect(nodi.has(n), n).toBe(true);
+    const dove = (n: string) => nodi.get(n)!.getWorldTranslation();
+    // rosso a sinistra, verde a destra, come su ogni aereo
+    expect(dove('luce_rossa')[0]).toBeLessThan(-0.9);
+    expect(dove('luce_verde')[0]).toBeGreaterThan(0.9);
+    if (id === 'seahawk') {
+      // rotore di coda e verricello a destra
+      expect(dove('mozzo_coda')[0]).toBeGreaterThan(0.2);
+      expect(dove('punto_verricello')[0]).toBeGreaterThan(1.1);
+    } else {
+      // il pilone dietro è più alto di quello davanti
+      expect(dove('mozzo_post')[1]).toBeGreaterThan(dove('mozzo_ant')[1] + 0.8);
+    }
+    const occhi = dove('cam_pilota');
     ELICOTTERI[id].volo.occhi.forEach((v, i) => expect(Math.abs(v - occhi[i]!)).toBeLessThan(0.12));
   });
 

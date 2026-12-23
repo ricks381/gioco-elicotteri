@@ -17,7 +17,7 @@ export function tragitto(da: Inquadratura, a: Inquadratura, k: number): Inquadra
   const { lerp } = THREE.MathUtils;
   const bersaglio = new THREE.Vector3().lerpVectors(da.bersaglio, a.bersaglio, k);
   // più gira, più si allontana a metà strada: da vicino sfiorerebbe il tetto
-  const largo = 1 + (CONFIG.vetrina.allarga * Math.sin(Math.PI * k) * Math.abs(giro)) / Math.PI;
-  const s = new THREE.Spherical(lerp(p.radius, q.radius, k) * largo, lerp(p.phi, q.phi, k), p.theta + giro * k);
+  const meta = (Math.sin(Math.PI * k) * Math.abs(giro)) / Math.PI;
+  const s = new THREE.Spherical(lerp(p.radius, q.radius, k) * (1 + CONFIG.vetrina.allarga * meta) + CONFIG.vetrina.allargaMetri * meta, lerp(p.phi, q.phi, k), p.theta + giro * k);
   return { posizione: new THREE.Vector3().setFromSpherical(s).add(bersaglio), bersaglio };
 }

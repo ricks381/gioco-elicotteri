@@ -27,16 +27,24 @@ export class Corsa {
   }
 }
 
-/** Impianti di un elicottero comandati dal pannello: portellone, ripiegamento, luci. Senza grafica. */
+/** Impianti di un elicottero comandati dal pannello: portellone o rampa, porta anteriore, ripiegamento, luci. Senza grafica. */
 export class Impianti {
-  readonly portellone = new Corsa(CONFIG.impianti.portellone);
+  /** Portellone laterale del Seahawk o rampa del Chinook. */
+  readonly portellone: Corsa;
+  /** Porta anteriore del Chinook. */
+  readonly porta = new Corsa(CONFIG.impianti.porta);
   /** 0 = pronto al volo, 1 = pale e coda ripiegate. */
   readonly pieghe = new Corsa(CONFIG.impianti.ripiega);
   luci = false;
   faro = false;
 
+  constructor(durata: number = CONFIG.impianti.portellone) {
+    this.portellone = new Corsa(durata);
+  }
+
   passo(dt: number): void {
     this.portellone.passo(dt);
+    this.porta.passo(dt);
     this.pieghe.passo(dt);
   }
 
@@ -45,8 +53,14 @@ export class Impianti {
     return this.pieghe.t === 0 && this.pieghe.meta === 0;
   }
 
+  /** Chiude tutto ciò che si può aprire, coi tempi veri. */
+  chiudi(): void {
+    this.portellone.meta = this.porta.meta = 0;
+  }
+
   azzera(): void {
     this.portellone.subito(0);
+    this.porta.subito(0);
     this.pieghe.subito(0);
   }
 }

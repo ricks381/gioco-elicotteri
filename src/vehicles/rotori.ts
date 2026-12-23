@@ -10,6 +10,15 @@ export interface AssettoDisco {
   destra: number;
   /** Spinta rispetto alla massima. */
   carico: number;
+  /** Passo collettivo delle pale: 0 = minimo, 1 = massimo. */
+  passo: number;
+}
+
+/** Piatto oscillante con le sue aste: gira con il mozzo, sale e si inclina quanto serve per dare il passo alle pale. */
+export interface Piatto {
+  nodo: THREE.Object3D;
+  riposo: THREE.Quaternion;
+  posizione: THREE.Vector3;
 }
 
 export interface Pala {
@@ -27,8 +36,6 @@ const FANTASMA = new THREE.MeshStandardNodeMaterial({ colorWrite: false, depthWr
 
 /** Un rotore visto dagli occhi: pale ferme e pendenti, poi tese, poi disco sfocato. */
 export class RotoreVisivo {
-  /** Sfasamento aggiunto al modello, per ingranare i due rotori del Chinook. */
-  sfasamento = 0;
   private readonly disco: THREE.Mesh;
   private readonly fase = uniform(0);
   private readonly scia = uniform(0);
@@ -49,6 +56,9 @@ export class RotoreVisivo {
     /** 1 = antiorario visto dall'alto (o dal lato destro per il rotore di coda). */
     private readonly senso: 1 | -1,
     private readonly coda = false,
+    /** Distanza dal centro della cerniera su cui la pala si alza e si abbassa. */
+    private readonly battimento = 0,
+    private readonly piatto: Piatto | null = null,
   ) {
     for (const p of pale) p.nodo.traverse((o) => o instanceof THREE.Mesh && this.mesh.push({ mesh: o, materiale: o.material }));
     this.disco = new THREE.Mesh(new THREE.RingGeometry(raggio * 0.1, raggio, 96, 8).rotateX(-Math.PI / 2), this.materiale(corda));
@@ -124,8 +134,31 @@ export class RotoreVisivo {
       p.nodo.quaternion.copy(p.riposo);
       p.nodo.position.set(0, 0, 0);
     }
+    this.sistemaPiatto([]);
     this.aspetto(false);
     this.disco.visible = false;
+  }
+
+  /** Mette il piatto sul piano che passa per i piedi delle aste: ogni asta è lunga sempre uguale, quindi sale quanto il suo attacco sulla pala. */
+  private sistemaPiatto(pale: Pala[]): void {
+    const t = this.piatto;
+    if (!t) return;
+    const [lungo, davanti] = CONFIG.rotori.passo.asta as [number, number];
+    let sale = 0;
+    let x = 0;
+    let z = 0;
+    for (const p of pale) {
+      const attacco = p.direzione.clone().multiplyScalar(lungo).addScaledVector(new THREE.Vector3().crossVectors(SU, p.direzione), this.senso * davanti);
+      const q = p.nodo.quaternion.clone().multiply(p.riposo.clone().invert());
+      const su = attacco.clone().applyQuaternion(q).add(p.nodo.position).y - attacco.y;
+      const r2 = attacco.x ** 2 + attacco.z ** 2;
+      sale += su / pale.length;
+      x += (2 * su * attacco.x) / (pale.length * r2);
+      z += (2 * su * attacco.z) / (pale.length * r2);
+    }
+    t.nodo.position.copy(t.posizione);
+    t.nodo.position.y += sale;
+    t.nodo.quaternion.setFromUnitVectors(SU, new THREE.Vector3(-x, 1, -z).normalize()).multiply(t.riposo);
   }
 
   private aspetto(fantasma: boolean): void {
@@ -136,7 +169,7 @@ export class RotoreVisivo {
 
   /** `fase` = angolo percorso; `giri` = 1 a regime; `piega` = 0 aperto, 1 ripiegato (solo da fermo). */
   anima(fase: number, giri: number, d: AssettoDisco, piega = 0): void {
-    let angolo = fase * this.senso + this.sfasamento;
+    let angolo = fase * this.senso;
     // per ripiegarsi il rotore gira piano fino ad avere le pale a X
     if (piega > 0) angolo -= allinea(this.azimut(this.pale[0]!, angolo), this.pale.length) * avanti('rotore', piega);
     const asse = this.coda ? new THREE.Vector3(1, 0, 0) : SU;
@@ -151,10 +184,20 @@ export class RotoreVisivo {
       for (const p of this.pale) {
         const v = p.direzione.clone().applyQuaternion(giro);
         const flappeggio = cono + d.avanti * v.z - d.destra * v.x;
-        p.nodo.quaternion.copy(p.riposo).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3().crossVectors(p.direzione, SU), flappeggio));
-        p.nodo.position.set(0, 0, 0);
+        const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3().crossVectors(p.direzione, SU), flappeggio);
+        if (this.piatto) {
+          // il passo ciclico precede di un quarto di giro il punto in cui la pala si alza
+          const c = CONFIG.rotori.passo;
+          const dopo = v.applyAxisAngle(SU, (this.senso * Math.PI) / 2);
+          const passo = c.collettivo * THREE.MathUtils.DEG2RAD * limita(d.passo, -0.1, 1.1) + c.ciclico * (d.avanti * dopo.z - d.destra * dopo.x);
+          q.multiply(new THREE.Quaternion().setFromAxisAngle(p.direzione, this.senso * passo));
+        }
+        p.nodo.quaternion.copy(p.riposo).premultiply(q);
+        const cerniera = p.direzione.clone().multiplyScalar(this.battimento);
+        p.nodo.position.copy(cerniera).sub(cerniera.clone().applyQuaternion(q));
         if (piega > 0) this.piegaPala(p, angolo, piega);
       }
+      this.sistemaPiatto(this.pale);
     }
 
     // passaggio graduale: prima le pale vere, poi anche la scia, infine solo la scia

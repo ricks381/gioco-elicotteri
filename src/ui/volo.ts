@@ -191,8 +191,8 @@ export class InterfacciaVolo {
     const acceso = String(s.volo.comandi.hovering);
     if (this.hovering.getAttribute('aria-pressed') !== acceso) this.hovering.setAttribute('aria-pressed', acceso);
     this.buio.style.opacity = s.buio.toFixed(2);
-    const { portellone, pieghe, luci, faro } = s.elicottero.impianti;
-    const lavora = this.gioco.congelato ? 0 : !pieghe.ferma ? 88 : !portellone.ferma ? 120 : 0;
+    const { portellone, porta, pieghe, luci, faro } = s.elicottero.impianti;
+    const lavora = this.gioco.congelato ? 0 : !pieghe.ferma ? 88 : !portellone.ferma || !porta.ferma ? 120 : 0;
     if (lavora !== this.lavorava) ronza((this.lavorava = lavora));
     const luce = String(luci || faro);
     if (this.tastoLuci.dataset.acceso !== luce) this.tastoLuci.dataset.acceso = luce;
@@ -325,8 +325,8 @@ export class InterfacciaVolo {
 
   /** Ciò da cui dipendono i pulsanti del pannello: se cambia, il pannello si ridisegna. */
   private descriviPannello(s: Sessione): string {
-    const { portellone, pieghe } = s.elicottero.impianti;
-    return [s.attivo, s.puoCambiare, s.volo.motore.stato, s.volo.controllo.posato, s.volo.distrutto, s.puoRipiegare, s.puoAprire, portellone.meta, pieghe.meta, pieghe.t === 0].join();
+    const { portellone, porta, pieghe } = s.elicottero.impianti;
+    return [s.attivo, s.puoCambiare, s.volo.motore.stato, s.volo.controllo.posato, s.volo.distrutto, s.puoRipiegare, s.puoAprire, portellone.meta, porta.meta, pieghe.meta, pieghe.t === 0].join();
   }
 
   private pannello(s: Sessione): HTMLElement[] {
@@ -340,11 +340,17 @@ export class InterfacciaVolo {
       });
     const voci: HTMLElement[] = [];
     const gira = v.motore.stato === 'acceso' || v.motore.stato === 'avviamento';
-    const { portellone, pieghe, prontoAlVolo } = s.elicottero.impianti;
+    const { impianti, dati } = s.elicottero;
+    const { pieghe, prontoAlVolo } = impianti;
     if (!v.distrutto && !gira && prontoAlVolo) voci.push(fai('Accendi i motori', () => s.accendi()));
     // in volo si spengono solo in modalità realistica, per provare l'autorotazione
     else if (gira && !v.distrutto && (v.controllo.posato || v.controllo.modalita === 'realistica')) voci.push(fai(v.controllo.posato ? 'Spegni i motori' : 'Spegni i motori in volo', () => v.motore.spegni()));
-    if (s.puoAprire) voci.push(fai(portellone.meta ? 'Chiudi il portellone' : 'Apri il portellone', () => (portellone.meta = portellone.meta ? 0 : 1)));
+    if (s.puoAprire) {
+      for (const { chiave, nome } of dati.aperture) {
+        const corsa = impianti[chiave];
+        voci.push(fai(`${corsa.meta ? 'Chiudi' : 'Apri'} ${nome}`, () => (corsa.meta = corsa.meta ? 0 : 1)));
+      }
+    }
     if (s.puoRipiegare) voci.push(fai(pieghe.meta ? 'Apri pale e coda' : 'Ripiega pale e coda', () => (pieghe.meta = pieghe.meta ? 0 : 1)));
     if (s.puoCambiare) {
       const altro: IdElicottero = s.attivo === 'ch47' ? 'seahawk' : 'ch47';

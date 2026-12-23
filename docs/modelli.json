@@ -317,6 +317,27 @@
     "scala": 0.07674886763965778,
     "isole": 595,
     "triangoli": 15386,
+    "finale": {
+      "triangoli": {
+        "lod0": 88635,
+        "lod1": 37957,
+        "lod2": 10277
+      },
+      "texture": {
+        "ch47-disegno": 2.83,
+        "ch47-disegno-dettaglio": 3.57,
+        "ch47-maschera": 0.73,
+        "ch47-fodera": 0.26,
+        "ch47-fodera-dettaglio": 1.3,
+        "ch47-pale": 0.18,
+        "ch47-pale-dettaglio": 0.58,
+        "pilota-colore": 0.16,
+        "pilota-normali": 0.98,
+        "pilota-orm": 0.21,
+        "ch47-accessori-colore": 0,
+        "ch47-accessori-orm": 0
+      }
+    },
     "dimensioni": {
       "larghezza": 16.38,
       "altezza": 5.93,

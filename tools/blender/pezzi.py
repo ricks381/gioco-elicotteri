@@ -8,6 +8,12 @@ TINTE = [("nero",          (0.055, 0.057, 0.06), 0.62, 0), ("acciaio", (0.52, 0.
 _POSTO = {t[0]: (i + 0.5) / len(TINTE) for i, t in enumerate(TINTE)}
 
 
+def aggiungi_tinte(altre):
+    """Colori in più per un solo elicottero: vanno aggiunti prima di costruire i pezzi, perché spostano gli altri."""
+    TINTE.extend(altre)
+    _POSTO.update({t[0]: (i + 0.5) / len(TINTE) for i, t in enumerate(TINTE)})
+
+
 def _pezzo(P, N, tinta):
     P, N = np.asarray(P, float).reshape(-1, 3), np.asarray(N, float).reshape(-1, 3)
     N = N / np.maximum(np.linalg.norm(N, axis=1), 1e-12)[:, None]
@@ -60,6 +66,8 @@ def tornito(a, b, profilo, tinta, lati=16):
 
 def cilindro(a, b, r, tinta, lati=16, smusso=None):
     L = np.linalg.norm(np.subtract(b, a))
+    if smusso == 0:  # senza smussi: metà dei triangoli, per i pezzi piccoli
+        return tornito(a, b, [(0, 0), (0, r), (1, r), (1, 0)], tinta, lati)
     s = min(r * 0.18, L * 0.25) if smusso is None else smusso
     return tornito(a, b, [(0, 0), (0, r - s), (s / L, r), (1 - s / L, r), (1, r - s), (1, 0)], tinta, lati)
 

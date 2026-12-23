@@ -187,7 +187,7 @@ for (const [nome, cfg] of Object.entries(MODELLI)) {
     const esito = spawnSync(PYTHON, [cfg.completa, grezzo, LAVORO], { stdio: 'inherit' });
     if (esito.status !== 0) throw new Error(`${cfg.completa} non è riuscito`);
     finito = await io.read(`${LAVORO}/${nome}-completo.glb`);
-    finale = await finitura(finito, LAVORO, cfg.texture);
+    finale = await finitura(finito, LAVORO, cfg.texture, cfg);
   }
   finito.getRoot().getAsset().extras = firma;
   await finito.transform(dedup(), prune({ keepExtras: true, keepLeaves: true, keepAttributes: true }), ...(finale ? [] : [textureCompress({ encoder: sharp, targetFormat: 'webp', quality: 94, effort: 90 })]), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));

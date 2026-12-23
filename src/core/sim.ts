@@ -73,11 +73,12 @@ export function creaSim(gioco: Gioco) {
       if (modalita) v.controllo.modalita = modalita;
       Object.assign(v.comandi, c);
     },
-    /** Impianti dell'elicottero attivo (o indicato): portellone e pieghe da 0 a 1, subito; luci e faro accesi o spenti. */
-    impianti: (c: { portellone?: number; pieghe?: number; luci?: boolean; faro?: boolean }, id: IdElicottero = gioco.sessione?.attivo ?? 'seahawk') => {
+    /** Impianti dell'elicottero attivo (o indicato): portellone (o rampa), porta e pieghe da 0 a 1, subito; luci e faro accesi o spenti. */
+    impianti: (c: { portellone?: number; porta?: number; pieghe?: number; luci?: boolean; faro?: boolean }, id: IdElicottero = gioco.sessione?.attivo ?? 'seahawk') => {
       const e = gioco.elicotteri.get(id)!;
-      const { portellone, pieghe, luci, faro } = c;
+      const { portellone, porta, pieghe, luci, faro } = c;
       if (portellone !== undefined) e.impianti.portellone.subito(portellone);
+      if (porta !== undefined) e.impianti.porta.subito(porta);
       if (pieghe !== undefined) e.impianti.pieghe.subito(pieghe);
       if (luci !== undefined) e.impianti.luci = luci;
       if (faro !== undefined) e.impianti.faro = faro;

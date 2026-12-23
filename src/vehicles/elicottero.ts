@@ -39,8 +39,8 @@ export class Elicottero {
   private readonly rotori: RotoreVisivo[] = [];
   private coda: RotoreVisivo | null = null;
   private stabilizzatore = 1;
-  readonly impianti = new Impianti();
-  readonly stato = new Stato();
+  readonly impianti: Impianti;
+  readonly stato: Stato;
   private readonly luci: Luci;
   private readonly piloti: Piloti;
   private readonly cruscotto: Cruscotto | null = null;
@@ -50,6 +50,8 @@ export class Elicottero {
 
   private constructor(readonly id: IdElicottero, modello: THREE.Object3D) {
     this.dati = ELICOTTERI[id];
+    this.impianti = new Impianti(id === 'ch47' ? CONFIG.impianti.rampa : CONFIG.impianti.portellone);
+    this.stato = new Stato(id);
     modello.position.y = -this.dati.suolo;
     this.radice.name = id;
     this.radice.add(modello);
@@ -68,7 +70,7 @@ export class Elicottero {
         this.livelli[quale]!.push(o);
         o.visible = quale === 0;
         // pedali e cloche fanno ombra solo dentro la cabina, dove non si vede
-        o.castShadow = !vetro && !/^(pedale|cloche)/.test(o.name);
+        o.castShadow = !vetro && !/^(pedale|cloche|collettivo|luce_vano)/.test(o.name);
         o.receiveShadow = !vetro;
         if (m.map) m.map.anisotropy = 8;
       }
@@ -83,13 +85,13 @@ export class Elicottero {
       }
     });
     this.creaRotori();
-    this.luci = new Luci(modello);
+    this.luci = new Luci(modello, this.stato);
     this.piloti = new Piloti(modello, this.stato);
     if (modello.getObjectByName('cam_pilota')) {
-      this.cruscotto = new Cruscotto();
+      this.cruscotto = new Cruscotto(id);
       modello.add(this.cruscotto.mesh);
     }
-    if (modello.getObjectByName('portellone_dx')) this.impianti.portellone.subito(1);
+    this.comeNelModello();
   }
 
   /** Sceglie il dettaglio in base a quanto grande appare, e aggiorna ciò che dipende dalla telecamera. */
@@ -104,6 +106,9 @@ export class Elicottero {
       this.livelli.forEach((l, i) => l.forEach((o) => (o.visible = i === nuovo)));
     }
     this.piloti.inCabina(inCabina);
+    // dal mondo all'elicottero, con l'origine sotto l'albero del rotore
+    this.radice.updateWorldMatrix(true, true);
+    this.stato.inverso.value.copy(this.radice.children[0]!.matrixWorld).invert();
     this.luci.anima(dt, this.impianti, this.veloce, camera.position);
     if (this.lettura) this.cruscotto?.aggiorna(dt, this.lettura, lontano < 14);
   }
@@ -120,21 +125,15 @@ export class Elicottero {
     const v = this.dati.volo;
     const corda = CONFIG.rotori.corda;
     const crea = (mozzo: string, raggio: number, larga: number, giri: number, senso: 1 | -1, coda: boolean): RotoreVisivo => {
+      const piatto = this.mobili.get(mozzo.replace('mozzo', 'piatto')) ?? null;
       const m = this.mobili.get(mozzo)!;
       const pale: Pala[] = m.nodo.children
         .filter((o) => Array.isArray(o.userData.direzione))
         .map((o) => ({ nodo: o, riposo: o.quaternion.clone(), direzione: new THREE.Vector3().fromArray(o.userData.direzione as number[]).normalize() }));
-      return new RotoreVisivo(m.nodo, m.riposo, pale, raggio, larga, giri, senso, coda);
+      return new RotoreVisivo(m.nodo, m.riposo, pale, raggio, larga, giri, senso, coda, coda ? 0 : CONFIG.rotori.battimento[this.id], piatto);
     };
     for (const r of v.rotori) this.rotori.push(crea(r.mozzo, r.raggio, corda[this.id], v.giri, r.senso, false));
     if (v.coda) this.coda = crea(v.coda.mozzo, v.coda.raggio, corda.seahawkCoda, v.coda.giri, 1, true);
-    if (this.rotori.length === 2) {
-      // quando una pala davanti punta all'indietro, quelle dietro stanno a 60° da lei: così non si toccano mai
-      const [a, p] = this.rotori as [RotoreVisivo, RotoreVisivo];
-      const terzo = (2 * Math.PI) / 3;
-      const ora = (((a.primaPala + p.primaPala + Math.PI) % terzo) + terzo) % terzo;
-      p.sfasamento = Math.PI / 3 - ora;
-    }
   }
 
   /** Mette l'elicottero nello stato calcolato dalla fisica. `k` = quanto manca al prossimo passo (0-1). */
@@ -149,9 +148,9 @@ export class Elicottero {
     const giro = (x: number, y: number) => (y < x ? y : misto(x, y));
     this.rotori.forEach((r, i) => {
       const [da, db] = [a.dischi[i]!, b.dischi[i]!];
-      r.anima(giro(a.fase, b.fase), volo.giri, { avanti: misto(da.avanti, db.avanti), destra: misto(da.destra, db.destra), carico: misto(da.carico, db.carico) }, piega);
+      r.anima(giro(a.fase, b.fase), volo.giri, { avanti: misto(da.avanti, db.avanti), destra: misto(da.destra, db.destra), carico: misto(da.carico, db.carico), passo: misto(da.passo, db.passo) }, piega);
     });
-    this.coda?.anima(giro(a.faseCoda, b.faseCoda), volo.giri, { avanti: 0, destra: 0, carico: 0 }, piega);
+    this.coda?.anima(giro(a.faseCoda, b.faseCoda), volo.giri, { avanti: 0, destra: 0, carico: 0, passo: 0 }, piega);
 
     const ruote = this.dati.volo.ruote;
     ruote.forEach((r, i) => {
@@ -214,6 +213,7 @@ export class Elicottero {
         acceso: volo.motore.stato === 'acceso' || volo.motore.stato === 'avviamento',
         avaria: volo.motore.salute < 0.99,
         portellone: this.impianti.portellone.t > 0,
+        porta: this.impianti.porta.t > 0,
         luci: this.impianti.luci,
         faro: this.impianti.faro,
         ripiegato: !this.impianti.prontoAlVolo,
@@ -223,10 +223,21 @@ export class Elicottero {
     }
   }
 
-  /** Portellone, semiali dello stabilizzatore e coda nella posizione decisa dagli impianti. */
+  /** Il modello è disegnato con portellone e rampa aperti e la porta chiusa. */
+  private comeNelModello(): void {
+    this.impianti.azzera();
+    this.impianti.portellone.subito(1);
+  }
+
+  /** Portellone, rampa, porta, semiali dello stabilizzatore e coda nella posizione decisa dagli impianti. */
   private disponi(): void {
     const c = CONFIG.impianti;
-    const { portellone, pieghe } = this.impianti;
+    const { portellone, porta: anta, pieghe } = this.impianti;
+    const RAD = THREE.MathUtils.DEG2RAD;
+    // la rampa si chiude salendo; la porta si apre in due: la metà bassa si ribalta fuori e fa da scaletta, quella alta scorre sotto il soffitto
+    this.gira('rampa', new THREE.Euler(c.gradiRampa * RAD * (1 - portellone.posto), 0, 0));
+    this.gira('porta_ant_dx', new THREE.Euler(0, 0, -c.gradiPorta.bassa * RAD * anta.posto));
+    this.gira('porta_ant_dx_alta', new THREE.Euler(0, 0, c.gradiPorta.alta * RAD * anta.posto));
     const porta = this.mobili.get('portellone_dx');
     // nel modello il portellone è aperto: chiuso sta più avanti
     if (porta) porta.nodo.position.copy(porta.posizione).setZ(porta.posizione.z - c.corsaPortellone * (1 - portellone.posto));
@@ -247,8 +258,7 @@ export class Elicottero {
   fermaPale(): void {
     for (const r of this.rotori) r.ferma();
     this.coda?.ferma();
-    this.impianti.azzera();
-    if (this.mobili.has('portellone_dx')) this.impianti.portellone.subito(1);
+    this.comeNelModello();
     this.disponi();
   }
 

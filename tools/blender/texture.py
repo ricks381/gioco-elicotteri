@@ -17,8 +17,11 @@ def dettaglio(base, lucido, uscita, forza=1.0, ruvido=0.72, contrasto=0.22):
     im = np.asarray(Image.open(base).convert("RGB")).astype(np.float32) / 255
     n = im.shape[0]
     L = im @ np.array([0.3, 0.59, 0.11], np.float32)
-    sp = Image.open(lucido)
-    sp = np.asarray(sp.getchannel("A") if sp.mode == "RGBA" else sp.convert("L")).astype(np.float32) / 255
+    if lucido is None:  # senza mappa dei riflessi: i punti chiari sono quelli più consumati e lucidi
+        sp = L
+    else:
+        sp = Image.open(lucido)
+        sp = np.asarray(sp.getchannel("A") if sp.mode == "RGBA" else sp.convert("L")).astype(np.float32) / 255
     if sp.shape[0] != n:
         sp = zoom(sp, n / sp.shape[0], order=1)
     giro = lambda a, s: gaussian_filter(a, s, mode="wrap")

@@ -68,6 +68,23 @@ export const MODELLI = {
     // rotori: 18,3 m reali / (2 x 119,22) unità misurate
     scala: 18.3 / (2 * 119.22),
     origine: [-0.4, 26, -9],
+    // completato con Blender: forme arrotondate, oblò e porta veri, rotori, carrelli, ganci, cabina, ombre e usura
+    completa: 'tools/blender/chinook.py',
+    // triangoli che non si vedono: si tolgono spostando la superficie al massimo di così (metri)
+    magro: 0.001,
+    // texture nel formato più piccolo da scaricare
+    leggere: ['colore', 'maschera', 'orm'],
+    // è più grande del Seahawk: da lontano i particolari possono essere più grossi
+    grana: 1.6,
+    texture: {
+      vernice: { colore: 'ch47-disegno', rilievo: 'ch47-disegno-dettaglio', maschera: 'ch47-maschera' },
+      cabina: { colore: 'ch47-disegno', rilievo: 'ch47-disegno-dettaglio', maschera: 'ch47-maschera' },
+      abitacolo: { colore: 'ch47-disegno', rilievo: 'ch47-disegno-dettaglio', maschera: 'ch47-maschera' },
+      fodera: { colore: 'ch47-fodera', rilievo: 'ch47-fodera-dettaglio', maschera: 'ch47-maschera' },
+      pale: { colore: 'ch47-pale', rilievo: 'ch47-pale-dettaglio', maschera: 'ch47-maschera' },
+      meccanica: { colore: 'ch47-accessori-colore', orm: 'ch47-accessori-orm', maschera: 'ch47-maschera' },
+      pilota: { colore: 'pilota-colore', rilievo: 'pilota-normali', orm: 'pilota-orm' },
+    },
     parti: [
       { nome: 'pala_ant', numera: 3, padre: 'mozzo_ant', asse: Z, prova: (r) => usa(r, 4, 7) && lungo(r) > 50 },
       { nome: 'mozzo_ant', perno: [-0.71, 62, -84.69], asse: Y, prova: (r) => usa(r, 4, 7) },

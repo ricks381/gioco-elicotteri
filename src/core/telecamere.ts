@@ -144,7 +144,7 @@ export class Telecamere {
         const guarda = new THREE.Quaternion();
         if (interno) {
           if (!d.tocca && d.fermo > 3 && l.suolo > 5) (d.giro = insegui(d.giro, 0, 0.7, dt)), (d.alto = insegui(d.alto, 0, 0.7, dt));
-          guarda.setFromEuler(new THREE.Euler(d.alto - 0.1, d.giro, 0, 'YXZ'));
+          guarda.setFromEuler(new THREE.Euler(d.alto - c.abbassaInterno * RAD, d.giro, 0, 'YXZ'));
           fov = c.campoInterno / Math.max(0.8, 1 / d.zoom);
         } else {
           const m = new THREE.Matrix4().lookAt(da, new THREE.Vector3(...dati.portellone.verso), new THREE.Vector3(0, 1, 0));

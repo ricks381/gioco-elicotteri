@@ -1,7 +1,7 @@
 """Vetri ricavati dai buchi della fusoliera: si guarda ogni finestra di fronte, si segue il bordo e si tende una superficie morbida."""
 import numpy as np
 from scipy.interpolate import RBFInterpolator
-from scipy.ndimage import binary_dilation, distance_transform_edt, label
+from scipy.ndimage import binary_dilation, binary_fill_holes, distance_transform_edt, label
 from scipy.spatial import Delaunay
 from skimage.measure import approximate_polygon, find_contours, points_in_poly
 
@@ -55,6 +55,9 @@ def vetro(P, T, centro, direzione, lato=0.75, fondo=0.12, rientro=0.012, passo=0
         raise ValueError(f"il centro {centro} non è in un'apertura")
     if buco[0].any() or buco[-1].any() or buco[:, 0].any() or buco[:, -1].any():
         raise ValueError(f"l'apertura attorno a {centro} non è chiusa")
+    # il tergicristallo davanti al vetro non è cornice: si chiudono le tacche più strette di 5 cm e gli spazi fra i bracci
+    r = 0.025 / passo
+    buco = binary_fill_holes(distance_transform_edt(distance_transform_edt(~buco) <= r) > r)
     buco = binary_dilation(buco, iterations=int(round(0.011 / passo)))
     giro = max(find_contours(buco.astype(float), 0.5), key=len)
     # profondità della lamiera subito fuori dal bordo
@@ -90,9 +93,11 @@ def vetro(P, T, centro, direzione, lato=0.75, fondo=0.12, rientro=0.012, passo=0
     gira = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0]) < 0
     tri[gira] = tri[gira][:, ::-1]
     z = f(XY)
-    e = 0.004
-    gx = (f(XY + [e, 0]) - f(XY - [e, 0])) / (2 * e)
-    gy = (f(XY + [0, e]) - f(XY - [0, e])) / (2 * e)
+    # il vetro segue la cornice punto per punto, ma riflette come una lastra curva liscia: senza, i riflessi ondeggiano
+    base = lambda q: np.stack([np.ones(len(q)), q[:, 0], q[:, 1], q[:, 0] ** 2, q[:, 0] * q[:, 1], q[:, 1] ** 2], 1)
+    k = np.linalg.lstsq(base(B), zb, rcond=None)[0]
+    gx = k[1] + 2 * k[3] * XY[:, 0] + k[4] * XY[:, 1]
+    gy = k[2] + k[4] * XY[:, 0] + 2 * k[5] * XY[:, 1]
     N = np.stack([-gx, -gy, np.ones(len(XY))], 1)
     N /= np.linalg.norm(N, axis=1)[:, None]
     return np.column_stack([XY, z]) @ A + centro, tri, N @ A, XY

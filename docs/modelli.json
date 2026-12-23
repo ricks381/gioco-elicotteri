@@ -6,9 +6,9 @@
     "triangoli": 63968,
     "finale": {
       "triangoli": {
-        "lod0": 89867,
-        "lod1": 40272,
-        "lod2": 11016
+        "lod0": 89642,
+        "lod1": 40144,
+        "lod2": 10980
       },
       "texture": {
         "seahawk-cabina-colore": 0.68,
@@ -18,9 +18,9 @@
         "seahawk-abitacolo-dettaglio": 0.86,
         "seahawk-vernice-colore": 2.52,
         "seahawk-vernice-dettaglio": 2.89,
-        "pilota-colore": 0.69,
-        "pilota-normali": 1.12,
-        "pilota-orm": 0.8,
+        "pilota-colore": 0.68,
+        "pilota-normali": 0.98,
+        "pilota-orm": 0.79,
         "accessori-colore": 0,
         "accessori-orm": 0
       }

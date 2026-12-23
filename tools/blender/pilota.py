@@ -244,7 +244,9 @@ def superficie(f, lo, hi, passo):
     vicino = np.argwhere(np.abs(D) < passo * k * 1.1)
     D[tuple(vicino.T)] = F.a_blocchi(lambda q: f(q)[0], np.array(lo) + vicino * passo)
     v, t, _, _ = marching_cubes(D, 0.0, spacing=(passo,) * 3)
-    return v + np.array(lo), t[:, ::-1]
+    # il volume dice da che parte guardano i triangoli: negativo = forma rivoltata come un guanto
+    volume = np.einsum("ij,ij->i", v[t[:, 0]], np.cross(v[t[:, 1]], v[t[:, 2]])).sum()
+    return v + np.array(lo), t if volume > 0 else t[:, ::-1]
 
 
 def _oggetto(nome, v, t, quanti):

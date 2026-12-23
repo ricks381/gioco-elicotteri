@@ -89,9 +89,10 @@ def triangoli_mondo(nome):
 
 
 # ------------------------------------------------------------------ 1. vetri
-tutti = [p for _, p, _ in triangoli_mondo("corpo")]
-PF = np.concatenate(tutti)
-TF = np.arange(len(PF)).reshape(-1, 3)
+# Davanti si guarda solo la pelle esterna: la plancia sfiora il parabrezza e verrebbe presa per la cornice.
+# I finestrini della cabina invece hanno la cornice nel rivestimento interno.
+CORPO = list(triangoli_mondo("corpo"))
+PELLE, TUTTO = np.concatenate([p for pz, p, _ in CORPO if pz["materiale"] == VERNICE]), np.concatenate([p for _, p, _ in CORPO])
 FINESTRE = []
 for s in (1, -1):
     FINESTRE += [((s * 1.0, -0.05, -2.85), (s, 0.2, -0.12)), ((s * 0.55, 0.0, -3.35), (s * 0.35, 0.6, -0.75)), ((s * 0.52, 0.45, -2.8), (s * 0.25, 1, -0.2)),
@@ -100,7 +101,9 @@ FINESTRE += [((0, 0.05, -3.42), (0, 0.6, -0.8)), ((-1.09, -0.2, -0.37), (-1, 0.1
 nodo("vetri")
 for centro_f, verso in FINESTRE:
     try:
-        p, t, nn, uv = vetri.vetro(PF, TF, centro_f, verso, maglia=0.075, davanti=0.045 if centro_f[0] == -1.09 else np.inf)
+        di_cabina = centro_f[0] == -1.09
+        PF = TUTTO if di_cabina else PELLE
+        p, t, nn, uv = vetri.vetro(PF, np.arange(len(PF)).reshape(-1, 3), centro_f, verso, maglia=0.085, davanti=0.045 if di_cabina else np.inf)
         metti("vetri", {"P": p[t.ravel()], "N": nn[t.ravel()], "U": uv[t.ravel()]}, VETRO)
     except ValueError as e:
         detto("ATTENZIONE vetro saltato:", e)
@@ -246,7 +249,7 @@ metti("coda_pieghevole", paratia(7.312, -1, True), ACCESSORI)
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
-albero = BVHTree.FromPolygons(PF.tolist(), TF.tolist())
+albero = BVHTree.FromPolygons(TUTTO.tolist(), np.arange(len(TUTTO)).reshape(-1, 3).tolist())
 PC = np.concatenate([p for nome in ("coda_pieghevole", "stabilizzatore") for _, p, _ in triangoli_mondo(nome)])
 albero_coda = BVHTree.FromPolygons(PC.tolist(), np.arange(len(PC)).reshape(-1, 3).tolist())
 
@@ -387,7 +390,7 @@ for _, pz in oggetti.values():
 riserva = lavoro / f"seahawk-cotta-{firma.hexdigest()[:12]}.npz"
 
 
-def cuoci(collega, campioni):
+def cuoci(collega, campioni, gruppi):
     for l in list(emi.inputs[0].links):
         nt.links.remove(l)
     nt.links.new(collega, emi.inputs[0])
@@ -408,10 +411,12 @@ if riserva.exists():
     c = np.load(riserva)
     ombre, pos, nrm = c["ombre"], c["pos"], c["nrm"]
 else:
-    ombre = cuoci(com.outputs[0], 8)
+    ombre = cuoci(com.outputs[0], 8, gruppi)
     detto("ombre di contatto cotte")
-    pos = cuoci(piu.outputs[0], 1)
-    nrm = cuoci(nor.outputs[0], 1)
+    # posizione e normali non dipendono dai vicini: un pezzo alla volta, con la scena vuota, è molto più svelto
+    pos = cuoci(piu.outputs[0], 1, [[n] for n in oggetti])
+    nrm = cuoci(nor.outputs[0], 1, [[n] for n in oggetti])
+    detto("posizioni e normali cotte")
     for vecchia in lavoro.glob("seahawk-cotta-*.npz"):
         vecchia.unlink()
     np.savez(riserva, ombre=ombre, pos=pos, nrm=nrm)

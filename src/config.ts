@@ -139,6 +139,8 @@ export const CONFIG = {
     campoVisivo: 46,
     campoInterno: 62,
     campoGancio: 52,
+    /** Dall'abitacolo, di quanti gradi si guarda in basso all'inizio: abbastanza da leggere gli strumenti. */
+    abbassaInterno: 11.5,
     /** Distanza dalla fusoliera, in metri, ed elevazione in gradi. */
     distanza: { seahawk: 27, ch47: 33 },
     elevazione: 11,

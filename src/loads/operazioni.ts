@@ -34,7 +34,9 @@ export class Operazioni {
   private calaFino: number | null = null;
   private lenta = 0;
   private daPosare = false;
-  private segnalato: Pezzo | null = null;
+  private segnalato: { segnala(si: boolean): void } | null = null;
+  /** Contorni degli elicotteri, che non sono oggetti del piazzale. */
+  readonly sagome = new Map<Agganciabile, { segnala(si: boolean): void }>();
   /** I due elicotteri visti come carichi: il Chinook può portare via il Seahawk ripiegato. */
   readonly trasporti: ReadonlyMap<IdElicottero, Trasporto>;
   private readonly cinghie: Cinghie<DatiImbraco>;
@@ -319,7 +321,7 @@ export class Operazioni {
       };
     }
     const c = this.corda;
-    const vicino = c.presa ? null : this.oggetti.find((o) => o.carico === c.vicino)?.pezzo ?? null;
+    const vicino = c.presa ? null : this.oggetti.find((o) => o.carico === c.vicino)?.pezzo ?? (c.vicino && this.sagome.get(c.vicino)) ?? null;
     if (vicino !== this.segnalato) {
       this.segnalato?.segnala(false);
       vicino?.segnala(true);

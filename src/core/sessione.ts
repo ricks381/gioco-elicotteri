@@ -9,6 +9,7 @@ import type { IdElicottero } from '../vehicles/dati';
 import type { Elicottero } from '../vehicles/elicottero';
 import type { Cortile } from '../loads/cortile';
 import { Operazioni, type EventoCarico } from '../loads/operazioni';
+import { Sagoma } from '../loads/sagoma';
 import type { EventoSoccorso } from '../loads/soccorso';
 import type { Campo } from '../world/campo';
 import type { Rilievo } from '../world/rilievo';
@@ -57,7 +58,8 @@ export class Sessione {
     this.operazioni = new Operazioni(mondo, this.voli, cortile);
     this.operazioni.alEvento = (e) => this.evento(e);
     this.operazioni.alSoccorso = (e) => this.soccorso(e);
-    const { trasporti } = this.operazioni;
+    const { trasporti, sagome } = this.operazioni;
+    for (const [id, t] of trasporti) sagome.set(t, new Sagoma(elicotteri.get(id)!, cortile.modelli));
     trasporti.get('ch47')!.motivo = () => 'Il Chinook pesa più di 11 tonnellate: qui nessuno può sollevarlo';
     trasporti.get('seahawk')!.motivo = () => (elicotteri.get('seahawk')!.impianti.pieghe.t === 1 ? null : 'Prima ripiega pale e coda del Seahawk, dal suo pannello');
     motore.scena.add(this.operazioni.gruppo);

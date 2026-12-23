@@ -271,9 +271,9 @@ a { color: inherit; }
 .prua::after { content: ''; position: absolute; left: 50%; top: 33px; margin-left: -6px; border: 6px solid transparent; border-top-color: var(--segnale); border-bottom: 0; }
 
 .velocita, .altezza { position: absolute; top: 40%; }
-.velocita { right: calc(50% + 230px); text-align: right; }
+.velocita { right: calc(50% + 216px); text-align: right; }
 .velocita b, .altezza b { display: block; font-size: 46px; line-height: 1; }
-.altezza { left: calc(50% + 230px); display: flex; gap: 16px; }
+.altezza { left: calc(50% + 216px); display: flex; gap: 16px; }
 .altezza b { min-width: 108px; }
 .altezza span + span { margin-top: 5px; }
 /* scala degli ultimi 40 metri: in basso il terreno tratteggiato, l'ago scende e si colora se la discesa è troppo veloce */
@@ -365,12 +365,12 @@ a { color: inherit; }
 .sposta-comandi .volo > .gruppo-gancio { display: block; }
 .maniglia.gancio { width: 184px; height: 160px; border-radius: 30px; margin-top: -39px; }
 
-.corda { position: absolute; top: calc(40% + 86px); right: calc(50% + 230px); text-align: right; font-size: 16px; }
+.corda { position: absolute; top: calc(40% + 86px); right: calc(50% + 216px); text-align: right; font-size: 16px; }
 .corda b { font-size: 28px; line-height: 1; }
 .corda > div:first-child { display: flex; justify-content: flex-end; align-items: baseline; gap: 7px; }
 .corda .barretta { display: grid; width: 118px; margin: 7px 0 0 auto; }
 .corda .barretta .nome { order: 3; margin-top: 5px; }
-.corda .barretta[data-tono='grave'] .valore { color: #ff8a75; }
+.corda .barretta[data-tono='grave'] .valore { justify-self: end; padding: 1px 8px; border-radius: 8px; background: #b3271a; color: #fff; }
 [data-livello='minimo'] .corda > span { display: none; }
 
 /* nome e peso accanto all'oggetto che il gancio può prendere */

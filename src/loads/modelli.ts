@@ -72,18 +72,18 @@ export class Modelli {
 }
 
 /** Porta la geometria compressa in metri, nella posizione che ha nel modello. */
-function metri(o: THREE.Mesh): THREE.BufferGeometry {
+export function metri(o: THREE.Mesh, dove = o.matrixWorld): THREE.BufferGeometry {
   const g = o.geometry as THREE.BufferGeometry;
   const n = g.getAttribute('position').count;
   const nuova = new THREE.BufferGeometry();
-  const rotazione = new THREE.Matrix3().getNormalMatrix(o.matrixWorld);
+  const rotazione = new THREE.Matrix3().getNormalMatrix(dove);
   const v = new THREE.Vector3();
   for (const nome of ['position', 'normal']) {
     const da = g.getAttribute(nome);
     const a = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
       v.fromBufferAttribute(da, i);
-      if (nome === 'position') v.applyMatrix4(o.matrixWorld);
+      if (nome === 'position') v.applyMatrix4(dove);
       else v.applyMatrix3(rotazione).normalize();
       v.toArray(a, i * 3);
     }

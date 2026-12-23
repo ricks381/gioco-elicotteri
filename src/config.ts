@@ -132,6 +132,11 @@ export const CONFIG = {
     verricello: { lunga: 75, massimo: 270, velocita: 2.2, pesoGancio: 8 },
     /** Lunghezza massima della corda del gancio, in metri. */
     lunga: 40,
+    /** Aspetto: punti in cui si piega, spessore in metri, peso di un metro in kg, quanto vibra da tesa (1 = normale). */
+    nodi: 32,
+    spessore: 0.044,
+    pesoMetro: 1.1,
+    vibra: 1,
   },
   carichi: {
     /** Quanto il soffio del rotore spinge i carichi vicini (1 = vero). */

@@ -1,16 +1,24 @@
 // Ricava le copie di gioco in public/modelli/ dagli originali in modelli/ (che non vengono mai modificati).
 // Uso: npm run modelli
-// Fa: scala reale, muso verso -Z, separazione delle parti mobili per isole, perni, texture WebP, geometria Meshopt.
-import { mkdirSync, statSync, writeFileSync } from 'node:fs';
+// Fa: scala reale, muso verso -Z, separazione delle parti mobili per isole, perni, texture compresse, geometria Meshopt.
+// Il Seahawk passa anche da Blender (tools/blender/seahawk.py), che aggiunge ciò che manca nell'originale.
+// Solo uno dei due: npm run modelli -- seahawk
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { Document, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { copyToDocument, dedup, meshopt, prune, textureCompress } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import sharp from 'sharp';
+import { finitura } from './finitura.mjs';
 import { MODELLI } from './parti.mjs';
 
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready]);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
+
+/** File di passaggio tra uno strumento e l'altro (non finiscono nel repository) e Python con il modulo bpy. */
+const LAVORO = 'node_modules/.cache/modelli';
+const PYTHON = process.env.BLENDER_PYTHON ?? '/opt/blender-venv/bin/python';
 
 const inGioco = (a, i) => [-a[i], a[i + 2], a[i + 1]]; // (x, y, z) del file -> (destra, alto, dietro)
 const meno = (a, b) => a.map((v, i) => v - b[i]);
@@ -59,12 +67,27 @@ function leggiIsole(doc) {
   return { V, elenco, lo, hi };
 }
 
+/** Porta dall'altro lato (destra-sinistra) i pezzi che nell'originale sono montati dalla parte sbagliata. */
+function specchia(V, elenco, regole) {
+  for (const r of elenco) {
+    const regola = regole.find((x) => x.prova(r));
+    if (!regola?.specchia) continue;
+    r.regola = regola;
+    for (const v of new Set(r.t.flat())) {
+      V.pos[v][0] *= -1;
+      V.nor[v][0] *= -1;
+    }
+    r.t = r.t.map(([a, b, c]) => [a, c, b]);
+    [r.lo[0], r.hi[0]] = [-r.hi[0], -r.lo[0]];
+  }
+}
+
 /** Assegna ogni isola a una parte e restituisce le parti con i loro triangoli. */
 function dividi(elenco, regole) {
   const parti = new Map([['corpo', { triangoli: [], isole: 0 }]]);
   const daNumerare = new Map();
   for (const r of elenco) {
-    const regola = regole.find((x) => x.prova(r));
+    const regola = r.regola ?? regole.find((x) => x.prova(r));
     if (regola?.numera) { daNumerare.set(regola, [...(daNumerare.get(regola) ?? []), r]); continue; }
     const nome = regola?.nome ?? 'corpo';
     if (!parti.has(nome)) parti.set(nome, { regola, triangoli: [], isole: 0 });
@@ -90,10 +113,13 @@ function dividi(elenco, regole) {
   return parti;
 }
 
-const riepilogo = {};
+const scelti = process.argv.slice(2);
+const riepilogo = existsSync('docs/modelli.json') ? JSON.parse(readFileSync('docs/modelli.json', 'utf8')) : {};
 for (const [nome, cfg] of Object.entries(MODELLI)) {
+  if (scelti.length && !scelti.includes(nome)) continue;
   const origine = await io.read(cfg.originale);
   const { V, elenco, lo, hi } = leggiIsole(origine);
+  specchia(V, elenco, cfg.parti);
   const parti = dividi(elenco, cfg.parti);
 
   const doc = new Document();
@@ -111,6 +137,7 @@ for (const [nome, cfg] of Object.entries(MODELLI)) {
     const perno = regola?.perno ?? cfg.origine;
     const padre = regola?.padre ? crea(regola.padre) : { nodo: radice, perno: cfg.origine };
     const nodo = doc.createNode(chiave).setTranslation(metri(meno(perno, padre.perno)));
+    if (regola?.canto) nodo.setRotation([0, 0, Math.sin((regola.canto * Math.PI) / 360), Math.cos((regola.canto * Math.PI) / 360)]);
     if (regola?.asse) nodo.setExtras({ mobile: true, asse: regola.asse, ...(regola.scorre && { scorre: regola.scorre * cfg.scala }), ...(regola.direzione && { direzione: regola.direzione }) });
     padre.nodo.addChild(nodo);
     const mesh = doc.createMesh(chiave);
@@ -148,10 +175,23 @@ for (const [nome, cfg] of Object.entries(MODELLI)) {
   };
   [...parti.keys()].forEach(crea);
 
-  doc.getRoot().getAsset().extras = { ...origine.getRoot().getAsset().extras, modifiche: 'scala, orientamento, parti mobili separate, texture WebP, geometria compressa' };
-  await doc.transform(dedup(), prune({ keepExtras: true, keepLeaves: true }), textureCompress({ encoder: sharp, targetFormat: 'webp', quality: 94, effort: 90 }), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
+  const firma = { ...origine.getRoot().getAsset().extras, modifiche: 'scala, orientamento, parti mobili separate, texture e geometria compresse' };
   mkdirSync('public/modelli', { recursive: true });
-  await io.write(cfg.uscita, doc);
+  let finito = doc;
+  let finale = null;
+  if (cfg.completa) {
+    mkdirSync(LAVORO, { recursive: true });
+    const grezzo = `${LAVORO}/${nome}-parti.glb`;
+    await io.write(grezzo, doc);
+    if (process.env.SOLO_PARTI) continue;
+    const esito = spawnSync(PYTHON, [cfg.completa, grezzo, LAVORO], { stdio: 'inherit' });
+    if (esito.status !== 0) throw new Error(`${cfg.completa} non è riuscito`);
+    finito = await io.read(`${LAVORO}/${nome}-completo.glb`);
+    finale = await finitura(finito, LAVORO, cfg.texture);
+  }
+  finito.getRoot().getAsset().extras = firma;
+  await finito.transform(dedup(), prune({ keepExtras: true, keepLeaves: true, keepAttributes: true }), ...(finale ? [] : [textureCompress({ encoder: sharp, targetFormat: 'webp', quality: 94, effort: 90 })]), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
+  await io.write(cfg.uscita, finito);
 
   const dim = meno(hi, lo).map((v) => +(v * cfg.scala).toFixed(2));
   riepilogo[nome] = {
@@ -159,6 +199,7 @@ for (const [nome, cfg] of Object.entries(MODELLI)) {
     scala: cfg.scala,
     isole: elenco.length,
     triangoli: elenco.reduce((s, r) => s + r.tri, 0),
+    ...(finale && { finale }),
     dimensioni: { larghezza: dim[0], altezza: dim[1], lunghezza: dim[2] },
     suolo: +((lo[1] - cfg.origine[1]) * cfg.scala).toFixed(3),
     parti: Object.fromEntries([...nodi].map(([k, d]) => [k, { triangoli: d.triangoli, isole: d.isole, perno: metri(meno(d.perno, cfg.origine)).map((v) => +v.toFixed(3)), ...(parti.get(k).regola?.gradi !== undefined && { gradi: parti.get(k).regola.gradi }) }])),

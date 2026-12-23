@@ -1,0 +1,99 @@
+import * as THREE from 'three/webgpu';
+import { color, float, uniform, uv } from 'three/tsl';
+import { CONFIG } from '../config';
+import type { Impianti } from './impianti';
+
+type Tipo = 'fissa' | 'lampo' | 'faro';
+/** Colori delle lampade: rosso a sinistra, verde a destra, bianco in coda, rosso lampeggiante. */
+const LAMPADE: Record<string, { colore: number; tipo: Tipo; alone: number; ritardo?: number }> = {
+  luce_rossa: { colore: 0xff1c10, tipo: 'fissa', alone: 0.5 },
+  luce_verde: { colore: 0x12ff5a, tipo: 'fissa', alone: 0.5 },
+  luce_bianca: { colore: 0xfff2dc, tipo: 'fissa', alone: 0.45 },
+  luce_anticoll_1: { colore: 0xff2a14, tipo: 'lampo', alone: 1.5 },
+  luce_anticoll_2: { colore: 0xff2a14, tipo: 'lampo', alone: 1.5, ritardo: 0.5 },
+  luce_faro: { colore: 0xfff0d2, tipo: 'faro', alone: 1.6 },
+};
+
+interface Lampada {
+  tipo: Tipo;
+  ritardo: number;
+  accesa: { value: number };
+  alone: THREE.Sprite;
+}
+
+/** Lampade, aloni e faro di atterraggio di un elicottero. */
+export class Luci {
+  private readonly lampade: Lampada[] = [];
+  private readonly faro: THREE.SpotLight | null = null;
+  private readonly perno: THREE.Object3D | null;
+  private tempo = 0;
+  private alza = 0;
+
+  constructor(modello: THREE.Object3D) {
+    const c = CONFIG.luci;
+    for (const [nome, l] of Object.entries(LAMPADE)) {
+      const nodo = modello.getObjectByName(nome);
+      if (!nodo) continue;
+      const accesa = uniform(0);
+      const vetro = new THREE.MeshStandardNodeMaterial({ name: nome, color: l.colore, roughness: 0.12 });
+      vetro.emissiveNode = color(l.colore).mul(accesa).mul(c.lampade);
+      nodo.traverse((o) => o instanceof THREE.Mesh && (o.material = vetro));
+
+      const m = new THREE.SpriteNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+      const r = uv().sub(0.5).length().mul(2);
+      const morbida = float(1).sub(r).clamp(0, 1);
+      m.colorNode = color(l.colore).mul(morbida.pow(3).add(morbida.pow(14).mul(6))).mul(accesa).mul(c.alone * 9);
+      const alone = new THREE.Sprite(m);
+      alone.scale.setScalar(l.alone);
+      alone.renderOrder = 8;
+      alone.visible = false;
+      alone.name = 'alone';
+      nodo.add(alone);
+      this.lampade.push({ tipo: l.tipo, ritardo: l.ritardo ?? 0, accesa, alone });
+      if (l.tipo === 'faro') {
+        // resta sempre nella scena, anche spento: aggiungerlo al volo farebbe ricompilare tutti i materiali
+        this.faro = new THREE.SpotLight(l.colore, 0, c.faro.portata, THREE.MathUtils.degToRad(c.faro.apertura), 0.55, 2);
+        nodo.add(this.faro, this.faro.target);
+        this.faro.position.set(0, 0, 0);
+        this.faro.target.position.set(0, 0, -10);
+      }
+    }
+    this.perno = modello.getObjectByName('faro') ?? null;
+  }
+
+  get presenti(): boolean {
+    return this.lampade.length > 0;
+  }
+
+  /** `occhio` = telecamera: di fianco e da dietro il faro non abbaglia. */
+  anima(dt: number, s: Impianti, volo: number, occhio: THREE.Vector3): void {
+    const c = CONFIG.luci;
+    this.tempo += dt;
+    const giro = 60 / c.lampi;
+    for (const l of this.lampade) {
+      let quanto = 0;
+      if (l.tipo === 'fissa') quanto = s.luci ? 1 : 0;
+      else if (l.tipo === 'lampo') {
+        const t = (this.tempo + l.ritardo * giro) % giro;
+        quanto = s.luci ? Math.exp(-((t / c.lampo) ** 2) * 1.2) + Math.exp(-(((t - giro) / 0.03) ** 2)) : 0;
+      } else quanto = s.faro ? 1 : 0;
+      l.accesa.value = quanto;
+      let alone = quanto;
+      if (l.tipo === 'faro' && quanto) {
+        const n = l.alone.parent!;
+        const verso = new THREE.Vector3(0, 0, -1).transformDirection(n.matrixWorld);
+        const a = occhio.clone().sub(new THREE.Vector3().setFromMatrixPosition(n.matrixWorld)).normalize().dot(verso);
+        alone = THREE.MathUtils.smoothstep(a, 0.15, 0.95);
+        l.alone.scale.setScalar(0.4 + 3.2 * alone * alone);
+      }
+      l.alone.visible = alone > 0.01;
+    }
+    if (this.perno) {
+      // spento sta chiuso contro la pancia; acceso guarda il suolo, e in velocità più avanti
+      const meta = s.faro ? -(c.faro.inclinazione - c.faro.alzaInVolo * volo) : 78;
+      this.alza += (meta - this.alza) * (1 - Math.exp(-dt / 0.45));
+      this.perno.rotation.x = THREE.MathUtils.degToRad(this.alza);
+    }
+    if (this.faro) this.faro.intensity = s.faro ? c.faro.forza : 0;
+  }
+}

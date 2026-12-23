@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { atan, color, cos, float, fract, max, mix, positionLocal, positionViewDirection, pow, sin, smoothstep, transformNormalToView, uniform, varying, vec3 } from 'three/tsl';
 import { CONFIG } from '../config';
 import { gradino, limita } from '../physics/numeri';
+import { allinea, fase as avanti, piegaPala } from './impianti';
 
 /** Assetto del disco di un rotore, come lo calcola la fisica. */
 export interface AssettoDisco {
@@ -18,6 +19,8 @@ export interface Pala {
 }
 
 const SU = new THREE.Vector3(0, 1, 0);
+/** Il rotore di coda gira attorno all'asse X. */
+const DI_FIANCO = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.PI / 2);
 
 /** Materiale che non si vede ma fa ombra: sostituisce le pale quando girano veloci. */
 const FANTASMA = new THREE.MeshStandardNodeMaterial({ colorWrite: false, depthWrite: false });
@@ -90,6 +93,24 @@ export class RotoreVisivo {
     return m;
   }
 
+  /** Angolo di una pala dal muso (o dalla verticale, in coda), con il rotore girato di `angolo`. */
+  private azimut(p: Pala, angolo: number): number {
+    const d = p.direzione;
+    return this.coda ? Math.atan2(d.y, d.z) - angolo : Math.atan2(d.x, -d.z) - angolo;
+  }
+
+  /** Gira una pala attorno alla cerniera vicino al mozzo, non attorno al centro del rotore. */
+  private piegaPala(p: Pala, angolo: number, t: number): void {
+    const { gira, alza, taglio } = piegaPala(this.azimut(p, angolo), t);
+    const q = new THREE.Quaternion()
+      .setFromAxisAngle(SU, gira)
+      .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3().crossVectors(p.direzione, SU), alza))
+      .multiply(new THREE.Quaternion().setFromAxisAngle(p.direzione, taglio));
+    const cerniera = p.direzione.clone().multiplyScalar(CONFIG.rotori.cerniera);
+    p.nodo.position.copy(cerniera).sub(cerniera.clone().applyQuaternion(q));
+    p.nodo.quaternion.copy(p.riposo).premultiply(q);
+  }
+
   nascondi(si: boolean): void {
     this.nascosto = si;
     for (const p of this.pale) p.nodo.visible = !si;
@@ -99,7 +120,10 @@ export class RotoreVisivo {
   /** Rimette le pale com'erano nel modello. */
   ferma(): void {
     this.mozzo.quaternion.copy(this.riposo);
-    for (const p of this.pale) p.nodo.quaternion.copy(p.riposo);
+    for (const p of this.pale) {
+      p.nodo.quaternion.copy(p.riposo);
+      p.nodo.position.set(0, 0, 0);
+    }
     this.aspetto(false);
     this.disco.visible = false;
   }
@@ -110,9 +134,11 @@ export class RotoreVisivo {
     for (const { mesh, materiale } of this.mesh) mesh.material = fantasma ? FANTASMA : materiale;
   }
 
-  /** `fase` = angolo percorso; `giri` = 1 a regime. */
-  anima(fase: number, giri: number, d: AssettoDisco): void {
-    const angolo = fase * this.senso + this.sfasamento;
+  /** `fase` = angolo percorso; `giri` = 1 a regime; `piega` = 0 aperto, 1 ripiegato (solo da fermo). */
+  anima(fase: number, giri: number, d: AssettoDisco, piega = 0): void {
+    let angolo = fase * this.senso + this.sfasamento;
+    // per ripiegarsi il rotore gira piano fino ad avere le pale a X
+    if (piega > 0) angolo -= allinea(this.azimut(this.pale[0]!, angolo), this.pale.length) * avanti('rotore', piega);
     const asse = this.coda ? new THREE.Vector3(1, 0, 0) : SU;
     this.mozzo.quaternion.copy(this.riposo).multiply(new THREE.Quaternion().setFromAxisAngle(asse, angolo));
     if (this.nascosto) return;
@@ -126,6 +152,8 @@ export class RotoreVisivo {
         const v = p.direzione.clone().applyQuaternion(giro);
         const flappeggio = cono + d.avanti * v.z - d.destra * v.x;
         p.nodo.quaternion.copy(p.riposo).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3().crossVectors(p.direzione, SU), flappeggio));
+        p.nodo.position.set(0, 0, 0);
+        if (piega > 0) this.piegaPala(p, angolo, piega);
       }
     }
 
@@ -142,7 +170,7 @@ export class RotoreVisivo {
     this.pieno.value = this.coda ? gradino(omega * c.otturatore, passo * 0.2, passo * 0.55) : 0;
     this.fase.value = (this.primaPala + angolo) % (2 * Math.PI);
     this.cono.value = this.coda ? 0 : cono - (CONFIG.rotori.pendenza * THREE.MathUtils.DEG2RAD);
-    if (this.coda) this.disco.rotation.set(0, 0, -Math.PI / 2);
+    if (this.coda) this.disco.quaternion.copy(this.riposo).multiply(DI_FIANCO);
     else this.disco.rotation.set(-d.avanti, 0, -d.destra);
   }
 }

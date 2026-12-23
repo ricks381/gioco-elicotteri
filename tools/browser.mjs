@@ -1,13 +1,14 @@
 // Apre la versione compilata del gioco in un browser grande come un iPad, a tempo fermo.
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import { preview } from 'vite';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 export const IPAD = { width: 1180, height: 820 };
 
 export async function apri({ webgpu = true, schermo = IPAD, densita = 1 } = {}) {
-  const server = await preview({ preview: { port: 0, host: '127.0.0.1' }, logLevel: 'error' });
+  const server = await preview({ root: fileURLToPath(new URL('..', import.meta.url)), preview: { port: 0, host: '127.0.0.1' }, logLevel: 'error' });
   const base = server.resolvedUrls.local[0];
   // WebGPU c'è solo nel Chromium completo, e disegna solo fuori schermo (parametro fuorischermo=1)
   const browser = await chromium.launch(

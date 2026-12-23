@@ -43,3 +43,53 @@ export function suona(nome: Suono): void {
     o.stop(ora + da + dura + 0.02);
   }
 }
+
+/** Motorino elettrico o idraulico che lavora: un ronzio che sale, tiene e si ferma. `nota` = 0 per spegnerlo. */
+let motorino: { nota: OscillatorNode; ingranaggi: OscillatorNode; soffio: AudioBufferSourceNode; volume: GainNode } | null = null;
+export function ronza(nota: number): void {
+  if (!nota || !attivi() || contesto?.state !== 'running') {
+    if (motorino && contesto) {
+      const { nota: n, ingranaggi, soffio, volume } = motorino;
+      const fine = contesto.currentTime + 0.25;
+      volume.gain.setTargetAtTime(0, contesto.currentTime, 0.06);
+      n.frequency.setTargetAtTime(40, contesto.currentTime, 0.1);
+      for (const x of [n, ingranaggi, soffio]) x.stop(fine);
+      motorino = null;
+    }
+    return;
+  }
+  const ora = contesto.currentTime;
+  if (!motorino) {
+    const volume = contesto.createGain();
+    const filtro = contesto.createBiquadFilter();
+    filtro.type = 'lowpass';
+    filtro.frequency.value = 1100;
+    volume.gain.value = 0;
+    volume.gain.setTargetAtTime(0.07, ora, 0.12);
+    const n = contesto.createOscillator();
+    n.type = 'sawtooth';
+    n.frequency.value = 45;
+    const ingranaggi = contesto.createOscillator();
+    ingranaggi.type = 'triangle';
+    ingranaggi.frequency.value = 300;
+    const piano = contesto.createGain();
+    piano.gain.value = 0.35;
+    // fruscio dell'olio in pressione
+    const rumore = contesto.createBuffer(1, contesto.sampleRate, contesto.sampleRate);
+    const d = rumore.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const soffio = contesto.createBufferSource();
+    soffio.buffer = rumore;
+    soffio.loop = true;
+    const aria = contesto.createGain();
+    aria.gain.value = 0.16;
+    n.connect(filtro);
+    ingranaggi.connect(piano).connect(filtro);
+    soffio.connect(aria).connect(filtro);
+    filtro.connect(volume).connect(contesto.destination);
+    for (const x of [n, ingranaggi, soffio]) x.start();
+    motorino = { nota: n, ingranaggi, soffio, volume };
+  }
+  motorino.nota.frequency.setTargetAtTime(nota, ora, 0.15);
+  motorino.ingranaggi.frequency.setTargetAtTime(nota * 6.3, ora, 0.15);
+}

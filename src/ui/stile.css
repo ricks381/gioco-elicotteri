@@ -345,3 +345,7 @@ a { color: inherit; }
 .maniglia.hovering { width: 184px; height: 80px; border-radius: 40px; }
 .sposta-comandi .volo > :not(.tocco, .hovering), .sposta-comandi .pausa, .sposta-comandi .interfaccia { display: none; }
 .sposta-comandi .volo .leva, .sposta-comandi .volo .hovering { display: block; }
+
+/* pulsante delle luci: resta acceso finché almeno una è accesa */
+.piccolo[data-acceso='true'] { background: var(--chiaro); border-color: var(--chiaro); color: var(--notte); }
+.piccolo[hidden] { display: none; }

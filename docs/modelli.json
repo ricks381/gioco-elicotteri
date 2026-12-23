@@ -4,6 +4,27 @@
     "scala": 0.008319349097381133,
     "isole": 571,
     "triangoli": 63968,
+    "finale": {
+      "triangoli": {
+        "lod0": 89830,
+        "lod1": 40256,
+        "lod2": 11010
+      },
+      "texture": {
+        "seahawk-cabina-colore": 0.68,
+        "seahawk-cabina-dettaglio": 0.74,
+        "seahawk-maschera": 2.97,
+        "seahawk-abitacolo-colore": 0.79,
+        "seahawk-abitacolo-dettaglio": 0.86,
+        "seahawk-vernice-colore": 2.52,
+        "seahawk-vernice-dettaglio": 2.89,
+        "pilota-colore": 0.69,
+        "pilota-normali": 1.12,
+        "pilota-orm": 0.8,
+        "accessori-colore": 0,
+        "accessori-orm": 0
+      }
+    },
     "dimensioni": {
       "larghezza": 14.06,
       "altezza": 5.38,
@@ -12,12 +33,66 @@
     "suolo": -1.712,
     "parti": {
       "corpo": {
-        "triangoli": 40140,
-        "isole": 401,
+        "triangoli": 36964,
+        "isole": 370,
         "perno": [
           0,
           0,
           0
+        ]
+      },
+      "pedale_1_sx": {
+        "triangoli": 166,
+        "isole": 3,
+        "perno": [
+          -0.595,
+          -0.78,
+          -3.42
+        ]
+      },
+      "pedale_1_dx": {
+        "triangoli": 166,
+        "isole": 3,
+        "perno": [
+          -0.455,
+          -0.78,
+          -3.42
+        ]
+      },
+      "pedale_2_sx": {
+        "triangoli": 166,
+        "isole": 3,
+        "perno": [
+          0.455,
+          -0.78,
+          -3.42
+        ]
+      },
+      "cloche_1": {
+        "triangoli": 221,
+        "isole": 4,
+        "perno": [
+          -0.532,
+          -0.785,
+          -3.136
+        ]
+      },
+      "cloche_2": {
+        "triangoli": 221,
+        "isole": 4,
+        "perno": [
+          0.532,
+          -0.785,
+          -3.136
+        ]
+      },
+      "pedale_2_dx": {
+        "triangoli": 166,
+        "isole": 3,
+        "perno": [
+          0.595,
+          -0.78,
+          -3.42
         ]
       },
       "portellone_dx": {
@@ -92,12 +167,39 @@
           -0.308
         ]
       },
+      "coda_pieghevole": {
+        "triangoli": 1950,
+        "isole": 10,
+        "perno": [
+          -0.27,
+          0,
+          7.29
+        ]
+      },
       "stabilizzatore": {
-        "triangoli": 550,
-        "isole": 2,
+        "triangoli": 120,
+        "isole": 1,
         "perno": [
           0,
           0.067,
+          8.86
+        ]
+      },
+      "stab_sx": {
+        "triangoli": 275,
+        "isole": 1,
+        "perno": [
+          -0.3,
+          0.07,
+          8.86
+        ]
+      },
+      "stab_dx": {
+        "triangoli": 275,
+        "isole": 1,
+        "perno": [
+          0.3,
+          0.07,
           8.86
         ]
       },
@@ -123,7 +225,7 @@
         "triangoli": 976,
         "isole": 21,
         "perno": [
-          -0.299,
+          0.299,
           2.005,
           9.523
         ]
@@ -172,7 +274,7 @@
         "triangoli": 246,
         "isole": 1,
         "perno": [
-          -0.299,
+          0.299,
           2.005,
           9.523
         ],
@@ -182,7 +284,7 @@
         "triangoli": 246,
         "isole": 1,
         "perno": [
-          -0.299,
+          0.299,
           2.005,
           9.523
         ],
@@ -192,7 +294,7 @@
         "triangoli": 246,
         "isole": 1,
         "perno": [
-          -0.299,
+          0.299,
           2.005,
           9.523
         ],
@@ -202,7 +304,7 @@
         "triangoli": 246,
         "isole": 1,
         "perno": [
-          -0.299,
+          0.299,
           2.005,
           9.523
         ],

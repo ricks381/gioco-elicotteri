@@ -10,6 +10,12 @@ export function gradino(x: number, a: number, b: number): number {
   return t * t * (3 - 2 * t);
 }
 
+/** Come `gradino` ma ancora più dolce, da 0 a 1: per portelli, pieghe e bracci che partono e si fermano piano. */
+export const morbido = (t: number): number => {
+  const x = limita(t, 0, 1);
+  return x * x * x * (x * (x * 6 - 15) + 10);
+};
+
 /** Avvicina `x` a `meta` con costante di tempo `tau`: il risultato non dipende dalla lunghezza del passo. */
 export const insegui = (x: number, meta: number, tau: number, dt: number): number => (tau <= 0 ? meta : meta + (x - meta) * Math.exp(-dt / tau));
 

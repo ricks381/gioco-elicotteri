@@ -80,7 +80,7 @@ async function provaMenu() {
 
     for (const nome of ['Portellone destro', 'Piatto oscillante', 'Rotore di coda']) { await tocca(nome); await p.evaluate(() => { window.__sim.avanza(290); }); await foto(`parte_${nome.replaceAll(' ', '_')}`); }
     await tocca('Chinook');
-    for (const nome of ['Cloche e collettivo', 'Rampa', 'Vetri']) { await tocca(nome); await p.evaluate(() => { window.__sim.avanza(290); }); await foto(`parte_${nome.replaceAll(' ', '_')}`); }
+    for (const nome of ['Cloche, collettivi e pedali', 'Rampa', 'Piatti oscillanti']) { await tocca(nome); await p.evaluate(() => { window.__sim.avanza(290); }); await foto(`parte_${nome.replaceAll(' ', '_')}`); }
 
     // la prova automatica cambia vista senza passare dai tasti: il menu deve seguirla
     const menu = await p.evaluate(() => {
@@ -131,7 +131,7 @@ async function provaVolo() {
     await vivi(6);
 
     const misure = await p.$$eval('.volo .tasto', (t) => t.filter((x) => x.offsetParent).map((x) => { const r = x.getBoundingClientRect(); return { nome: x.textContent || x.ariaLabel, l: r.width, a: r.height, x: r.left, dx: r.right, su: r.top, giu: r.bottom }; }));
-    verifica('pulsanti di almeno 56 punti e lontani dai bordi', misure.length === 4 && misure.every((m) => m.l >= 56 && m.a >= 56 && m.x >= 16 && m.dx <= IPAD.width - 16 && m.su >= 16 && m.giu <= IPAD.height - 16), JSON.stringify(misure.map((m) => [m.nome, Math.round(m.l), Math.round(m.a)])));
+    verifica('pulsanti di almeno 56 punti e lontani dai bordi', misure.length === 5 && misure.every((m) => m.l >= 56 && m.a >= 56 && m.x >= 16 && m.dx <= IPAD.width - 16 && m.su >= 16 && m.giu <= IPAD.height - 16), JSON.stringify(misure.map((m) => [m.nome, Math.round(m.l), Math.round(m.a)])));
     // gli strumenti non devono finire sotto i pollici, nemmeno con le leve più grandi
     for (const [grandezza, l, a] of [[1, 1180, 820], [1.4, 1180, 820], [1, 1180, 730], [1, 1366, 1024]]) {
       await p.setViewportSize({ width: l, height: a });

@@ -63,8 +63,6 @@ export interface DatiElicottero {
   reale: { lunghezzaFusoliera: number; altezza: number; pesoVuoto: number; pesoMassimo: number; gancio: number };
   rotori: { mozzo: string; pale: string[]; diametro: number; asse: 'x' | 'y' }[];
   parti: GruppoParti[];
-  /** Parti che nel modello originale mancano o sono fuse: verranno fatte nella fase dell'elicottero. */
-  daFare: string[];
   /** Aperture comandate dal pannello, con il nome che si legge sul pulsante. */
   aperture: Apertura[];
   /** Può ripiegare pale e coda. */
@@ -104,7 +102,6 @@ export const ELICOTTERI: Record<IdElicottero, DatiElicottero> = {
       { nome: 'Ruote', colore: 0xc4f04b, nodi: ['ruota_dx', 'ruota_sx', 'ruota_coda'], sguardo: [[-5.4, 1.3, -5.6], [-0.9, 0.7, -0.6]] },
       { nome: 'Ammortizzatori', colore: 0x23b5a4, nodi: ['ammort_dx', 'ammort_sx', 'ammort_coda'], sguardo: [[-3.7, 0.9, -4.1], [-1.2, 0.6, -1.6]] },
     ],
-    daFare: [],
     aperture: [{ chiave: 'portellone', nome: 'il portellone' }],
     ripiega: true,
     inquadratura: { altezza: 1.9, distanza: 25 },
@@ -158,7 +155,6 @@ export const ELICOTTERI: Record<IdElicottero, DatiElicottero> = {
       { nome: 'Cloche, collettivi e pedali', colore: 0xe0457b, nodi: ['cloche_1', 'cloche_2', 'collettivo_1', 'collettivo_2', 'pedale_1_sx', 'pedale_1_dx', 'pedale_2_sx', 'pedale_2_dx'], sguardo: [[0, 2.75, -5.4], [-0.1, 1.55, -6.9]] },
       { nome: 'Faro', colore: 0xfff2b0, nodi: ['faro'], sguardo: [[-2.2, 0.35, -6.6], [0, 0.75, -4.4]] },
     ],
-    daFare: [],
     aperture: [{ chiave: 'portellone', nome: 'la rampa' }, { chiave: 'porta', nome: 'la porta' }],
     ripiega: false,
     inquadratura: { altezza: 2.3, distanza: 31 },
@@ -182,7 +178,7 @@ export const ELICOTTERI: Record<IdElicottero, DatiElicottero> = {
         { centro: [0, 1.6, -5.6], mezzi: [0.7, 0.8, 1.2] },
       ],
       occhi: [0.675, 0.66, -5.9],
-      gancio: [0, -1.35, 0],
+      gancio: [0, -1.2, -0.42],
       portellone: { da: [0, 0.45, 2.2], verso: [0, -1.4, 9] },
     },
   },

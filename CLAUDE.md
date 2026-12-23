@@ -50,9 +50,9 @@ Attenzione, in questa versione di Three.js:
 | `npm run build` | controllo dei tipi e compilazione in `dist/` |
 | `npm run foto -- cartella [scene] [--sequenza=12] [--passi=30] [--parametri="..."]` | foto o sequenze delle scene di controllo |
 | `node tools/confronto.mjs cartella` | WebGPU e WebGL2 devono dare la stessa immagine, da fermi e in volo |
-| `node tools/interfaccia.mjs cartella [menu\|volo\|scelte\|impianti]` | tocchi, leve, trascinamenti e misure dei pulsanti su schermo da iPad (senza nome: tutte e quattro le parti insieme, 55 s) |
+| `node tools/interfaccia.mjs cartella [menu\|volo\|scelte\|impianti\|rampa]` | tocchi, leve, trascinamenti e misure dei pulsanti su schermo da iPad (senza nome: tutte e cinque le parti insieme, 55 s) |
 | `node tools/prova.mjs cartella [breve]` | prova di 60 s, misure, schermata d'errore |
-| `npm run modelli [-- seahawk]` | rigenera le copie di gioco dagli originali (15 s; due minuti se cambia la forma) |
+| `npm run modelli [-- seahawk\|ch47]` | rigenera le copie di gioco dagli originali (15 s; due minuti se cambia la forma). Il file del Seahawk deve restare identico se non si tocca la sua regia |
 | `python tools/blender/incastri.py` | controlla che pale e coda non si tocchino mentre si ripiegano |
 | `python tools/blender/fotografa.py file.glb cartella nome` | foto di un modello con Blender |
 
@@ -72,7 +72,7 @@ Letti e controllati, ma **avranno effetto nelle prossime fasi**: `carico`, `cord
 
 ## Interfaccia di prova
 
-`window.__sim`: `stato()`, `imposta({vista, ora, parti, gira, risoluzione, nuvole})`, `pausa(si)`, `avanza(passi)`, `vivi(secondi, {fps, disegna})`, `vola(id, {x, z, altezza, prua})`, `comandi({su, gira, avanti, destra}, modalita)`, `impianti({portellone, pieghe, luci, faro}, id)`, `inquadra(telecamera)`, `prepara()`, `finisci()`, `camera(posizione, bersaglio)`, `muovi(id, gruppo, gradi)`, `provaParte(id, gruppo)`, `disegna()`, `foto()`.
+`window.__sim`: `stato()`, `imposta({vista, ora, parti, gira, risoluzione, nuvole})`, `pausa(si)`, `avanza(passi)`, `vivi(secondi, {fps, disegna})`, `vola(id, {x, z, altezza, prua})`, `comandi({su, gira, avanti, destra}, modalita)`, `impianti({portellone, porta, pieghe, luci, faro}, id)` (in volo; con la telecamera `foto` il mondo è fermo), `inquadra(telecamera)`, `prepara()`, `finisci()`, `camera(posizione, bersaglio)`, `muovi(id, gruppo, gradi)`, `provaParte(id, gruppo)`, `disegna()`, `foto()`.
 
 ## Struttura
 
@@ -83,5 +83,5 @@ Letti e controllati, ma **avranno effetto nelle prossime fasi**: `carico`, `cord
 - `src/fx` particelle
 - `src/ui` menu, volo (`volo.ts`, `leve.ts`, `strumenti.ts`), impostazioni, foto, diagnosi, crediti, prova
 - `tools` preparazione dei modelli e controlli; `finitura.mjs` (texture KTX2 e versioni leggere)
-- `tools/blender` completamento del Seahawk: `seahawk.py` (regia), `pilota.py`, `vetri.py`, `pezzi.py`, `forme.py`, `texture.py`. Attenzione al verso dei triangoli: Blender mostra anche le facce rovesciate, il gioco no
+- `tools/blender` completamento dei modelli: `seahawk.py` e `chinook.py` (regie), `officina.py` (attrezzi comuni alle due), `pilota.py`, `vetri.py`, `pezzi.py`, `forme.py`, `texture.py`; per il Chinook `curve.py` (arrotonda la fusoliera), `ingrandisci.py` (texture più nitide), `plancia.py` (disegna cruscotto e consolle). Con `BOZZA=1` si controlla solo la geometria in 6 s. Attenzione al verso dei triangoli: Blender mostra anche le facce rovesciate, il gioco no
 - `docs/modelli.md` cosa è separato e cosa no nei due modelli

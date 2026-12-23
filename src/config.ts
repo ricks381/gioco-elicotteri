@@ -252,6 +252,8 @@ export const CONFIG = {
     luceAbitacolo: 0.8,
     /** Distanze, in metri, oltre cui si usano i modelli più leggeri. */
     leggero: [38, 130],
+    /** Oltre questa distanza, in metri, non si disegnano levette e lampadine e i piloti non fanno ombra: sono più piccoli di un puntino. */
+    minuto: 18,
   },
 
   vento: {

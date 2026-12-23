@@ -1,6 +1,6 @@
 # I due modelli: cosa è separato e cosa no
 
-Ispezione della Fase 0, con le aggiunte della Fase 2. I file originali in `modelli/` non si toccano mai. Il gioco usa le copie in `public/modelli/`, create da `npm run modelli`.
+Ispezione della Fase 0, con le aggiunte delle Fasi 2 (Seahawk) e 3 (Chinook). I file originali in `modelli/` non si toccano mai. Il gioco usa le copie in `public/modelli/`, create da `npm run modelli`.
 I numeri completi (perni, triangoli per parte) sono in `docs/modelli.json`.
 
 | | SH-60B Seahawk | CH-47 Chinook |
@@ -9,7 +9,7 @@ I numeri completi (perni, triangoli per parte) sono in `docs/modelli.json`.
 | Pezzi di geometria staccati | 571 | 595 |
 | Materiali | 3 | 8 |
 | Texture | 6: una da 2048, cinque da 1024 | 4: due da 2048 identiche, due da 512 |
-| Peso, originale → gioco | 11,84 → 17,0 MB (con piloti, dettagli e versioni leggere) | 9,55 → 1,53 MB |
+| Peso, originale → gioco | 11,84 → 17,0 MB (con piloti, dettagli e versioni leggere) | 9,55 → 14,3 MB (con piloti, dettagli e versioni leggere) |
 | Scala applicata | 0,0083193 (rotore 16,36 m) | 0,0767489 (rotori 18,3 m) |
 | Verifica della scala | rotore di coda 3,34 m, reale 3,35 | distanza tra i rotori 11,76 m, reale 11,94 |
 
@@ -50,19 +50,21 @@ La ruota di coda è avanzata sotto la fusoliera: è giusto, è proprio la differ
 
 | Parte | Stato |
 |---|---|
-| 2 mozzi | separati, semplici |
-| 3 + 3 pale | separate, solo 32 triangoli l'una |
-| Rampa | separata, nel file è aperta, con 2 scivoli |
+| 2 mozzi | separati ma semplici: rifatti con cerniere, smorzatori e serbatoi dell'olio (Fase 3) |
+| 3 + 3 pale | solo 32 triangoli l'una: rifatte con profilo alare e svergolamento, sfasate di 60° (Fase 3) |
+| Rampa | separata, nel file è aperta. Le 2 passerelle sono state staccate: si ripiegano prima che la rampa salga (Fase 3) |
 | Vetri | separati |
-| Ruote (anteriori doppie, posteriori singole) | separate |
-| Ammortizzatori | separati |
+| Ruote (anteriori doppie, posteriori singole) | separate, rifatte con cerchi e battistrada (Fase 3) |
+| Ammortizzatori | separati, rifatti (Fase 3) |
 | 2 cloche e 2 collettivi | separati |
-| 2 ganci sotto la pancia (davanti e dietro) | staccati nella geometria, da nominare nella Fase 4. Manca quello centrale |
-| Sedili, cruscotto, pedali, panche arancioni | presenti, semplici |
-| Porta anteriore destra | **solo dipinta** sulla texture (Fase 3) |
-| Piatti oscillanti | **mancano** (Fase 3) |
-| Piloti | **mancano** (Fase 3) |
+| 3 ganci sotto la pancia | rifatti i 2 presenti e aggiunto quello centrale (Fase 3). Lavoreranno nella Fase 4 |
+| Cruscotto, consolle, pannello sul soffitto | erano sfocati: ridisegnati nitidi, con levette e manopole in rilievo e strumenti che leggono il volo (Fase 3) |
+| Porta anteriore destra | era solo dipinta: tagliata e apribile in due metà, quella bassa fa da scaletta (Fase 3) |
+| Oblò | erano dischi opachi: forati, con cornice e vetro (Fase 3) |
+| Piatti oscillanti e aste di comando | mancavano: aggiunti (Fase 3) |
+| Piloti | mancavano: aggiunti (Fase 3) |
+| Scarichi dei motori | metallo brunito dal calore, vuoti dentro (Fase 3) |
+| Luci e plafoniere del vano | mancavano: aggiunte (Fase 3) |
 
-Difetti del modello da sistemare nella Fase 3:
-- i due rotori non sono sfasati di 60° (pale davanti a 54°, 173°, 295°; dietro a 16°, 135°, 253°);
-- mozzi, pale, carrelli e rampa sono poveri di dettagli: vanno arricchiti **con geometria vera, senza cambiare la livrea** (richiesta dell'utente).
+La livrea è quella dell'originale: colori, scritte ("U.S. ARMY", "157") e stelle non sono stati ridisegnati, solo ingranditi per restare nitidi da vicino.
+I due rotori sono stati controllati per un giro completo: tra le pale restano almeno 1,35 m.

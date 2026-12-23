@@ -28,6 +28,16 @@ let texture: KTX2Loader | null = null;
 
 const TIRA_SU = new THREE.Vector3(0, 0, 1);
 
+const MINUTI = /^(pedale|cloche|collettivo|luce_(?!vano))/;
+
+/** Ogni ombra costa un disegno in più: si saltano i pezzi la cui ombra cade dentro la fusoliera o è coperta da quella di un altro pezzo. */
+function faOmbra(nome: string, materiale: string, daLontano: boolean): boolean {
+  if (/^(pedale|cloche|collettivo|luce_)/.test(nome) || materiale === 'plancia') return false;
+  if (materiale === 'fodera') return nome.startsWith('rampa_alette');
+  if (nome.startsWith('porta_')) return materiale === 'vernice';
+  return !daLontano || !/^(testa|pilota|ammort|piatto|faro)/.test(nome);
+}
+
 /** Un elicottero caricato, con le parti mobili raggiungibili per nome. */
 export class Elicottero {
   readonly radice = new THREE.Group();
@@ -47,6 +57,10 @@ export class Elicottero {
   /** Mesh di ogni livello di dettaglio: completo, leggero, minimo. */
   private readonly livelli: THREE.Object3D[][] = [[], [], []];
   private livello = 0;
+  /** Pezzi piccolissimi del modello completo, e pezzi la cui ombra si nota solo da vicino. */
+  private readonly minuti: THREE.Object3D[] = [];
+  private readonly ombreMinute: THREE.Object3D[] = [];
+  private vicino = true;
 
   private constructor(readonly id: IdElicottero, modello: THREE.Object3D) {
     this.dati = ELICOTTERI[id];
@@ -67,10 +81,13 @@ export class Elicottero {
         const m = o.material as THREE.MeshStandardMaterial;
         const vetro = m.transparent;
         const quale = Math.max(leggero(o), o.parent ? leggero(o.parent) : 0);
-        this.livelli[quale]!.push(o);
+        // da lontano levette e lampadine sono più piccole di un puntino: delle luci accese si vede l'alone
+        const minuta = MINUTI.test(o.name);
+        if (quale === 0 || !minuta) this.livelli[quale]!.push(o);
+        if (quale === 0 && minuta) this.minuti.push(o);
         o.visible = quale === 0;
-        // pedali e cloche fanno ombra solo dentro la cabina, dove non si vede
-        o.castShadow = !vetro && !/^(pedale|cloche|collettivo|luce_vano)/.test(o.name);
+        o.castShadow = !vetro && faOmbra(o.name, m.name, quale > 0);
+        if (quale === 0 && o.castShadow && !faOmbra(o.name, m.name, true)) this.ombreMinute.push(o);
         o.receiveShadow = !vetro;
         if (m.map) m.map.anisotropy = 8;
       }
@@ -103,9 +120,13 @@ export class Elicottero {
     // un margine evita di cambiare avanti e indietro stando proprio sul confine
     const oltre = (soglia: number, gia: boolean) => lontano > soglia * (gia ? 0.94 : 1.06);
     const nuovo = this.livelli[2]!.length && oltre(b, this.livello === 2) ? 2 : this.livelli[1]!.length && oltre(a, this.livello >= 1) ? 1 : 0;
-    if (nuovo !== this.livello) {
+    const vicino = !oltre(CONFIG.aspetto.minuto, !this.vicino);
+    if (nuovo !== this.livello || vicino !== this.vicino) {
       this.livello = nuovo;
+      this.vicino = vicino;
       this.livelli.forEach((l, i) => l.forEach((o) => (o.visible = i === nuovo)));
+      if (!vicino) for (const o of this.minuti) o.visible = false;
+      for (const o of this.ombreMinute) o.castShadow = vicino;
     }
     this.piloti.inCabina(inCabina);
     // dal mondo all'elicottero, con l'origine sotto l'albero del rotore

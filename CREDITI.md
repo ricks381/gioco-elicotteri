@@ -9,7 +9,7 @@ Le stesse voci compaiono nel gioco, alla pagina **Crediti** (`src/ui/crediti.ts`
   Modificato: scala, orientamento, parti mobili separate, coda pieghevole, rotore di coda spostato a destra, compressione. Aggiunti vetri, piloti, luci e dettagli.
 - **Boeing CH-47 Chinook Military Transport Aircraft** di Muhamad Mirza Arrafi. Licenza [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.it).
   https://sketchfab.com/3d-models/boeing-ch-47-chinook-military-transport-aircraft-cdac73e931f6482e86960a326fef73bf
-  Modificato: scala, orientamento, parti mobili separate, compressione.
+  Modificato: scala, orientamento, parti mobili separate, forme arrotondate, compressione. Aggiunti rotori, carrelli, porta anteriore, oblò, cruscotto, piloti, luci e dettagli.
 
 ## Texture
 

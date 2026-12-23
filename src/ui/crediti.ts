@@ -21,7 +21,7 @@ export const CREDITI: readonly Credito[] = [
     autore: 'Muhamad Mirza Arrafi',
     licenza: 'CC BY 4.0',
     link: 'https://sketchfab.com/3d-models/boeing-ch-47-chinook-military-transport-aircraft-cdac73e931f6482e86960a326fef73bf',
-    nota: 'Modificato: scala, orientamento, parti mobili separate, compressione.',
+    nota: 'Modificato: scala, orientamento, parti mobili separate, forme arrotondate, compressione. Aggiunti rotori, carrelli, porta anteriore, oblò, cruscotto, piloti, luci e dettagli.',
   },
   {
     titolo: 'Concrete Floor Worn 001',

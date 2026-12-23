@@ -307,6 +307,11 @@ for i in range(len(G.lo)):
         tieni.append(i)
 detto(f"vetri: {len(tieni)} lastre su {len(G.lo)}")
 tieni = np.setdiff1d(tieni, G.dentro(1.2, 1.45, 0.18, 0.72, -5.0, -4.45))  # il vetro della porta è suo
+# via anche i dischi degli oblò, che hanno già il vetro nuovo, e la lastra interna del finestrino a sinistra: due riflessi uno sull'altro facevano un velo grigio
+misura_ = G.hi - G.lo
+disco = (misura_[:, 0] < 0.05) & (np.abs(misura_[:, 1] - 0.45) < 0.03) & (np.abs(misura_[:, 2] - 0.45) < 0.03) & (np.abs(G.lo[:, 0]) > 1.3)
+tieni = np.setdiff1d(tieni, np.r_[np.flatnonzero(disco), G.dentro(-1.31, -1.24, 0.0, 0.9, -5.25, -4.2)])
+detto('vetri tenuti:', len(tieni))
 vetri = curve.arrotonda(scegli(G.g, np.isin(G.isola, tieni)), tolleranza=0.003, massimo=0.010, giri=2)
 via("vetri")
 off.nodo("vetri")
@@ -344,9 +349,14 @@ off.per_nome["rampa_mesh"]["pezzi"] = []
 TR = R.g["P"].reshape(-1, 3, 3)
 nr = R.g["N"].reshape(-1, 3, 3).mean(1)
 sotto = nr[:, 1] < -0.2
-off.metti("rampa", scegli(R.g, sotto & (R.m == 1)), VERNICE)
-off.metti("rampa", scegli(R.g, ~sotto & (R.m == 1)), CABINA)
-off.metti("rampa", scegli(R.g, R.m != 1), FODERA)
+# le due passerelle in fondo si ripiegano sulla rampa: aperte come nel modello, da chiusa sporgerebbero dalla coda
+fondo_ = np.isin(R.isola, R.dentro(-0.8, 0.8, -2.0, -1.5, 6.4, 8.4))
+assert fondo_.sum() == 30, fondo_.sum()
+off.nodo("rampa_alette", "rampa", (0, -1.538, 6.578), {"mobile": True, "asse": [1, 0, 0]})
+for nodo_, quali_ in (("rampa", ~fondo_), ("rampa_alette", fondo_)):
+    off.metti(nodo_, scegli(R.g, quali_ & sotto & (R.m == 1)), VERNICE)
+    off.metti(nodo_, scegli(R.g, quali_ & ~sotto & (R.m == 1)), CABINA)
+    off.metti(nodo_, scegli(R.g, quali_ & (R.m != 1)), FODERA)
 CERNIERA = np.array([0, -1.113, 3.96])
 bordi = []
 for s in (1, -1):
@@ -835,7 +845,7 @@ if not BOZZA:
         d = np.hypot(p[:, 0] - c[0], p[:, 2] - c[2])
         olio = olio + np.exp(-(d / 0.62) ** 2) * g(p[:, 1], c[1] - 0.75, c[1] - 0.25) * (0.25 + 0.55 * macchie) * 0.75
     # fuliggine dietro gli scarichi, sui fianchi del pilone
-    fumo = np.exp(-(((np.abs(p[:, 0]) - 0.95) / 0.55) ** 2 + ((p[:, 1] - 1.30) / 0.42) ** 2)) * g(p[:, 2], 5.2, 5.9) * (1 - g(p[:, 2], 6.6, 8.2)) * (0.4 + 0.6 * strisce) * 0.5
+    fumo = np.exp(-(((np.abs(p[:, 0]) - 0.95) / 0.55) ** 2 + ((p[:, 1] - 1.30) / 0.42) ** 2)) * g(p[:, 2], 5.2, 5.9) * (1 - g(p[:, 2], 6.6, 8.2)) * (0.4 + 0.6 * strisce) * 0.4
     pancia = g(-n[:, 1], 0.3, 0.9) * g(-p[:, 1], 0.85, 1.15) * (0.25 + 0.45 * strisce) * 0.6
     bassi = g(-p[:, 1], 0.95, 1.6) * 0.35 * macchie
     # pavimento e rampa: impronte e polvere portate dentro

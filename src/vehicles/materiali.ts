@@ -117,12 +117,18 @@ function vernice(m: THREE.MeshStandardMaterial, stato: Stato, dentro: boolean): 
   // nella cabina la luce del cielo entra solo dalle aperture
   const rimbalzo = smoothstep(-0.7, 0.45, normalWorld.y).oneMinus().mul(c.rimbalzo[stato.id]).add(1);
   v.aoNode = ombra.mul(vano ? c.luceCabina : abitacolo ? c.luceAbitacolo : rimbalzo);
-  if (vano && stato.plafoniere) v.emissiveNode = luceVano(stato, col, ombra);
+  // la parete tra vano e posto di pilotaggio è fatta con i pezzi dell'abitacolo
+  if ((vano || m.name === 'abitacolo') && stato.plafoniere) v.emissiveNode = luceVano(stato, col, ombra);
   return v;
 }
 
 /** Prima e ultima plafoniera del Chinook: altezza e posto lungo la fusoliera; a destra e a sinistra distano `x` dal centro. */
 const PLAFONIERE = { x: 0.465, da: [1.158, -3.51], a: [0.945, 2.19] } as const;
+
+/** 1 dentro il vano di carico del Chinook, 0 fuori. */
+function nelVano(p: Tre): THREE.Node<'float'> {
+  return smoothstep(1.32, 1.37, p.x.abs()).oneMinus().mul(smoothstep(-1.2, -1.14, p.y)).mul(smoothstep(1.24, 1.34, p.y).oneMinus()).mul(smoothstep(-5.36, -5.32, p.z)).mul(smoothstep(4.4, 7.5, p.z).oneMinus());
+}
 
 /** Luce delle plafoniere su una superficie del vano: calcolata, senza lampade vere che costerebbero a tutta la scena. */
 function luceVano(stato: Stato, colore: Tre, ombra: THREE.Node<'float'>): Tre {
@@ -138,8 +144,7 @@ function luceVano(stato: Stato, colore: Tre, ombra: THREE.Node<'float'>): Tre {
   // vicino al soffitto si distinguono le macchie di luce delle singole lampade
   const passo = (a[1] - da[1]) / 5;
   const macchie = p.z.sub(da[1]).mul((2 * Math.PI) / passo).cos().mul(0.4).mul(smoothstep(0.1, 0.9, d).oneMinus()).add(1);
-  const dentro = smoothstep(1.32, 1.37, p.x.abs()).oneMinus().mul(smoothstep(-1.2, -1.14, p.y)).mul(smoothstep(-5.16, -5.1, p.z)).mul(smoothstep(4.4, 7.5, p.z).oneMinus());
-  return colore.mul(vec3(1, 0.9, 0.74)).mul(diretta).mul(macchie).mul(dentro).mul(ombra).mul(stato.vano).mul(CONFIG.luci.vano);
+  return colore.mul(vec3(1, 0.9, 0.74)).mul(diretta).mul(macchie).mul(nelVano(p)).mul(ombra).mul(stato.vano).mul(CONFIG.luci.vano);
 }
 type Tre = THREE.Node<'vec3'>;
 
@@ -213,7 +218,9 @@ function meccanica(m: THREE.MeshStandardMaterial, stato: Stato): THREE.Material 
   v.colorNode = vec4(col, 1);
   v.roughnessNode = mix(orm.g.add(grana.mul(0.16)).add(segni.r.mul(0.1)).add(sporco.mul(0.18)), float(0.2), stato.bagnato.mul(0.8)).clamp(0.12, 1);
   v.metalnessNode = orm.b.mul(sporco.mul(0.6).oneMinus());
-  v.aoNode = ombra.mul(smoothstep(-0.7, 0.45, normalWorld.y).oneMinus().mul(c.rimbalzo[stato.id]).add(1));
+  const rimbalzo: THREE.Node<'float'> = smoothstep(-0.7, 0.45, normalWorld.y).oneMinus().mul(c.rimbalzo[stato.id]).add(1);
+  // cornici, lampade e tubi dentro il vano non ricevono la luce che rimbalza dal suolo
+  v.aoNode = ombra.mul(stato.plafoniere ? mix(rimbalzo, float(c.luceCabina), nelVano(stato.inverso.mul(vec4(positionWorld, 1)).xyz)) : rimbalzo);
   if (stato.plafoniere) v.emissiveNode = luceVano(stato, col, ombra);
   return v;
 }

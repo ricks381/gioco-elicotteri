@@ -75,6 +75,12 @@ export const TEMPI = {
   coda: [0.5, 1],
 } as const;
 
+/** Rampa del Chinook: prima scende, poi in fondo si aprono le due passerelle che toccano terra. `t` va da 0 (chiusa) a 1; angoli in radianti attorno all'asse X, 0 = aperta come nel modello. */
+export function rampa(t: number): { piano: number; passerelle: number } {
+  const su = CONFIG.impianti.gradiRampa * (Math.PI / 180);
+  return { piano: -su * (1 - morbido(limita(t / 0.72, 0, 1))), passerelle: -Math.PI * (1 - morbido(limita((t - 0.6) / 0.4, 0, 1))) };
+}
+
 /** Quanto è avanti un movimento quando il ripiegamento è arrivato a `t`. */
 export function fase(nome: keyof typeof TEMPI, t: number): number {
   const [a, b] = TEMPI[nome];

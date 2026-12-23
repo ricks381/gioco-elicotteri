@@ -8,7 +8,7 @@ import type { Volo } from '../physics/volo';
 import { gradino, limita } from '../physics/numeri';
 import { Cruscotto, type Lettura } from './cruscotto';
 import { ELICOTTERI, type GruppoParti, type IdElicottero } from './dati';
-import { fase, Impianti } from './impianti';
+import { fase, Impianti, rampa } from './impianti';
 import { Luci } from './luci';
 import { materiale, Stato } from './materiali';
 import { Piloti } from './piloti';
@@ -87,6 +87,8 @@ export class Elicottero {
     this.creaRotori();
     this.luci = new Luci(modello, this.stato);
     this.piloti = new Piloti(modello, this.stato);
+    // le lampade hanno un materiale loro: va ricordato, altrimenti dopo la vista "parti" tornano di vetro spento
+    for (const mesh of this.originali.keys()) this.originali.set(mesh, mesh.material as THREE.Material);
     if (modello.getObjectByName('cam_pilota')) {
       this.cruscotto = new Cruscotto(id);
       modello.add(this.cruscotto.mesh);
@@ -235,7 +237,9 @@ export class Elicottero {
     const { portellone, porta: anta, pieghe } = this.impianti;
     const RAD = THREE.MathUtils.DEG2RAD;
     // la rampa si chiude salendo; la porta si apre in due: la metà bassa si ribalta fuori e fa da scaletta, quella alta scorre sotto il soffitto
-    this.gira('rampa', new THREE.Euler(c.gradiRampa * RAD * (1 - portellone.posto), 0, 0));
+    const r = rampa(portellone.t);
+    this.gira('rampa', new THREE.Euler(r.piano, 0, 0));
+    this.gira('rampa_alette', new THREE.Euler(r.passerelle, 0, 0));
     this.gira('porta_ant_dx', new THREE.Euler(0, 0, -c.gradiPorta.bassa * RAD * anta.posto));
     this.gira('porta_ant_dx_alta', new THREE.Euler(0, 0, c.gradiPorta.alta * RAD * anta.posto));
     const porta = this.mobili.get('portellone_dx');

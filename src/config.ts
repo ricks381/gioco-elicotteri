@@ -186,9 +186,9 @@ export const CONFIG = {
     portellone: 2.6,
     ripiega: 20,
     /** Secondi per la rampa e per la porta anteriore del Chinook, e di quanti gradi si muovono: la rampa per chiudersi, le due metà della porta per aprirsi. */
-    rampa: 6.5,
+    rampa: 8,
     porta: 3,
-    gradiRampa: 38,
+    gradiRampa: 30,
     gradiPorta: { bassa: 150, alta: 90 },
     /** Oltre questa velocità, in km/h, portellone, rampa e porta non si aprono. */
     portelloneMassimo: 180,
@@ -230,15 +230,15 @@ export const CONFIG = {
   aspetto: {
     /** Quanto la vernice riflette di sbieco (0 = velluto, 1 = plastica) e quanto è chiara rispetto al disegno originale. */
     riflesso: 0.4,
-    tinta: { seahawk: 0.78, ch47: 0.95 },
+    tinta: { seahawk: 0.78, ch47: 0.8 },
     /** Le pale del Chinook, più scure e senza lucido: al sole basso sembravano color sabbia. */
-    tintaPale: 0.72,
+    tintaPale: 0.65,
     /** Lo stesso per plancia, sedili e pannelli dell'abitacolo. */
     tintaAbitacolo: 0.62,
     /** Lo stesso per cruscotto, consolle e pannello sul soffitto del Chinook. */
     tintaPlancia: 1.9,
     /** Luce del sole che rimbalza dal suolo sulla pancia e sui fianchi in ombra (0 = niente). */
-    rimbalzo: { seahawk: 0.7, ch47: 1.6 },
+    rimbalzo: { seahawk: 0.7, ch47: 2.2 },
     /** Forza del rilievo di pannelli e rivetti. */
     rilievo: 0.75,
     /** Spigoli consumati e sporco, da 0 a 1. */

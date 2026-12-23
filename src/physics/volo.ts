@@ -64,6 +64,8 @@ export interface Traino {
   /** Oltre il peso massimo: il limitatore non lascia salire. */
   troppo: boolean;
   capacita: number;
+  /** Peso che si sente al gancio in questo momento, in kg. */
+  tiro: number;
 }
 
 /** Un elicottero nel mondo fisico: comandi in ingresso, forze reali, eventi in uscita. */

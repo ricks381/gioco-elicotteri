@@ -130,8 +130,11 @@ export const CONFIG = {
     tolleranza: 1.05,
     /** Verricello del Seahawk: lunghezza in metri e peso massimo in kg. */
     verricello: { lunga: 75, massimo: 270, velocita: 2.2, pesoGancio: 8 },
-    /** Lunghezza massima della corda del gancio, in metri. */
+    /** Lunghezza massima della corda del gancio, in metri, e a quanti metri si ferma quando si cala con un tocco solo. */
     lunga: 40,
+    calaDaSola: 15,
+    /** In volo il pulsante Sgancia va tenuto premuto per questi secondi, così un tocco per sbaglio non fa cadere il carico. A terra basta un tocco. */
+    tieniPerSganciare: 0.5,
     /** Aspetto: punti in cui si piega, spessore in metri, peso di un metro in kg, quanto vibra da tesa (1 = normale). */
     nodi: 32,
     spessore: 0.044,
@@ -144,6 +147,27 @@ export const CONFIG = {
     /** Quanto girano su se stessi appesi: spinta delle raffiche e freno, da 0 a 1. */
     gira: 1,
     frenaGiro: 0.12,
+    /** Forza del rilievo (assi, nervature, corteccia). */
+    rilievo: 1,
+    /** Spessore del contorno giallo che segnala l'oggetto a portata, in puntini dello schermo. */
+    contorno: 3,
+    /** Entro quanti metri si usa il modello completo; più lontano, quello leggero; oltre la seconda distanza, quello minimo. */
+    dettaglio: 26,
+    lontano: 240,
+    /** Dove si trovano all'inizio, sul lato est del piazzale: metri a est, metri a sud, prua in gradi. */
+    posti: {
+      barile: [33, 24, 0],
+      cassa: [33, 15, 12],
+      rete: [33, 5, 0],
+      tronchi: [34, -7, 74],
+      auto: [45, 23, 200],
+      fuoristrada: [46, 11, 188],
+      masso: [45, -1, 40],
+      container: [48, -15, 90],
+      camion: [60, 20, 182],
+      containerPieno: [62, 2, 4],
+      caccia: [62, -24, 236],
+    },
   },
   /** Leve a schermo, tastiera e gamepad. */
   comandi: {
@@ -173,15 +197,19 @@ export const CONFIG = {
   },
 
   telecamere: {
-    /** Campo visivo verticale in gradi: esterna, abitacolo e portellone, gancio. */
+    /** Campo visivo verticale in gradi: esterna, abitacolo e portellone. */
     campoVisivo: 46,
     campoInterno: 62,
-    campoGancio: 52,
     /** Dall'abitacolo, di quanti gradi si guarda in basso all'inizio: abbastanza da leggere gli strumenti. */
     abbassaInterno: 11.5,
     /** Distanza dalla fusoliera, in metri, ed elevazione in gradi. */
     distanza: { seahawk: 27, ch47: 33 },
     elevazione: 11,
+    /** Vista dal gancio: metri davanti all'uscita della corda. */
+    gancioAvanti: 0.9,
+    /** Con la corda calata l'esterna si allontana: metri in più per ogni metro appeso, e quanto guarda più in basso. */
+    allarga: 0.95,
+    segueCarico: 0.42,
     /** Secondi di ritardo dietro alla posizione e alla prua. */
     ritardo: 0.045,
     ritardoPrua: 0.45,

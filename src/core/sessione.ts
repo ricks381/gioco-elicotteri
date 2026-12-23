@@ -1,11 +1,14 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three/webgpu';
 import { CONFIG } from '../config';
+import type { Agganciabile } from '../physics/carico';
 import { MondoFisico } from '../physics/mondo';
 import { gradino, limita } from '../physics/numeri';
 import { Volo, type Evento, type Partenza } from '../physics/volo';
 import type { IdElicottero } from '../vehicles/dati';
 import type { Elicottero } from '../vehicles/elicottero';
+import type { Cortile } from '../loads/cortile';
+import { Operazioni, type EventoCarico } from '../loads/operazioni';
 import type { Campo } from '../world/campo';
 import type { Rilievo } from '../world/rilievo';
 import type { Impostazioni } from './impostazioni';
@@ -23,11 +26,13 @@ interface Detrito {
 export class Sessione {
   readonly telecamere: Telecamere;
   readonly voli: ReadonlyMap<IdElicottero, Volo>;
+  /** Corda, gancio e oggetti da sollevare. */
+  readonly operazioni: Operazioni;
   attivo: IdElicottero = 'seahawk';
   /** Messaggi per il pilota. */
   avvisa: (a: Avviso) => void = () => {};
   /** Suoni e animazioni dell'interfaccia. */
-  alEvento: (e: Evento) => void = () => {};
+  alEvento: (e: Evento | EventoCarico) => void = () => {};
   /** Da 0 a 1: quanto coprire lo schermo durante la ripartenza. */
   buio = 0;
   private detriti: Detrito[] = [];
@@ -41,18 +46,22 @@ export class Sessione {
     private readonly elicotteri: ReadonlyMap<IdElicottero, Elicottero>,
     readonly rilievo: Rilievo,
     campo: Campo,
+    cortile: Cortile,
     private readonly impostazioni: Impostazioni,
     seme: number,
   ) {
     for (const o of campo.ostacoli) mondo.aggiungi(o);
     this.telecamere = new Telecamere(motore, rilievo, mondo);
     this.voli = new Map([...elicotteri.keys()].map((id) => [id, new Volo(mondo, id, seme)]));
+    this.operazioni = new Operazioni(mondo, this.voli, cortile);
+    this.operazioni.alEvento = (e) => this.evento(e);
+    motore.scena.add(this.operazioni.gruppo);
     for (const id of this.voli.keys()) this.posto(id);
     this.applicaImpostazioni();
   }
 
-  static async crea(motore: Motore, elicotteri: ReadonlyMap<IdElicottero, Elicottero>, rilievo: Rilievo, campo: Campo, impostazioni: Impostazioni, seme: number): Promise<Sessione> {
-    return new Sessione(await MondoFisico.crea(rilievo), motore, elicotteri, rilievo, campo, impostazioni, seme);
+  static async crea(motore: Motore, elicotteri: ReadonlyMap<IdElicottero, Elicottero>, rilievo: Rilievo, campo: Campo, cortile: Cortile, impostazioni: Impostazioni, seme: number): Promise<Sessione> {
+    return new Sessione(await MondoFisico.crea(rilievo), motore, elicotteri, rilievo, campo, cortile, impostazioni, seme);
   }
 
   get volo(): Volo {
@@ -66,7 +75,9 @@ export class Sessione {
   /** Rimette un elicottero al suo posto sul piazzale, parcheggiato. */
   private posto(id: IdElicottero): void {
     const v = this.voli.get(id)!;
-    v.riparti({ x: id === 'seahawk' ? CONFIG.vetrina.postoSeahawk : CONFIG.vetrina.postoChinook, z: 0 });
+    const x = id === 'seahawk' ? CONFIG.vetrina.postoSeahawk : CONFIG.vetrina.postoChinook;
+    this.operazioni.libera(x, 0, 12);
+    v.riparti({ x, z: 0 });
     v.parcheggia(true);
   }
 
@@ -88,6 +99,7 @@ export class Sessione {
   /** Prende i comandi di un elicottero, dal suo posto o da un punto scelto. */
   inizia(id: IdElicottero, dove?: Partenza): void {
     this.pulisci();
+    this.operazioni.attiva(id);
     for (const altro of this.voli.keys()) {
       this.elicotteri.get(altro)!.nascondiPale(false);
       this.elicotteri.get(altro)!.fermaPale();
@@ -118,6 +130,7 @@ export class Sessione {
   cambia(id: IdElicottero): void {
     if (id === this.attivo || !this.puoCambiare) return;
     this.volo.parcheggia(true);
+    this.operazioni.attiva(id);
     this.attivo = id;
     const v = this.volo;
     v.parcheggia(false);
@@ -169,6 +182,7 @@ export class Sessione {
   }
 
   passo(dt: number): void {
+    this.operazioni.prima(dt);
     for (const [id, v] of this.voli) {
       const { impianti } = this.elicotteri.get(id)!;
       impianti.passo(dt);
@@ -177,6 +191,7 @@ export class Sessione {
     }
     this.mondo.passo();
     for (const v of this.voli.values()) v.dopo(dt);
+    this.operazioni.dopo(dt);
     const v = this.volo;
     this.fermo = v.letture.suolo < 0.5 && v.letture.appoggio > 0.5 ? this.fermo + dt : 0;
     if (this.rifornisce) v.carburante = Math.min(v.carattere.carburante, v.carburante + CONFIG.volo.rifornimento * dt);
@@ -194,7 +209,7 @@ export class Sessione {
     } else if (this.buio > 0) this.buio = Math.max(0, this.buio - dt / CONFIG.incidente.dissolvenza);
   }
 
-  private evento(e: Evento): void {
+  private evento(e: Evento | EventoCarico): void {
     const kmh = (v: number) => v.toLocaleString('it-IT', { maximumFractionDigits: 1 });
     if (e.tipo === 'atterraggio') {
       if (e.voto === 'perfetto') this.avvisa({ testo: 'Atterraggio perfetto', tono: 'bene' });
@@ -205,9 +220,24 @@ export class Sessione {
       this.avvisa({ testo: e.causa === 'pale' ? 'Le pale hanno urtato un ostacolo' : 'Impatto troppo violento', tono: 'grave', dura: 4 });
       this.telecamere.scuoti(1);
       this.dopoIncidente = 0;
+      this.operazioni.sgancia();
+      this.operazioni.attiva(this.attivo);
       this.spezzaPale();
     } else if (e.tipo === 'senzaCarburante') this.avvisa({ testo: 'Carburante finito', tono: 'grave', dura: 5 });
+    else if (e.tipo === 'aggancio') this.agganciato(e.chi);
+    else if (e.tipo === 'botta') {
+      const danni = Math.round((1 - e.salute) * 100);
+      this.avvisa({ testo: `${e.chi.nome}: urto a ${kmh(e.velocita)} m/s, danni ${danni}%`, tono: danni > 50 ? 'grave' : 'attenzione', dura: 4 });
+      if (e.chi.corda) this.telecamere.scuoti(limita(e.velocita / 12, 0.1, 0.5));
+    }
     this.alEvento(e);
+  }
+
+  private agganciato(chi: Agganciabile): void {
+    const { corda } = this.operazioni;
+    const t = (kg: number) => Math.round(kg).toLocaleString('it-IT');
+    if (corda.troppo) this.avvisa({ testo: `${chi.nome}: ${t(chi.massa)} kg, troppo pesante. Il gancio regge ${t(corda.capacita)} kg`, tono: 'grave', dura: 6 });
+    else this.avvisa({ testo: `${chi.nome} agganciato: ${t(chi.massa)} kg. Sali piano per tendere la corda`, tono: 'bene', dura: 5 });
   }
 
   /** Le pale si staccano e volano via con la velocità che avevano. */
@@ -256,17 +286,19 @@ export class Sessione {
   /** Posizione interpolata tra gli ultimi due passi, animazioni e telecamera. */
   anima(alfa: number, dt: number): void {
     for (const [id, v] of this.voli) this.elicotteri.get(id)!.anima(v, alfa, dt);
+    this.operazioni.anima(alfa, dt);
     for (const d of this.detriti) {
       d.oggetto.position.copy(d.corpo.translation());
       d.oggetto.quaternion.copy(d.corpo.rotation() as THREE.Quaternion);
     }
     const { prima, adesso } = this.volo;
-    this.telecamere.aggiorna(dt, this.volo, new THREE.Vector3().lerpVectors(prima.posizione, adesso.posizione, alfa), new THREE.Quaternion().slerpQuaternions(prima.rotazione, adesso.rotazione, alfa));
+    this.telecamere.aggiorna(dt, this.volo, new THREE.Vector3().lerpVectors(prima.posizione, adesso.posizione, alfa), new THREE.Quaternion().slerpQuaternions(prima.rotazione, adesso.rotazione, alfa), this.operazioni.corda, this.operazioni.attrezzo.vista);
   }
 
   /** Torna alla vetrina: elicotteri ai loro posti, pale al loro posto. */
   finisci(): void {
     this.pulisci();
+    this.operazioni.finisci();
     for (const [id, e] of this.elicotteri) {
       this.posto(id);
       e.nascondiPale(false);

@@ -12,6 +12,51 @@ const SUONI = {
 } as const;
 export type Suono = keyof typeof SUONI;
 
+/** Colpi: frequenze proprie del pezzo (che non sono in armonia: per questo suona "ferro"), quanto durano, e il rumore dell'urto. */
+const COLPI = {
+  /** Il gancio prende l'anello e la sicura scatta. */
+  aggancio: { modi: [1180, 1930, 2760, 4120], dura: 0.5, forza: 0.13, urto: 0.12, volte: [0, 0.11] },
+  sgancio: { modi: [760, 1410, 2230], dura: 0.35, forza: 0.12, urto: 0.14, volte: [0] },
+  metallo: { modi: [140, 235, 410, 690, 1170], dura: 0.9, forza: 0.2, urto: 0.3, volte: [0] },
+  legno: { modi: [190, 310, 520], dura: 0.16, forza: 0.22, urto: 0.3, volte: [0] },
+  sordo: { modi: [70, 115], dura: 0.22, forza: 0.35, urto: 0.3, volte: [0] },
+  /** La corda che si tende di colpo. */
+  tesa: { modi: [92, 184, 277], dura: 0.4, forza: 0.16, urto: 0.08, volte: [0] },
+} as const;
+export type Colpo = keyof typeof COLPI;
+
+export function colpisci(nome: Colpo, quanto = 1): void {
+  if (!attivi() || contesto?.state !== 'running') return;
+  const c = contesto;
+  const { modi, dura, forza, urto, volte } = COLPI[nome];
+  for (const da of volte) {
+    const ora = c.currentTime + da;
+    modi.forEach((nota, i) => {
+      const o = c.createOscillator();
+      const v = c.createGain();
+      o.frequency.value = nota * (0.985 + Math.random() * 0.03);
+      v.gain.setValueAtTime((forza * quanto) / (1 + i * 0.6), ora);
+      v.gain.exponentialRampToValueAtTime(0.0006, ora + dura / (1 + i * 0.45));
+      o.connect(v).connect(c.destination);
+      o.start(ora);
+      o.stop(ora + dura + 0.05);
+    });
+    const n = Math.round(c.sampleRate * 0.06);
+    const rumore = c.createBuffer(1, n, c.sampleRate);
+    const d = rumore.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3;
+    const s = c.createBufferSource();
+    const f = c.createBiquadFilter();
+    const v = c.createGain();
+    s.buffer = rumore;
+    f.type = 'bandpass';
+    f.frequency.value = modi[Math.min(1, modi.length - 1)]! * 1.6;
+    v.gain.value = urto * quanto;
+    s.connect(f).connect(v).connect(c.destination);
+    s.start(ora);
+  }
+}
+
 /** Safari fa partire l'audio solo dopo un tocco vero: si ritenta a ogni dito che si alza. */
 export function preparaSuoni(accesi: () => boolean): void {
   attivi = accesi;

@@ -12,6 +12,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "modelli": "node tools/prepara-modelli.mjs",
+    "carichi": "node tools/prepara-carichi.mjs",
     "foto": "node tools/foto.mjs"
   },
   "dependencies": {

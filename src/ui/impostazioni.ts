@@ -72,6 +72,7 @@ export function mostraImpostazioni(gioco: Gioco, volo: InterfacciaVolo, cambiate
         scelta('Carburante', 'carburante', [[true, 'Si consuma'], [false, 'Infinito']]),
         el('h2', '', 'Schermo e suoni'),
         scelta('Strumenti', 'hud', [['completo', 'Completi'], ['minimo', 'Minimi'], ['spento', 'Spenti']]),
+        scelta('Vista dal gancio', 'riquadro', [[true, 'Accesa'], [false, 'Spenta']], () => 'Riquadro in alto a sinistra quando la corda è calata.'),
         scelta('Suoni dei pulsanti', 'suoni', [[true, 'Accesi'], [false, 'Spenti']]),
       ),
       el(
@@ -96,14 +97,14 @@ export function mostraImpostazioni(gioco: Gioco, volo: InterfacciaVolo, cambiate
   document.body.append(pagina);
 }
 
-/** Leve e Hovering si trascinano dove fa comodo. */
+/** Leve, Hovering e Gancio si trascinano dove fa comodo. */
 function spostaComandi(gioco: Gioco, volo: InterfacciaVolo, pagina: HTMLElement): void {
   const i = gioco.impostazioni;
   pagina.hidden = true;
   volo.mostraPerSpostare(true);
-  const maniglie = (['sinistra', 'destra', 'hovering'] as NomeComando[]).map((nome) => {
+  const maniglie = (['sinistra', 'destra', 'hovering', 'gancio'] as NomeComando[]).map((nome) => {
     const m = el('div', `maniglia ${nome}`);
-    m.setAttribute('aria-label', nome === 'hovering' ? 'Pulsante Hovering' : `Leva ${nome}`);
+    m.setAttribute('aria-label', nome === 'hovering' ? 'Pulsante Hovering' : nome === 'gancio' ? 'Pulsanti del gancio' : `Leva ${nome}`);
     let presa: { id: number; dx: number; dy: number } | null = null;
     m.addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -132,7 +133,7 @@ function spostaComandi(gioco: Gioco, volo: InterfacciaVolo, pagina: HTMLElement)
   const strato = el(
     'div',
     'sposta',
-    el('div', 'istruzioni', el('p', '', 'Trascina leve e Hovering dove ti è più comodo'), el('div', '', tasto('Fatto', 'primario', () => {
+    el('div', 'istruzioni', el('p', '', 'Trascina leve e pulsanti dove ti è più comodo'), el('div', '', tasto('Fatto', 'primario', () => {
       salvaImpostazioni(i);
       removeEventListener('resize', metti);
       strato.remove();

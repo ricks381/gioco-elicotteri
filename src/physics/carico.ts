@@ -15,6 +15,8 @@ export interface Agganciabile {
   readonly corpo: RAPIER.RigidBody;
   /** Punto in cui le cinghie si riuniscono sul gancio, rispetto all'oggetto. */
   readonly apice: Vector3;
+  /** Dove il gancio va a prendere le cinghie quando l'oggetto è posato, rispetto all'oggetto. Se manca, l'apice. */
+  anello?: Vector3;
   /** Corda a cui è appeso. */
   corda: Corda | null;
   /** Metri tra il punto più basso e la superficie sotto. */
@@ -49,6 +51,7 @@ export interface PosaCarico {
 export class Carico implements Agganciabile {
   readonly corpo: RAPIER.RigidBody;
   readonly apice: Vector3;
+  anello?: Vector3;
   corda: Corda | null = null;
   altezza = 0;
   /** 1 = intatto, 0 = distrutto. */
@@ -210,7 +213,7 @@ export class Carico implements Agganciabile {
       const freno = CONFIG.carichi.frenaGiro;
       this.momento.add(new Vector3(-w.x * this.inerzia[0] * freno * 3, -w.y * this.inerzia[1] * freno, -w.z * this.inerzia[2] * freno * 3).applyQuaternion(q));
     }
-    this.acqua(dt, q, centro, v);
+    this.acqua(dt, q);
 
     c.resetForces(false);
     c.resetTorques(false);
@@ -223,7 +226,7 @@ export class Carico implements Agganciabile {
   }
 
   /** Otto colonnine d'acqua spostata: galleggia dritto, segue le onde e fa resistenza. */
-  private acqua(dt: number, q: Quaternion, centro: Vector3, v: Vector3): void {
+  private acqua(dt: number, q: Quaternion): void {
     const { acqua } = this.mondo;
     if (!acqua) return;
     const p0 = v3(this.corpo.translation());
@@ -249,8 +252,6 @@ export class Carico implements Agganciabile {
       this.tira(f, p);
     }
     this.immersione = bagnate ? sotto / 8 : 0;
-    void centro;
-    void v;
   }
 
   dopo(dt: number): void {

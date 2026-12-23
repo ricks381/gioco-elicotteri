@@ -15,6 +15,8 @@ export interface Assi {
 
 export type Fonte = 'dita' | 'tastiera' | 'gamepad';
 export type Azione = 'hovering' | 'telecamera' | 'pausa' | 'pannello';
+/** Comandi della corda che valgono finché si tengono premuti. */
+export type Tenuto = 'gancio' | 'cala' | 'recupera';
 
 const fermi = (): Assi => ({ gira: 0, su: 0, destra: 0, avanti: 0 });
 
@@ -32,8 +34,10 @@ const TASTI: Record<string, [keyof Assi, number]> = {
   ArrowUp: ['avanti', 1], ArrowDown: ['avanti', -1], ArrowLeft: ['destra', -1], ArrowRight: ['destra', 1],
 };
 const AZIONI: Record<string, Azione> = { KeyH: 'hovering', KeyC: 'telecamera', KeyP: 'pausa', Escape: 'pausa', KeyM: 'pannello' };
+const TENUTI: Record<string, Tenuto> = { KeyG: 'gancio', KeyF: 'cala', KeyR: 'recupera' };
 /** Pulsanti della disposizione standard dei gamepad. */
 const PULSANTI: Record<number, Azione> = { 0: 'hovering', 3: 'telecamera', 2: 'pannello', 9: 'pausa' };
+const PULSANTI_TENUTI: Record<number, Tenuto> = { 1: 'gancio', 13: 'cala', 12: 'recupera' };
 
 /** Raccoglie dita, tastiera e gamepad e li traduce nei comandi dell'elicottero. */
 export class Pilota {
@@ -46,6 +50,8 @@ export class Pilota {
   private readonly premuti = new Set<string>();
   private readonly tastiera = fermi();
   private pulsanti: boolean[] = [];
+  private readonly tastiTenuti = new Set<Tenuto>();
+  private readonly pulsantiTenuti = new Set<Tenuto>();
   /** La leva sinistra comanda direttamente il collettivo solo con le dita e in modalità realistica. */
   private collettivoADito = false;
 
@@ -62,6 +68,11 @@ export class Pilota {
     this.alCambioFonte?.(f);
   }
 
+  /** Un comando della corda è tenuto premuto da tastiera o gamepad? */
+  tiene(t: Tenuto): boolean {
+    return this.tastiTenuti.has(t) || this.pulsantiTenuti.has(t);
+  }
+
   /** Restituisce true se il tasto è del gioco. */
   tasto(codice: string, giu: boolean): boolean {
     if (TASTI[codice]) {
@@ -69,6 +80,12 @@ export class Pilota {
         this.premuti.add(codice);
         this.usa('tastiera');
       } else this.premuti.delete(codice);
+      return true;
+    }
+    const t = TENUTI[codice];
+    if (t) {
+      if (giu) this.tastiTenuti.add(t);
+      else this.tastiTenuti.delete(t);
       return true;
     }
     const a = AZIONI[codice];
@@ -80,6 +97,7 @@ export class Pilota {
   /** Tutte le leve al centro (interruzioni, cambio di elicottero). Il collettivo resta dov'è, come su un elicottero vero. */
   azzera(volo?: Volo): void {
     this.premuti.clear();
+    this.tastiTenuti.clear();
     Object.assign(this.dita, fermi());
     Object.assign(this.tastiera, fermi());
     if (volo) Object.assign(volo.comandi, { su: 0, gira: 0, avanti: 0, destra: 0 });
@@ -102,6 +120,8 @@ export class Pilota {
     const [gira, su, destra, avanti] = pad.axes as [number, number, number, number];
     const ora = pad.buttons.map((b) => b.pressed);
     for (const [i, a] of Object.entries(PULSANTI)) if (ora[Number(i)] && !this.pulsanti[Number(i)]) this.usa('gamepad'), this.azione?.(a);
+    this.pulsantiTenuti.clear();
+    for (const [i, t] of Object.entries(PULSANTI_TENUTI)) if (ora[Number(i)]) this.pulsantiTenuti.add(t);
     this.pulsanti = ora;
     const assi = { gira, su: -su, destra, avanti: -avanti };
     if (Object.values(assi).some((v) => Math.abs(v) > 0.2)) this.usa('gamepad');

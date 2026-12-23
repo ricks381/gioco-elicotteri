@@ -1,9 +1,6 @@
 import * as THREE from 'three/webgpu';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { CONFIG } from '../config';
-import { scarica } from '../core/errori';
+import { leggiGlb } from '../core/glb';
 import type { Volo } from '../physics/volo';
 import { gradino, limita } from '../physics/numeri';
 import { Cruscotto, type Lettura } from './cruscotto';
@@ -22,9 +19,6 @@ interface ParteMobile {
   /** Metri di corsa se la parte scorre invece di ruotare. */
   scorre: number | null;
 }
-
-/** Le texture dei modelli restano compresse anche nella memoria della scheda video. */
-let texture: KTX2Loader | null = null;
 
 const TIRA_SU = new THREE.Vector3(0, 0, 1);
 
@@ -232,7 +226,7 @@ export class Elicottero {
         coppia: volo.motore.erogata / volo.motore.massima,
         carburante: volo.carburante,
         pieno: volo.carattere.carburante,
-        gancio: 0,
+        gancio: volo.traino?.tiro ?? 0,
         acceso: volo.motore.stato === 'acceso' || volo.motore.stato === 'avviamento',
         avaria: volo.motore.salute < 0.99,
         portellone: this.impianti.portellone.t > 0,
@@ -311,10 +305,7 @@ export class Elicottero {
   }
 
   static async carica(id: IdElicottero, renderer: THREE.WebGPURenderer, avanzamento: (byte: number) => void): Promise<Elicottero> {
-    texture ??= new KTX2Loader().detectSupport(renderer);
-    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(texture);
-    const gltf = await scarica(`il modello ${ELICOTTERI[id].nome}`, loader.loadAsync(import.meta.env.BASE_URL + ELICOTTERI[id].file, (e) => avanzamento(e.loaded)));
-    return new Elicottero(id, gltf.scene);
+    return new Elicottero(id, await leggiGlb(ELICOTTERI[id].file, `il modello ${ELICOTTERI[id].nome}`, renderer, avanzamento));
   }
 
   /** Muove le parti di un gruppo: `gradi` attorno al perno, oppure una frazione della corsa se la parte scorre. */

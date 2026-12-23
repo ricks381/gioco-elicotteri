@@ -4,6 +4,7 @@ import { limita } from './physics/numeri';
 import { ascoltaErrori, erroreGrave } from './core/errori';
 import { Gioco } from './core/gioco';
 import { creaMotore } from './core/motore';
+import { ID_CARICHI } from './loads/dati';
 import { leggiParametri } from './core/parametri';
 import { creaSim } from './core/sim';
 import { mostraDiagnosi } from './ui/diagnosi';
@@ -36,12 +37,19 @@ async function avvia(): Promise<void> {
   if (parametri.diagnosi) await mostraDiagnosi(gioco);
   if (parametri.prova) await avviaProva(gioco);
   // un indirizzo con posizione, altezza o telecamera porta direttamente in volo
-  else if (parametri.pos || parametri.alt !== null || parametri.cam) {
+  else if (parametri.pos || parametri.alt !== null || parametri.cam || parametri.carico || parametri.corda) {
     const id = parametri.heli ?? 'seahawk';
     const bordo = CONFIG.terreno.lato / 2 - 250;
     const [x, z] = parametri.pos ?? [id === 'seahawk' ? CONFIG.vetrina.postoSeahawk : CONFIG.vetrina.postoChinook, 0];
-    const dove = parametri.pos || parametri.alt !== null ? { x: limita(x, -bordo, bordo), z: limita(z, -bordo, bordo), altezza: parametri.alt ?? 0, prua: parametri.hdg } : undefined;
+    // con un carico appeso serve almeno lo spazio per la corda
+    const chi = ID_CARICHI.find((c) => c === parametri.carico);
+    const corda = parametri.corda ?? (chi ? 15 : 0);
+    const alt = parametri.alt ?? (corda ? corda + 10 : null);
+    const dove = parametri.pos || alt !== null ? { x: limita(x, -bordo, bordo), z: limita(z, -bordo, bordo), altezza: alt ?? 0, prua: parametri.hdg } : undefined;
     await (volo ?? gioco).vola(id, dove);
+    const { operazioni } = gioco.sessione!;
+    if (chi) operazioni.appendiSubito(chi, corda);
+    else if (corda) operazioni.calaSubito(corda);
     if (parametri.cam) gioco.inquadra(parametri.cam);
   }
 }

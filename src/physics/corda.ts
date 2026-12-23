@@ -48,7 +48,7 @@ export class Corda {
   private readonly palla: RAPIER.Collider;
   private passi = 0;
 
-  constructor(private readonly mondo: MondoFisico, readonly volo: Volo, readonly tipo: 'gancio' | 'verricello') {
+  constructor(readonly mondo: MondoFisico, readonly volo: Volo, readonly tipo: 'gancio' | 'verricello') {
     const c = CONFIG.corda;
     const v = volo.dati.volo;
     const cavo = tipo === 'verricello';
@@ -153,16 +153,20 @@ export class Corda {
   /** Comincia l'aggancio: il gancio va da solo sull'attacco. Falso se la corda non ci arriva. */
   attacca(chi: Agganciabile): boolean {
     if (this.riposto || this.carico || this.presa) return false;
-    const cima = this.apiceDi(chi);
-    if (this.alto.distanceTo(cima) > this.massima) return false;
+    if (Math.max(this.alto.distanceTo(this.presaDi(chi)), this.alto.distanceTo(this.apiceDi(chi))) > this.massima) return false;
     this.presa = { chi, t: 0, da: this.fine };
     this.corpo.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true);
     this.palla.setEnabled(false);
     return true;
   }
 
-  private apiceDi(k: Agganciabile): Vector3 {
-    return k.apice.clone().applyQuaternion(k.corpo.rotation() as never).add(v3(k.corpo.translation()));
+  private apiceDi(k: Agganciabile, p = k.apice): Vector3 {
+    return p.clone().applyQuaternion(k.corpo.rotation() as never).add(v3(k.corpo.translation()));
+  }
+
+  /** Dove il gancio va a prendere le cinghie: l'anello posato sull'oggetto. */
+  private presaDi(k: Agganciabile): Vector3 {
+    return this.apiceDi(k, k.anello);
   }
 
   /** Appende subito, senza movimento. */
@@ -176,15 +180,15 @@ export class Corda {
     this.prima = this.adesso = this.posa();
   }
 
-  /** Sgancio immediato: il carico conserva la sua velocità. */
-  sgancia(): void {
+  /** Sgancio immediato: il carico conserva la sua velocità. `punta` = dove si vede il gancio, che a corda lenta non è sull'apice delle cinghie. */
+  sgancia(punta?: Vector3): void {
     if (this.presa) {
       this.liberaGancio(this.fine, new Vector3());
       this.presa = null;
     }
     const k = this.carico;
     if (!k) return;
-    const p = this.fine;
+    const p = punta ?? this.fine;
     const v = this.velocitaGancio;
     // la corda era tesa: si dà per rilassata, così il gancio non schizza verso le pale
     this.lunghezza = Math.min(this.massima, Math.max(this.lunghezza, this.alto.distanceTo(p)));
@@ -236,7 +240,7 @@ export class Corda {
   private muoviPresa(dt: number): boolean {
     const p = this.presa!;
     p.t = Math.min(1, p.t + dt / CONFIG.corda.tempoAggancio);
-    const meta = this.apiceDi(p.chi);
+    const meta = this.presaDi(p.chi);
     this.lunghezza = limita(Math.max(this.lunghezza, this.alto.distanceTo(this.fine) * 1.004), 0, this.massima * 1.02);
     this.corpo.setNextKinematicTranslation(p.da.clone().lerp(meta, gradino(p.t, 0, 1)));
     this.tensione = 0;
@@ -252,7 +256,7 @@ export class Corda {
     const n = alto.clone().sub(basso);
     const d = n.length();
     this.tensione = 0;
-    const appeso = { massa: (k?.massa ?? 0) + this.pesoGancio, altezza: k ? this.altezza : null, sotto: d + (k ? k.apice.y : 0), troppo: this.troppo, capacita: this.capacita };
+    const appeso = { massa: (k?.massa ?? 0) + this.pesoGancio, altezza: k ? this.altezza : null, sotto: d + (k ? k.apice.y : 0), troppo: this.troppo, capacita: this.capacita, tiro: 0 };
     if (d > 1e-3) {
       n.divideScalar(d);
       const vAlto = v3(this.volo.corpo.velocityAtPoint(alto));
@@ -269,6 +273,7 @@ export class Corda {
     }
     const forza = n.clone().multiplyScalar(this.tensione);
     this.volo.tira(forza.clone().negate(), alto);
+    appeso.tiro = this.tensione / GRAVITA;
     this.volo.traino = appeso;
     // aiuto dell'assistita: l'oscillazione rispetto all'elicottero si spegne da sola
     const aiuto = new Vector3();

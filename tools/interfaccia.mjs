@@ -1,5 +1,5 @@
 // Prova l'interfaccia con tocchi simulati su uno schermo da iPad e salva gli screenshot.
-// Uso: npm run build && node tools/interfaccia.mjs [cartella] [menu | volo | scelte]
+// Uso: npm run build && node tools/interfaccia.mjs [cartella] [menu | volo | scelte | impianti | rampa | corda]
 import { mkdirSync } from 'node:fs';
 import { apri, IPAD } from './browser.mjs';
 
@@ -131,7 +131,7 @@ async function provaVolo() {
     await vivi(6);
 
     const misure = await p.$$eval('.volo .tasto', (t) => t.filter((x) => x.offsetParent).map((x) => { const r = x.getBoundingClientRect(); return { nome: x.textContent || x.ariaLabel, l: r.width, a: r.height, x: r.left, dx: r.right, su: r.top, giu: r.bottom }; }));
-    verifica('pulsanti di almeno 56 punti e lontani dai bordi', misure.length === 5 && misure.every((m) => m.l >= 56 && m.a >= 56 && m.x >= 16 && m.dx <= IPAD.width - 16 && m.su >= 16 && m.giu <= IPAD.height - 16), JSON.stringify(misure.map((m) => [m.nome, Math.round(m.l), Math.round(m.a)])));
+    verifica('pulsanti di almeno 56 punti e lontani dai bordi', misure.length === 8 && misure.every((m) => m.l >= 56 && m.a >= 56 && m.x >= 16 && m.dx <= IPAD.width - 16 && m.su >= 16 && m.giu <= IPAD.height - 16), JSON.stringify(misure.map((m) => [m.nome, Math.round(m.l), Math.round(m.a)])));
     // gli strumenti non devono finire sotto i pollici, nemmeno con le leve più grandi
     for (const [grandezza, l, a] of [[1, 1180, 820], [1.4, 1180, 820], [1, 1180, 730], [1, 1366, 1024]]) {
       await p.setViewportSize({ width: l, height: a });
@@ -139,14 +139,14 @@ async function provaVolo() {
         window.__sim.gioco.impostazioni.grandezza = g;
         dispatchEvent(new Event('resize'));
         const cerchi = [...document.querySelectorAll('.leva')].map((x) => new DOMMatrix(getComputedStyle(x).transform)).map((m) => ({ x: m.m41, y: m.m42, r: 96 * g }));
-        const h = document.querySelector('.hovering').getBoundingClientRect();
+        const pulsanti = [...document.querySelectorAll('.volo .hovering, .gruppo-gancio .tasto')].map((x) => [x.getBoundingClientRect(), x.textContent || x.ariaLabel]);
         const male = [];
         for (const e of document.querySelectorAll('.velocita, .altezza > div, .motore > div, .bussola, .angolo')) {
           const r = e.getBoundingClientRect();
           for (const c of cerchi) if (Math.hypot(Math.max(r.left - c.x, 0, c.x - r.right), Math.max(r.top - c.y, 0, c.y - r.bottom)) < c.r) male.push(e.className || e.textContent);
-          if (r.left < h.right && r.right > h.left && r.top < h.bottom && r.bottom > h.top) male.push(`hovering su ${e.className}`);
+          for (const [h, n] of pulsanti) if (r.left < h.right && r.right > h.left && r.top < h.bottom && r.bottom > h.top) male.push(`${n} su ${e.className}`);
         }
-        if (cerchi.some((c) => Math.hypot(Math.max(h.left - c.x, 0, c.x - h.right), Math.max(h.top - c.y, 0, c.y - h.bottom)) < c.r)) male.push('hovering sulla leva');
+        for (const [h, n] of pulsanti) if (cerchi.some((c) => Math.hypot(Math.max(h.left - c.x, 0, c.x - h.right), Math.max(h.top - c.y, 0, c.y - h.bottom)) < c.r)) male.push(`${n} sulla leva`);
         window.__sim.gioco.impostazioni.grandezza = 1;
         return male;
       }, grandezza);
@@ -316,7 +316,7 @@ async function provaImpianti() {
     await vivi(9);
     verifica('si parte con il portellone che si chiude', (await stato()).portellone === 0);
     const misure = await p.$$eval('.volo .tasto', (t) => t.filter((x) => x.offsetParent).map((x) => { const r = x.getBoundingClientRect(); return [x.textContent || x.ariaLabel, r.width, r.height]; }));
-    verifica('col Seahawk c\'è anche il pulsante delle luci, grande abbastanza', misure.length === 5 && misure.every(([, l, a]) => l >= 56 && a >= 56), JSON.stringify(misure));
+    verifica('col Seahawk c\'è anche il pulsante delle luci, grande abbastanza', misure.length === 8 && misure.every(([, l, a]) => l >= 56 && a >= 56), JSON.stringify(misure));
     await tocca('Luci');
     await tocca('Luci di posizione');
     await tocca('Faro');
@@ -402,7 +402,92 @@ async function provaRampa() {
   }
 }
 
-const prove = { menu: provaMenu, volo: provaVolo, scelte: provaScelte, impianti: provaImpianti, rampa: provaRampa };
+async function provaCorda() {
+  const { b, p, verifica, foto, tocca, dito } = await banco('corda');
+  const vivi = (secondi) => p.evaluate((s) => window.__sim.vivi(s, { disegna: false }), secondi);
+  const volo = () => p.evaluate(() => window.__sim.stato().volo);
+  const testo = (s) => p.$eval(s, (e) => (e.hidden ? '' : e.innerText.replace(/\s+/g, ' ')));
+  const centro = (s) => p.$eval(s, (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  /** Tiene premuto un punto per un certo tempo di gioco. */
+  const premi = async (s, secondi) => {
+    await dito('touchStart', [await centro(s)]);
+    await vivi(secondi);
+    await dito('touchEnd', []);
+    await vivi(0.05);
+  };
+  try {
+    // sopra la cassa di legno, gancio ancora a bordo
+    await b.vai('pos=33,15&alt=10&hdg=20');
+    await p.waitForFunction(() => window.__sim.stato().volo, null, { timeout: 60_000 });
+    await p.evaluate(() => window.__sim.imposta({ risoluzione: 0.6 }));
+    await tocca('Hovering');
+    await vivi(1.5);
+    verifica('a corda riposta il pulsante cala il gancio', (await testo('.gancio')) === 'Cala gancio');
+    await tocca('Gancio');
+    await vivi(5);
+    const calata = (await volo()).corda;
+    verifica('con un tocco il gancio scende e si ferma da solo', calata.lunghezza > 4 && calata.altezza > 0.2 && calata.altezza < 2.5, `${calata.lunghezza.toFixed(1)} m, a ${calata.altezza.toFixed(1)} m`);
+    verifica('vicino alla cassa il pulsante si accende e compaiono nome e peso', calata.vicino === 'Cassa di legno' && (await testo('.gancio')) === 'Aggancia' && (await testo('.etichetta')) === 'Cassa di legno 500 kg', await testo('.etichetta'));
+    await foto('corda_a_portata');
+    for (const [l, a] of [[1180, 820], [1180, 730], [1366, 1024]]) {
+      await p.setViewportSize({ width: l, height: a });
+      const sotto = await p.evaluate(() => {
+        dispatchEvent(new Event('resize'));
+        const r = (s) => [...document.querySelectorAll(s)].map((e) => [e.getBoundingClientRect(), s]);
+        const male = [];
+        const uno = [...r('.corda'), ...r('.riquadro')];
+        const due = [...r('.velocita'), ...r('.hovering'), ...r('.gruppo-gancio .tasto'), ...r('.bussola'), ...r('.motore'), ...r('.angolo'), ...r('.messaggio')];
+        for (const [q, n] of uno) for (const [k, m] of due) if (k.width && q.left < k.right && q.right > k.left && q.top < k.bottom && q.bottom > k.top) male.push(`${n} su ${m}`);
+        return male;
+      });
+      verifica(`corda e riquadro liberi, ${l}×${a}`, sotto.length === 0, sotto.join(', '));
+    }
+    await p.setViewportSize(IPAD);
+    await p.evaluate(() => dispatchEvent(new Event('resize')));
+
+    await tocca('Gancio');
+    await vivi(2);
+    verifica('un tocco aggancia', (await volo()).corda.carico === 'Cassa di legno');
+    // il primo dito tiene la leva che sale, un altro la corda
+    await dito('touchStart', [[140, 640, 1]]);
+    await dito('touchMove', [[140, 575, 1]]);
+    const l0 = (await volo()).corda.lunghezza;
+    await dito('touchStart', [[140, 575, 1], [...(await centro('.recupera')), 2]]);
+    await vivi(1.2);
+    await dito('touchEnd', [[...(await centro('.recupera')), 2]]);
+    await vivi(2.5);
+    await dito('touchEnd', []);
+    await vivi(1);
+    const alta = (await volo()).corda;
+    verifica('la corda si recupera mentre la leva fa salire', alta.lunghezza < l0 - 1.5 && alta.altezza > 3, `${l0.toFixed(1)} -> ${alta.lunghezza.toFixed(1)} m, cassa a ${alta.altezza.toFixed(1)} m`);
+    verifica('strumenti della corda', /oscilla/.test(await testo('.corda')) && /500 kg.*max 2\.?700 kg/.test(await testo('.corda')), await testo('.corda'));
+    await foto('corda_appesa');
+    await tocca('Ingrandisci la vista dal gancio');
+    await vivi(0.1);
+    await foto('corda_riquadro');
+    verifica('il riquadro si ingrandisce', (await p.$eval('.riquadro', (e) => e.offsetWidth)) > 300);
+    await tocca('Spegni la vista dal gancio');
+    await vivi(0.1);
+    verifica('il riquadro si spegne e la scelta resta', !(await p.isVisible('.riquadro')) && !(await p.evaluate(() => window.__sim.gioco.impostazioni.riquadro)));
+
+    await premi('.gancio', 0.15);
+    verifica('in volo un tocco per sbaglio non sgancia', (await volo()).corda.carico === 'Cassa di legno');
+    await premi('.gancio', 0.7);
+    await vivi(8);
+    const dopo = await volo();
+    verifica('tenendo premuto la cassa cade e resta dov\'è', dopo.corda.carico === null && dopo.carichi.cassa.fermo && dopo.carichi.cassa.posizione[1] < 1.5, JSON.stringify(dopo.carichi.cassa));
+    await tocca('Motore ed elicottero');
+    await tocca('Rimetti a posto gli oggetti');
+    await vivi(0.2);
+    const casa = (await volo()).carichi.cassa.posizione;
+    verifica('gli oggetti tornano al loro posto', Math.hypot(casa[0] - 33, casa[2] - 15) < 0.2, JSON.stringify(casa));
+    verifica('nessun errore in console', b.errori.length === 0, b.errori.join(' | '));
+  } finally {
+    await b.chiudi();
+  }
+}
+
+const prove = { menu: provaMenu, volo: provaVolo, scelte: provaScelte, impianti: provaImpianti, rampa: provaRampa, corda: provaCorda };
 const finite = await Promise.allSettled(Object.entries(prove).filter(([n]) => !solo || n === solo).map(([, f]) => f()));
 for (const f of finite) if (f.status === 'rejected') (esiti.push(false), console.log('NO ', f.reason.message));
 if (esiti.includes(false)) process.exitCode = 1;

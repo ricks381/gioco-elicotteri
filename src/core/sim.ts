@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import type { IdCarico } from '../loads/dati';
 import type { IdElicottero } from '../vehicles/dati';
 import { ELICOTTERI } from '../vehicles/dati';
 import { ultimiErrori } from './errori';
@@ -27,6 +28,19 @@ function statoVolo(gioco: Gioco) {
     distrutto: v.distrutto,
     carburante: v.carburante,
     telecamera: s.telecamere.tipo,
+    corda: {
+      lunghezza: s.operazioni.corda.lunghezza,
+      tensione: s.operazioni.corda.tensione,
+      carico: s.operazioni.corda.carico?.nome ?? null,
+      vicino: s.operazioni.corda.vicino?.nome ?? null,
+      altezza: s.operazioni.corda.altezza,
+      troppo: s.operazioni.corda.troppo,
+      inclinazione: s.operazioni.corda.inclinazione,
+      gancio: s.operazioni.attrezzo.punta.toArray(),
+      tesa: s.operazioni.attrezzo.filo.tesa,
+      peggio: s.operazioni.corda.allungamento,
+    },
+    carichi: Object.fromEntries(s.operazioni.oggetti.map((o) => [o.pezzo.id, { posizione: o.carico.adesso.posizione.toArray(), fermo: o.carico.fermo, vivo: o.pezzo.vivo, salute: o.carico.salute }])),
     comandi: { ...v.comandi },
     congelato: gioco.congelato,
   };
@@ -82,6 +96,16 @@ export function creaSim(gioco: Gioco) {
       if (pieghe !== undefined) e.impianti.pieghe.subito(pieghe);
       if (luci !== undefined) e.impianti.luci = luci;
       if (faro !== undefined) e.impianti.faro = faro;
+    },
+    /** Corda e carichi del volo in corso: `cala` metri subito, `muovi` tiene premuto (1 cala, -1 recupera), `appendi` un oggetto già in volo, `metti` un oggetto in un punto. */
+    corda: (c: { cala?: number; muovi?: number; aggancia?: boolean; sgancia?: boolean; appendi?: IdCarico; metti?: { id: IdCarico; x: number; z: number; prua?: number } }) => {
+      const o = gioco.sessione!.operazioni;
+      if (c.metti) o.oggetti.find((k) => k.pezzo.id === c.metti!.id)!.carico.metti(c.metti, undefined, c.metti.prua ?? 0);
+      if (c.appendi) o.appendiSubito(c.appendi, c.cala ?? 12);
+      else if (c.cala !== undefined) o.calaSubito(c.cala);
+      if (c.muovi !== undefined) o.muovi(c.muovi);
+      if (c.sgancia) o.sgancia();
+      return c.aggancia ? o.aggancia() : true;
     },
     inquadra: (t: Telecamera) => gioco.inquadra(t),
     pausa: (ferma: boolean) => gioco.pausa(ferma),

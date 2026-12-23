@@ -1,0 +1,263 @@
+import * as THREE from 'three/webgpu';
+import { CONFIG } from '../config';
+import { Carico, type Agganciabile } from '../physics/carico';
+import { Corda } from '../physics/corda';
+import type { MondoFisico } from '../physics/mondo';
+import type { Volo } from '../physics/volo';
+import type { IdElicottero } from '../vehicles/dati';
+import { Attrezzo } from './attrezzo';
+import type { Cortile, Pezzo } from './cortile';
+import type { IdCarico } from './dati';
+import { vistoDa } from './imbraco';
+import { postoIniziale } from './posti';
+
+export type EventoCarico = { tipo: 'aggancio'; chi: Agganciabile } | { tipo: 'sgancio'; chi: Agganciabile } | { tipo: 'botta'; chi: Agganciabile; velocita: number; salute: number } | { tipo: 'tesa' };
+
+interface Oggetto {
+  pezzo: Pezzo;
+  carico: Carico;
+}
+
+/** Tutto ciò che riguarda corda, gancio e oggetti durante un volo: unisce la fisica a ciò che si vede. */
+export class Operazioni {
+  readonly gruppo = new THREE.Group();
+  readonly oggetti: readonly Oggetto[];
+  alEvento: (e: EventoCarico) => void = () => {};
+  private readonly attrezzi: ReadonlyMap<IdElicottero, Attrezzo>;
+  private attivo: IdElicottero = 'seahawk';
+  /** Lunghezza a cui la corda si ferma da sola quando il gancio si cala con un tocco. */
+  private calaFino: number | null = null;
+  private lenta = 0;
+  private segnalato: Pezzo | null = null;
+
+  constructor(private readonly mondo: MondoFisico, voli: ReadonlyMap<IdElicottero, Volo>, readonly cortile: Cortile) {
+    this.oggetti = cortile.pezzi.map((pezzo) => {
+      const carico = new Carico(mondo, pezzo.id, pezzo.dati);
+      carico.anello = pezzo.imbraco.anello;
+      this.posa(pezzo, carico);
+      return { pezzo, carico };
+    });
+    this.attrezzi = new Map([...voli].map(([id, v]) => [id, new Attrezzo(new Corda(mondo, v, 'gancio'), cortile.modelli)]));
+    for (const a of this.attrezzi.values()) this.gruppo.add(a.gruppo);
+  }
+
+  private posa(p: Pezzo, c: Carico): void {
+    c.metti(p.posto.posizione, p.posto.posizione.y, p.posto.rotazione);
+  }
+
+  get attrezzo(): Attrezzo {
+    return this.attrezzi.get(this.attivo)!;
+  }
+
+  get corda(): Corda {
+    return this.attrezzo.corda;
+  }
+
+  /** Oggetto agganciato, se è uno di quelli del piazzale. */
+  private get appeso(): Oggetto | null {
+    const k = this.corda.carico;
+    return (k && this.oggetti.find((o) => o.carico === k)) || null;
+  }
+
+  /** Ritira tutto e prepara la corda di questo elicottero. Il carico appeso resta dove cade. */
+  attiva(id: IdElicottero): void {
+    for (const a of this.attrezzi.values()) {
+      a.corda.comando = 0;
+      if (a.corda.carico) a.corda.sgancia(a.punta);
+      a.corda.raccogli();
+    }
+    this.calaFino = null;
+    this.attivo = id;
+  }
+
+  /** Il pilota tiene premuto: 1 = cala, -1 = recupera, 0 = fermo. */
+  muovi(comando: number): void {
+    if (comando !== 0) this.calaFino = null;
+    this.corda.comando = this.calaFino === null ? comando : 1;
+  }
+
+  /** Cala il gancio da solo: due metri più del suolo che c'è sotto, al massimo quanto serve per lavorare comodi. */
+  calaDaSolo(): void {
+    const c = this.corda;
+    const p = c.alto;
+    this.calaFino = Math.min(c.massima, CONFIG.corda.calaDaSola, Math.max(5, p.y - this.mondo.sotto(p.x, p.y, p.z, c.volo.corpo).quota - 1));
+  }
+
+  /** Aggancia l'oggetto a portata. Falso se la corda non ci arriva. */
+  aggancia(): boolean {
+    const c = this.corda;
+    this.calaFino = null;
+    return c.vicino !== null && c.attacca(c.vicino);
+  }
+
+  sgancia(): void {
+    const c = this.corda;
+    const chi = c.carico;
+    c.sgancia(this.attrezzo.punta);
+    if (!chi) return;
+    this.attrezzo.scatta();
+    this.alEvento({ tipo: 'sgancio', chi });
+  }
+
+  /** Il gancio è accanto a qualcosa che non si può sollevare: casa, albero, hangar. */
+  get fissoVicino(): boolean {
+    const c = this.corda;
+    return !c.riposto && !c.carico && !c.vicino && this.mondo.fissoVicino(this.attrezzo.punta, CONFIG.corda.portata);
+  }
+
+  /** Appende subito un oggetto, per cominciare già in volo con il carico. */
+  appendiSubito(id: IdCarico, metri: number): void {
+    const o = this.oggetti.find((x) => x.pezzo.id === id)!;
+    this.corda.cala(Math.max(metri, CONFIG.corda.minima));
+    o.carico.appendi(this.corda);
+    this.attrezzo.stendi();
+    o.pezzo.imbraco.sveglia();
+    o.pezzo.imbraco.tendi();
+    this.sveglia(o);
+  }
+
+  calaSubito(metri: number): void {
+    this.corda.cala(metri);
+    this.attrezzo.stendi();
+  }
+
+  /** Un oggetto lasciato troppo vicino a un punto dove deve comparire un elicottero torna al suo posto. */
+  libera(x: number, z: number, raggio: number): void {
+    for (const o of this.oggetti) {
+      const p = o.carico.adesso.posizione;
+      if (Math.hypot(p.x - x, p.z - z) < raggio) this.aCasa(o);
+    }
+  }
+
+  riordina(): void {
+    this.attiva(this.attivo);
+    this.cortile.riordina();
+    for (const o of this.oggetti) this.posa(o.pezzo, o.carico);
+  }
+
+  /** Qualche oggetto non è più dove stava all'inizio? */
+  get inDisordine(): boolean {
+    return !this.corda.carico && this.oggetti.some((o) => o.carico.salute < 1 || o.carico.adesso.posizione.distanceTo(postoIniziale(o.pezzo.id).posizione) > 0.5);
+  }
+
+  /** Oggetto a portata del gancio, con il punto in cui scrivere il suo nome. */
+  get aPortata(): { chi: Agganciabile; sopra: THREE.Vector3; massimo: number } | null {
+    const c = this.corda;
+    if (!c.vicino || c.presa) return null;
+    const t = c.vicino.corpo.translation();
+    return { chi: c.vicino, sopra: new THREE.Vector3(t.x, t.y + 0.4, t.z), massimo: c.capacita };
+  }
+
+  /** Il gancio sta scendendo da solo. */
+  get scendeDaSolo(): boolean {
+    return this.calaFino !== null;
+  }
+
+  private aCasa(o: Oggetto): void {
+    this.cortile.aCasa(o.pezzo);
+    this.posa(o.pezzo, o.carico);
+  }
+
+  private sveglia(o: Oggetto): void {
+    if (!o.pezzo.vivo) this.cortile.svegliato(o.pezzo);
+  }
+
+  /** Da chiamare prima del passo degli elicotteri. */
+  prima(dt: number): void {
+    const c = this.corda;
+    if (this.calaFino !== null && c.lunghezza + c.velocita ** 2 / (2 * CONFIG.corda.rampa) >= this.calaFino) {
+      this.calaFino = null;
+      c.comando = 0;
+    }
+    const presa = c.presa;
+    for (const a of this.attrezzi.values()) a.corda.passo(dt);
+    if (presa && !c.presa && c.carico) this.alEvento({ tipo: 'aggancio', chi: c.carico });
+    for (const o of this.oggetti) o.carico.passo(dt);
+  }
+
+  /** Da chiamare dopo il passo del mondo e degli elicotteri. */
+  dopo(dt: number): void {
+    for (const o of this.oggetti) o.carico.dopo(dt);
+    for (const a of this.attrezzi.values()) a.corda.dopo(dt);
+    const c = this.corda;
+    const appeso = this.appeso;
+    const legacci = appeso ? appeso.pezzo.imbraco.tiranti.map((t) => ({ p: this.nelMondo(appeso.carico, t.punto), lunga: t.lunga })) : null;
+    this.attrezzo.passo(dt, legacci);
+    if (c.carico) {
+      const era = this.lenta;
+      this.lenta = c.tensione > c.carico.massa * 2 ? 0 : this.lenta + dt;
+      if (era > 0.4 && this.lenta === 0) this.alEvento({ tipo: 'tesa' });
+    } else this.lenta = 1;
+
+    for (const o of this.oggetti) {
+      const { carico, pezzo } = o;
+      const { posizione, rotazione } = carico.adesso;
+      const m = pezzo.imbraco;
+      if (carico.corda || !carico.fermo) this.sveglia(o);
+      if (pezzo.vivo || !m.fermo) {
+        if (!m.fermo || carico.corda || !carico.fermo) {
+          if (!carico.fermo) m.sveglia();
+          m.passo(dt, o === appeso ? vistoDa(this.attrezzo.punta, posizione, rotazione) : null, new THREE.Vector3(0, -1, 0).applyQuaternion(rotazione.clone().invert()));
+        }
+        if (carico.fermo && m.fermo && !carico.corda) {
+          pezzo.posto = { posizione: posizione.clone(), rotazione: rotazione.clone() };
+          this.cortile.posato(pezzo);
+          this.cortile.salva();
+        }
+      }
+      if (carico.colpo > 0) {
+        this.alEvento({ tipo: 'botta', chi: carico, velocita: carico.colpo, salute: carico.salute });
+        carico.colpo = 0;
+      }
+    }
+  }
+
+  private nelMondo(k: Carico, p: THREE.Vector3): THREE.Vector3 {
+    return p.clone().applyQuaternion(k.adesso.rotazione).add(k.adesso.posizione);
+  }
+
+  /** Posizioni interpolate, contorno dell'oggetto a portata, corde e cinghie. */
+  anima(k: number, dt: number): void {
+    const appeso = this.appeso;
+    for (const { carico, pezzo } of this.oggetti) {
+      if (!pezzo.vivo) continue;
+      pezzo.posto = {
+        posizione: new THREE.Vector3().lerpVectors(carico.prima.posizione, carico.adesso.posizione, k),
+        rotazione: new THREE.Quaternion().slerpQuaternions(carico.prima.rotazione, carico.adesso.rotazione, k),
+      };
+    }
+    const c = this.corda;
+    const vicino = c.presa ? null : this.oggetti.find((o) => o.carico === c.vicino)?.pezzo ?? null;
+    if (vicino !== this.segnalato) {
+      this.segnalato?.segnala(false);
+      vicino?.segnala(true);
+      this.segnalato = vicino;
+    }
+    const vivi = this.oggetti.filter((o) => o.pezzo.vivo).map((o) => ({ pezzo: o.pezzo, appeso: o === appeso }));
+    for (const a of this.attrezzi.values()) a.anima(k, dt, a === this.attrezzo ? vivi : []);
+  }
+
+  /** Fine del volo: corde raccolte, oggetti fermi dove sono. */
+  finisci(): void {
+    this.attiva(this.attivo);
+    this.segnalato?.segnala(false);
+    this.segnalato = null;
+    for (const o of this.oggetti) {
+      if (!o.pezzo.vivo) continue;
+      // se era ancora per aria si fa finire la caduta
+      for (let i = 0; i < 1200 && !o.carico.fermo; i++) this.passoDaSoli();
+      o.pezzo.posto = { posizione: o.carico.adesso.posizione.clone(), rotazione: o.carico.adesso.rotazione.clone() };
+      o.pezzo.imbraco.posa();
+      this.cortile.posato(o.pezzo);
+    }
+    for (const a of this.attrezzi.values()) a.anima(1, 0, []);
+    this.cortile.salva();
+  }
+
+  private passoDaSoli(): void {
+    const dt = 1 / CONFIG.fisica.passiAlSecondo;
+    for (const o of this.oggetti) o.carico.passo(dt);
+    this.mondo.passo();
+    for (const o of this.oggetti) o.carico.dopo(dt);
+  }
+}

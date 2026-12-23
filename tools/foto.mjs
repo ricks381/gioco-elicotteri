@@ -27,6 +27,21 @@ const SCENE = {
   // parti in movimento: da guardare con --sequenza=12 --passi=60
   seahawk_moto: { imposta: { vista: 'seahawk', parti: true }, parte: ['seahawk', 'Rotore principale'] },
   chinook_moto: { imposta: { vista: 'ch47', parti: true }, parte: ['ch47', 'Rampa'] },
+  // in volo: [elicottero, punto di partenza], poi ogni manovra è [comandi, passi di fisica]
+  volo_decollo: { volo: ['seahawk'], manovre: [[{}, 780], [{ su: 0.7 }, 260]] },
+  volo_hovering: { volo: ['seahawk', { x: 30, z: 30, altezza: 12, prua: 40 }], manovre: [[{}, 480]] },
+  volo_veloce: { volo: ['seahawk', { x: 200, z: 250, altezza: 45, prua: 240 }], manovre: [[{ avanti: 1 }, 1100], [{ avanti: 1, destra: 0.6 }, 240]] },
+  volo_chinook: { volo: ['ch47', { x: -300, z: 380, altezza: 40, prua: 300 }], manovre: [[{ avanti: 0.9 }, 1200], [{ avanti: 0.6, destra: -0.5 }, 260]] },
+  volo_frenata: { volo: ['ch47', { x: 0, z: 200, altezza: 25, prua: 330 }], manovre: [[{ avanti: 1 }, 1200], [{ avanti: -1 }, 330]] },
+  volo_abitacolo: { volo: ['seahawk', { x: 0, z: 300, altezza: 60, prua: 330 }], inquadra: 'abitacolo', manovre: [[{ avanti: 0.7 }, 900]] },
+  volo_abitacolo_ch47: { volo: ['ch47', { x: 0, z: 300, altezza: 60, prua: 330 }], inquadra: 'abitacolo', manovre: [[{ avanti: 0.7 }, 900]] },
+  volo_gancio: { volo: ['ch47', { x: 978, z: 618, altezza: 14, prua: 10 }], inquadra: 'gancio', manovre: [[{}, 600]] },
+  volo_portellone: { volo: ['seahawk', { x: -640, z: -760, altezza: 16, prua: 10 }], inquadra: 'portellone', manovre: [[{}, 600]] },
+  volo_rampa: { volo: ['ch47', { x: -100, z: 330, altezza: 40, prua: 300 }], inquadra: 'portellone', manovre: [[{ avanti: 0.6 }, 700]] },
+  volo_cinematica: { volo: ['seahawk', { x: -200, z: 330, altezza: 30, prua: 300 }], inquadra: 'cinematica', manovre: [[{ avanti: 0.8 }, 900]] },
+  volo_collina: { volo: ['seahawk', { x: -640, z: -700, altezza: 9, prua: 0 }], manovre: [[{}, 480]] },
+  volo_alto: { volo: ['seahawk', { x: 300, z: 700, altezza: 380, prua: 330 }], manovre: [[{ avanti: 0.5 }, 600]] },
+  volo_incidente: { volo: ['seahawk', { x: 0, z: -30, altezza: 6, prua: 0 }], manovre: [[{ avanti: 1 }, 420]] },
 };
 const scelte = parametri && !solo.length ? { indirizzo: {} } : Object.fromEntries(Object.entries(SCENE).filter(([n]) => !solo.length || solo.includes(n)));
 const ignote = solo.filter((n) => !SCENE[n]);
@@ -36,7 +51,19 @@ const b = await apri();
 try {
   await b.vai(`hud=0${parametri ? `&${parametri}` : ''}`);
   for (const [nome, s] of Object.entries(scelte)) {
-    await b.pagina.evaluate((s) => {
+    await b.pagina.evaluate(async (s) => {
+      if (s.volo) {
+        window.__sim.imposta({ risoluzione: 1 });
+        await window.__sim.vola(...s.volo);
+        window.__sim.inquadra(s.inquadra ?? 'esterna');
+        for (const [comandi, passi] of s.manovre) {
+          window.__sim.comandi({ su: 0, gira: 0, avanti: 0, destra: 0, ...comandi });
+          // la telecamera segue a scatti di un ventesimo di secondo
+          for (let i = 0; i < passi; i += 6) (window.__sim.avanza(6), window.__sim.prepara());
+        }
+        return;
+      }
+      window.__sim.finisci();
       window.__sim.imposta(s.imposta || s.camera ? { parti: false, risoluzione: 1, ...s.imposta } : { risoluzione: 1 });
       if (s.camera) window.__sim.camera(...s.camera);
       if (s.parte) window.__sim.provaParte(...s.parte);

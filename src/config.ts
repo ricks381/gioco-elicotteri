@@ -107,6 +107,47 @@ export const CONFIG = {
     },
   },
 
+  incidente: {
+    /** Secondi prima che lo schermo si oscuri, e durata della dissolvenza. */
+    attesa: 3.2,
+    dissolvenza: 0.7,
+    /** Quanta velocità conservano le pale che si staccano (1 = tutta). */
+    slancio: 0.35,
+  },
+
+  telecamere: {
+    /** Campo visivo verticale in gradi: esterna, abitacolo e portellone, gancio. */
+    campoVisivo: 46,
+    campoInterno: 62,
+    campoGancio: 52,
+    /** Distanza dalla fusoliera, in metri, ed elevazione in gradi. */
+    distanza: { seahawk: 25, ch47: 31 },
+    elevazione: 11,
+    /** Secondi di ritardo dietro alla posizione e alla prua. */
+    ritardo: 0.045,
+    ritardoPrua: 0.45,
+    /** Ampiezza della vibrazione in cabina, in metri. */
+    vibrazione: 0.0035,
+    /** Durata massima di un'inquadratura cinematica, in secondi. */
+    durataFissa: 10,
+  },
+
+  /** Aspetto dei rotori in movimento. */
+  rotori: {
+    /** Gradi di cui le pale si raddrizzano passando da ferme a regime, e gradi di cono in più a pieno carico. */
+    pendenza: 2.6,
+    cono: 5,
+    /** Tra questi giri (1 = regime) le pale lasciano il posto al disco sfocato. */
+    sfocaDa: 0.3,
+    sfocaA: 0.62,
+    /** Tempo di scatto simulato, in secondi: più lungo = scia più larga. */
+    otturatore: 0.009,
+    /** Gradi di inclinazione dello stabilizzatore del Seahawk da fermo. */
+    stabilizzatore: 34,
+    /** Larghezza delle pale in metri. */
+    corda: { seahawk: 0.53, seahawkCoda: 0.25, ch47: 0.81 },
+  },
+
   vento: {
     /** Quanto le raffiche cambiano la velocità media (0,35 = ±35%) e ogni quanti secondi. */
     raffiche: 0.35,
@@ -130,6 +171,16 @@ export const CONFIG = {
     altezzaDolci: 70,
     altezzaColline: 260,
     altezzaMontagne: 1500,
+    /** Fin dove si vedono le montagne, in metri. */
+    orizzonte: 15000,
+    /** Riquadri per lato e distanza fino a cui usare ogni livello di dettaglio, in metri. */
+    riquadri: 16,
+    distanze: [260, 620, 1300, 1e9],
+    /** Pixel per lato della mappa di strade, campi e boschi; numero massimo di alberi nei boschi. */
+    pixelMappa: 2048,
+    alberi: 5200,
+    /** Oltre questa distanza, in metri, gli alberi usano una forma più semplice. */
+    alberiVicini: 330,
     spianate: [
       { nome: 'Collina', x: -640, z: -760, raggio: 26, raccordo: 130 },
       { nome: 'Valle', x: 980, z: 620, raggio: 32, raccordo: 150 },
@@ -170,21 +221,24 @@ export const CONFIG = {
     /** Forza della luce diretta del sole e di quella diffusa del cielo. */
     forzaSole: 118,
     forzaCielo: 1.8,
-    /** Distanza, in metri, a cui la foschia nasconde quasi tutto il piazzale. */
-    distanzaFoschia: 520,
+    /** Distanza, in metri, a cui la foschia copre circa due terzi del paesaggio. */
+    distanzaFoschia: 9500,
   },
 
   ombre: {
     /** Lato dell'immagine dell'ombra, in pixel. */
     risoluzione: 4096,
     /** Lato dell'area coperta dall'ombra, in metri. */
-    area: 66,
+    area: 190,
     /** Morbidezza del bordo. */
-    raggio: 2.2,
+    raggio: 1.6,
   },
 
   piazzale: {
-    raggio: 6000,
+    /** Lunghezza (est-ovest) e larghezza (nord-sud) del cemento, e quanto sporge dal prato, in metri. */
+    lunghezza: 150,
+    larghezza: 90,
+    sporge: 0.06,
     /** Lato di una lastra di cemento e larghezza della fuga, in metri. */
     lastra: 7.5,
     fuga: 0.03,

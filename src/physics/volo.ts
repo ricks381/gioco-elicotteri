@@ -68,6 +68,8 @@ export class Volo {
   carburante: number;
   consumaCarburante = true;
   distrutto = false;
+  /** Fermo a terra e senza pilota: non serve calcolare le forze. */
+  parcheggiato = false;
   /** Letture per strumenti, telecamere e suoni. */
   readonly letture = {
     velocita: new Vector3(),
@@ -174,6 +176,7 @@ export class Volo {
     this.corpo.setRotation(new Quaternion().setFromEuler(new Euler(inclina, -prua, 0, 'YXZ')), true);
     this.corpo.setLinvel({ x: 0, y: 0, z: 0 }, true);
     this.corpo.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    if (this.parcheggiato) this.parcheggia(false);
     this.distrutto = false;
     this.carburante = this.carattere.carburante;
     this.motore.salute = 1;
@@ -246,8 +249,24 @@ export class Volo {
     l.altezza = l.quota - this.mondo.sotto(posizione.x, posizione.y, posizione.z, this.corpo).quota;
   }
 
+  /** Lascia l'elicottero dov'è, con il motore che si spegne, oppure riprende i comandi. */
+  parcheggia(si: boolean): void {
+    this.parcheggiato = si;
+    this.corpo.setBodyType(si ? RAPIER.RigidBodyType.Fixed : RAPIER.RigidBodyType.Dynamic, true);
+    if (si) this.motore.spegni();
+    Object.assign(this.comandi, comandiFermi());
+  }
+
   /** Calcola e applica le forze. Poi va fatto avanzare il mondo e chiamato `dopo`. */
   passo(dt: number): void {
+    if (this.parcheggiato) {
+      this.tempo += dt;
+      this.prima = this.adesso;
+      this.motore.passo(dt, 0, true);
+      this.gira(dt);
+      this.adesso = this.posa();
+      return;
+    }
     const c = this.carattere;
     const l = this.letture;
     this.tempo += dt;
@@ -406,9 +425,7 @@ export class Volo {
       }
     }
     this.pesa();
-    const segno = 2 * Math.PI * dt;
-    this.fase = (this.fase + (this.dati.volo.giri / 60) * giri * segno) % (2 * Math.PI * 1000);
-    if (coda) this.faseCoda = (this.faseCoda + (coda.giri / 60) * giri * segno) % (2 * Math.PI * 1000);
+    this.gira(dt);
 
     // --- accelerazioni note, che il pilota automatico compensa in anticipo
     const k = 1 - Math.exp(-dt / 0.3);
@@ -447,6 +464,12 @@ export class Volo {
     this.attesa.y -= GRAVITA * dt;
   }
 
+  private gira(dt: number): void {
+    const passo = 2 * Math.PI * dt * this.motore.giri;
+    this.fase = (this.fase + (this.dati.volo.giri / 60) * passo) % (2 * Math.PI * 1000);
+    this.faseCoda = (this.faseCoda + ((this.dati.volo.coda?.giri ?? 0) / 60) * passo) % (2 * Math.PI * 1000);
+  }
+
   /** Decolli e atterraggi: il voto dipende dalla velocità contro il suolo al primo contatto. */
   private terra(dt: number, contatto: boolean, velocita: number): void {
     if (!contatto) {
@@ -478,6 +501,7 @@ export class Volo {
 
   /** Dopo il passo del mondo: urti della fusoliera e delle pale. */
   dopo(dt: number): void {
+    if (this.parcheggiato) return;
     const v = this.corpo.linvel();
     const colpo = Math.hypot(v.x - this.attesa.x, v.y - this.attesa.y, v.z - this.attesa.z);
     this.urto = this.urto * Math.exp(-dt / 0.08) + (colpo > 0.02 ? colpo : 0);

@@ -15,6 +15,10 @@ export interface Appoggio {
 }
 
 const GIU = { x: 0, y: -1, z: 0 };
+/** Gruppi di Rapier: il terreno sta da solo, così i raggi verso il basso cercano solo ciò che vi sta sopra. */
+const TERRENO = 0x0001_ffff;
+const OGGETTI = 0x0002_ffff;
+const SOLO_OGGETTI = 0xffff_0002;
 
 /** Mondo fisico di Rapier con il terreno e gli ostacoli fermi. */
 export class MondoFisico {
@@ -27,7 +31,7 @@ export class MondoFisico {
     // Rapier vuole le altezze colonna per colonna, con le righe lungo Z
     const colonne = new Float32Array(n * n);
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) colonne[c * n + r] = rilievo.griglia[r * n + c]!;
-    this.rapier.createCollider(RAPIER.ColliderDesc.heightfield(n - 1, n - 1, colonne, { x: rilievo.lato, y: 1, z: rilievo.lato }).setFriction(0.7));
+    this.rapier.createCollider(RAPIER.ColliderDesc.heightfield(n - 1, n - 1, colonne, { x: rilievo.lato, y: 1, z: rilievo.lato }).setFriction(0.7).setCollisionGroups(TERRENO));
   }
 
   static async crea(rilievo: Rilievo): Promise<MondoFisico> {
@@ -37,7 +41,7 @@ export class MondoFisico {
 
   aggiungi(o: Ostacolo): RAPIER.Collider {
     const d = o.forma === 'scatola' ? RAPIER.ColliderDesc.cuboid(...o.mezzi) : RAPIER.ColliderDesc.cylinder(o.mezzaAltezza, o.raggio);
-    d.setTranslation(o.x, o.y, o.z).setFriction(0.6);
+    d.setTranslation(o.x, o.y, o.z).setFriction(0.6).setCollisionGroups(OGGETTI);
     if (o.forma === 'scatola' && o.giro) d.setRotation({ x: 0, y: Math.sin(o.giro / 2), z: 0, w: Math.cos(o.giro / 2) });
     return this.rapier.createCollider(d);
   }
@@ -51,8 +55,7 @@ export class MondoFisico {
     const quota = this.rilievo.altezza(x, z);
     const alto = y - quota;
     if (alto > 0 && alto < 400) {
-      const t = this.rapier.castRayAndGetNormal(new RAPIER.Ray({ x, y, z }, GIU), alto, false, undefined, undefined, undefined, escludi);
-      // il raggio sente anche il terreno: conta solo ciò che sporge davvero
+      const t = this.rapier.castRayAndGetNormal(new RAPIER.Ray({ x, y, z }, GIU), alto, false, undefined, SOLO_OGGETTI, undefined, escludi);
       if (t && y - t.timeOfImpact > quota + 0.02 && t.normal.y > 0.3) return { quota: y - t.timeOfImpact, normale: new Vector3(t.normal.x, t.normal.y, t.normal.z) };
     }
     return { quota, normale: new Vector3(...this.rilievo.normale(x, z, 1)) };

@@ -52,11 +52,18 @@ export class Rilievo {
   readonly spianate: Spianata[] = [];
   private readonly quote: number[] = [];
 
-  constructor(private readonly seme: number = CONFIG.terreno.seme, spianate: readonly Spianata[] = CONFIG.terreno.spianate) {
-    for (const s of spianate) {
+  private readonly seme = CONFIG.terreno.seme;
+
+  /** `griglia` = altezze già calcolate altrove, per non rifare il lavoro. */
+  constructor(griglia?: Float32Array) {
+    for (const s of CONFIG.terreno.spianate) {
       const quota = this.formula(s.x, s.z);
       this.spianate.push(s);
       this.quote.push(quota);
+    }
+    if (griglia) {
+      this.griglia = griglia;
+      return;
     }
     const n = this.celle + 1;
     this.griglia = new Float32Array(n * n);

@@ -15,6 +15,38 @@ export interface GruppoParti {
   soloInSu?: boolean;
 }
 
+export interface DatiRuota {
+  /** Nodi del modello: ruota e ammortizzatore. */
+  ruota: string;
+  ammortizzatore: string;
+  /** Centro della ruota a elicottero fermo e carico, in metri dall'origine. */
+  centro: Punto;
+  raggio: number;
+  /** Quanto l'ammortizzatore è schiacciato da fermo: in volo la ruota scende di altrettanto. */
+  corsa: number;
+  /** Se c'è, l'ammortizzatore è un braccio che ruota: distanza dal perno alla ruota lungo la fusoliera. */
+  braccio?: number;
+}
+
+/** Geometria che serve al volo. Le misure vengono dai modelli (docs/modelli.json). */
+export interface DatiVolo {
+  /** Rotori portanti. `senso`: 1 = antiorario visto dall'alto. `albero`: inclinazione in avanti, in gradi. */
+  rotori: { mozzo: string; centro: Punto; raggio: number; senso: 1 | -1; albero: number }[];
+  /** Giri al minuto dei rotori portanti. */
+  giri: number;
+  /** Rotore di coda, se c'è. `spinta` in newton. */
+  coda: { mozzo: string; centro: Punto; raggio: number; giri: number; spinta: number } | null;
+  /** In che punto tra i rotori sta la potenza: energia a regime, in joule. */
+  energia: number;
+  ruote: DatiRuota[];
+  /** Scatole che rappresentano la fusoliera negli urti. */
+  scafo: { centro: Punto; mezzi: Punto }[];
+  /** Occhi del pilota (posto di destra), gancio baricentrico e telecamera del portellone o della rampa. */
+  occhi: Punto;
+  gancio: Punto;
+  portellone: { da: Punto; verso: Punto };
+}
+
 export interface DatiElicottero {
   nome: string;
   sigla: string;
@@ -28,6 +60,7 @@ export interface DatiElicottero {
   daFare: string[];
   /** Dove guarda la telecamera della vetrina e da che distanza. */
   inquadratura: { altezza: number; distanza: number };
+  volo: DatiVolo;
 }
 
 const serie = (nome: string, n: number) => Array.from({ length: n }, (_, i) => `${nome}_${i + 1}`);
@@ -56,6 +89,25 @@ export const ELICOTTERI: Record<IdElicottero, DatiElicottero> = {
     ],
     daFare: ['Vetri (nel modello non ci sono)', 'Coda pieghevole (fusa alla fusoliera)', 'Cloche e collettivo', 'Piloti'],
     inquadratura: { altezza: 1.9, distanza: 25 },
+    volo: {
+      rotori: [{ mozzo: 'mozzo_princ', centro: [0, 1.997, -0.054], raggio: 8.18, senso: 1, albero: 3 }],
+      giri: 258,
+      coda: { mozzo: 'mozzo_coda', centro: [-0.3, 2.005, 9.523], raggio: 1.675, giri: 1190, spinta: 15_500 },
+      energia: 3.2e6,
+      ruote: [
+        { ruota: 'ruota_sx', ammortizzatore: 'ammort_sx', centro: [-1.265, -1.414, -1.22], raggio: 0.298, corsa: 0.16, braccio: 0.73 },
+        { ruota: 'ruota_dx', ammortizzatore: 'ammort_dx', centro: [1.265, -1.414, -1.22], raggio: 0.298, corsa: 0.16, braccio: 0.73 },
+        { ruota: 'ruota_coda', ammortizzatore: 'ammort_coda', centro: [0, -1.502, 3.552], raggio: 0.21, corsa: 0.14 },
+      ],
+      scafo: [
+        { centro: [0, -0.25, -1.2], mezzi: [1.05, 0.95, 3.6] },
+        { centro: [0, 0.1, 5.4], mezzi: [0.35, 0.4, 3.2] },
+        { centro: [0, 0.9, 8.9], mezzi: [0.2, 1.1, 0.7] },
+      ],
+      occhi: [0.55, 0.3, -3.35],
+      gancio: [0, -1.3, -0.05],
+      portellone: { da: [1.75, 0.35, -0.9], verso: [2.6, -3.2, 0.9] },
+    },
   },
   ch47: {
     nome: 'Chinook',
@@ -78,6 +130,29 @@ export const ELICOTTERI: Record<IdElicottero, DatiElicottero> = {
     ],
     daFare: ['Porta anteriore destra (è solo dipinta)', 'Piatti oscillanti', 'Dettagli veri su mozzi, pale e carrelli', 'Piloti'],
     inquadratura: { altezza: 2.3, distanza: 31 },
+    volo: {
+      rotori: [
+        { mozzo: 'mozzo_ant', centro: [0, 2.763, -5.809], raggio: 9.15, senso: 1, albero: 5 },
+        { mozzo: 'mozzo_post', centro: [0, 3.837, 5.95], raggio: 9.15, senso: -1, albero: 2.5 },
+      ],
+      giri: 225,
+      coda: null,
+      energia: 9e6,
+      ruote: [
+        { ruota: 'ruota_ant_sx', ammortizzatore: 'ammort_ant_sx', centro: [-1.558, -1.566, -2.103], raggio: 0.357, corsa: 0.15 },
+        { ruota: 'ruota_ant_dx', ammortizzatore: 'ammort_ant_dx', centro: [1.573, -1.566, -2.103], raggio: 0.357, corsa: 0.15 },
+        { ruota: 'ruota_post_sx', ammortizzatore: 'ammort_post_sx', centro: [-1.612, -1.581, 4.632], raggio: 0.342, corsa: 0.15 },
+        { ruota: 'ruota_post_dx', ammortizzatore: 'ammort_post_dx', centro: [1.642, -1.581, 4.632], raggio: 0.342, corsa: 0.15 },
+      ],
+      scafo: [
+        { centro: [0, -0.15, -0.6], mezzi: [1.5, 1.05, 6.6] },
+        { centro: [0, 2.2, 6.2], mezzi: [0.7, 1.4, 1.3] },
+        { centro: [0, 1.6, -5.6], mezzi: [0.7, 0.8, 1.2] },
+      ],
+      occhi: [0.55, 0.28, -6.35],
+      gancio: [0, -1.35, 0],
+      portellone: { da: [0, 0.45, 2.2], verso: [0, -1.4, 9] },
+    },
   },
 };
 

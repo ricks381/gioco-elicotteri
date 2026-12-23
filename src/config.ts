@@ -7,6 +7,135 @@ export const CONFIG = {
     maxPassiPerFotogramma: 12,
   },
 
+  /** Volo: valori comuni e carattere dei due elicotteri. I dati reali (pesi, misure) stanno in vehicles/dati.ts. */
+  volo: {
+    /** Durata dell'accensione in secondi: completa e rapida. */
+    avvioCompleto: 25,
+    avvioRapido: 5,
+    /** Prontezza della turbina a dare più potenza, in secondi. */
+    rispostaMotore: 0.55,
+    /** Efficienza in più quando l'elicottero trasla (0,2 = +20%). */
+    traslazione: 0.2,
+    /** Sotto questi giri (1 = regime) parte l'avviso. */
+    giriBassi: 0.93,
+    /** Limiti di velocità verticale all'atterraggio, in m/s: perfetto, duro, con danni; oltre è un incidente. */
+    atterraggio: { perfetto: 1.5, duro: 3, danni: 6 },
+    /** Anello di vortice nella modalità realistica: quanta spinta si perde e quanto scuote. */
+    vortice: { perdita: 0.5, scossa: 0.5 },
+    /** Carburante consumato, in kg per kWh, e rifornimento in kg al secondo. */
+    consumo: 0.3,
+    rifornimento: 15,
+
+    seahawk: {
+      /** Peso totale che il rotore regge a quota zero, lontano dal suolo, con tutto il passo: kg. */
+      reggeKg: 10_300,
+      /** Potenza massima, in kW, e potenza per vincere l'aria sulle pale. */
+      potenza: 2_450,
+      profilo: 430,
+      /** Carburante alla partenza e pieno; equipaggio e dotazioni: kg. */
+      carburante: 1_100,
+      equipaggio: 270,
+      /** Inerzia (kg·m²): beccheggio, imbardata, rollio. Più alta = più pesante da girare. */
+      inerzia: [52_000, 50_000, 10_500],
+      /** Ritardo del disco dopo il comando, in secondi. */
+      ritardo: 0.12,
+      /** Quanto il disco inclinato forza la fusoliera, in N·m per radiante. */
+      rigidezza: 230_000,
+      /** Inclinazione massima del disco, in gradi. */
+      disco: 11,
+      /** Smorzamento verticale: velocità verticale che azzera tutto il passo, in m/s. */
+      riferimento: 30,
+      /** Superfici frenanti (m²): di lato, da sotto, di fronte. */
+      resistenza: [17, 13, 3.2],
+      /** Impennaggi in coda (m²): verticale e orizzontale, e loro distanza dal baricentro. */
+      coda: [6, 5, 8.6],
+      /** Prontezza d'assetto: velocità desiderata per grado di errore, e rapidità con cui la si raggiunge. */
+      assetto: 2.3,
+      prontezza: 4.2,
+      /** Velocità massima con cui cambia l'assetto richiesto, in gradi al secondo. */
+      rapidita: 30,
+      /** Pilota automatico: guadagno sulla velocità e sulla posizione. */
+      frenaVelocita: 0.55,
+      tienePosizione: 0.32,
+      /** Assetti massimi in gradi: accelerare, frenare lasciando la leva, frenare tirandola, virata. */
+      acceleraGradi: 18,
+      frenaGradi: 14,
+      tiraGradi: 26,
+      virataGradi: 45,
+      /** Velocità a leva tutta avanti, indietro e di lato, in m/s. */
+      avanti: 69.4,
+      indietro: 11,
+      lato: 14,
+      /** Salita e discesa massime, in m/s. */
+      sale: 9,
+      scende: 7,
+      /** Accelerazione verticale massima, in m/s². */
+      spintaVerticale: 4,
+      /** Rotazione sul posto, in gradi al secondo. */
+      ruota: 55,
+    },
+
+    ch47: {
+      reggeKg: 25_000,
+      potenza: 5_700,
+      profilo: 480,
+      carburante: 2_200,
+      equipaggio: 350,
+      inerzia: [265_000, 250_000, 50_000],
+      ritardo: 0.22,
+      rigidezza: 260_000,
+      disco: 12,
+      riferimento: 34,
+      resistenza: [34, 26, 5.2],
+      coda: [6, 5, 6],
+      assetto: 1.35,
+      prontezza: 2.5,
+      rapidita: 13,
+      frenaVelocita: 0.34,
+      tienePosizione: 0.2,
+      acceleraGradi: 13,
+      frenaGradi: 13,
+      tiraGradi: 22,
+      virataGradi: 32,
+      avanti: 66.7,
+      indietro: 9,
+      lato: 9,
+      sale: 7,
+      scende: 6,
+      spintaVerticale: 2.6,
+      ruota: 32,
+    },
+  },
+
+  vento: {
+    /** Quanto le raffiche cambiano la velocità media (0,35 = ±35%) e ogni quanti secondi. */
+    raffiche: 0.35,
+    periodoRaffiche: 7,
+    /** Di quanti gradi gira il vento durante una raffica. */
+    rotazioneRaffiche: 14,
+    /** Finestra, in metri, su cui il vento "sente" il rilievo, e quota a cui smette di sentirlo. */
+    scalaRilievo: 45,
+    altezzaRilievo: 130,
+    /** Velocità a 10 m dal suolo per le tre scelte del menu, in m/s. */
+    scelte: { calmo: 0, leggero: 4, forte: 10 },
+  },
+
+  /** Terreno di prova della Fase 1: campo piatto, colline attorno, montagne in fondo. */
+  terreno: {
+    seme: 11,
+    /** Lato della zona dettagliata, in metri, e numero di celle per lato. */
+    lato: 5120,
+    celle: 1024,
+    raggioCampo: 330,
+    altezzaDolci: 70,
+    altezzaColline: 260,
+    altezzaMontagne: 1500,
+    spianate: [
+      { nome: 'Collina', x: -640, z: -760, raggio: 26, raccordo: 130 },
+      { nome: 'Valle', x: 980, z: 620, raggio: 32, raccordo: 150 },
+    ],
+  },
+
   disegno: {
     /** Risoluzione rispetto ai punti dello schermo: 2 = piena su iPad, 1,5 = consigliata. */
     risoluzione: 1.5,

@@ -174,7 +174,8 @@ export class Funi {
     this.v = this.i = 0;
   }
 
-  stendi(l: Linea): void {
+  /** Falso se non c'era più posto: la fune non si vede. */
+  stendi(l: Linea): boolean {
     const n = l.punti.length / 3;
     const chiusa = l.chiusa ?? false;
     const fitta = l.fitta ?? 3;
@@ -213,7 +214,7 @@ export class Funi {
       dalFondo[u] = Math.max(taglia, dalFondo[u]!);
     }
     const lati = l.trama === 'fettuccia' ? 6 : 8;
-    if (this.v + centri.length * (lati + 1) > this.massimo) return;
+    if (this.v + centri.length * (lati + 1) > this.massimo) return false;
     const tangente = new THREE.Vector3();
     const x = new THREE.Vector3();
     const y = new THREE.Vector3();
@@ -253,6 +254,7 @@ export class Funi {
         }
       }
     }
+    return true;
   }
 
   finisci(): void {

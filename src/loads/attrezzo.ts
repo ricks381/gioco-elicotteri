@@ -14,6 +14,8 @@ const CORPO = 0.52;
 const PERNO = new THREE.Vector3(0.024, 0.152, 0);
 /** A terra: quanto il peso sta più in alto della punta, e di quanto scende, coricato o in piedi, rispetto alla palla con cui il gancio urta. */
 const CORICATO = { pende: 0.2, scende: 0.1, inPiedi: 0.06 };
+/** Posto per la corda e per le cinghie di tutti gli oggetti insieme: a inizio volo si muovono tutti (test/funi.test.ts). */
+export const PUNTI_FUNI = 24_000;
 const TINTA = new THREE.Color('#b9a679');
 const ACCIAIO = new THREE.Color('#8d9196');
 
@@ -21,7 +23,7 @@ const ACCIAIO = new THREE.Color('#8d9196');
 export class Attrezzo {
   readonly gruppo = new THREE.Group();
   readonly filo: Filo;
-  private readonly funi = new Funi(9000);
+  private readonly funi = new Funi(PUNTI_FUNI);
   readonly gancio = new THREE.Group();
   private readonly sicura = new THREE.Group();
   private readonly giro = new THREE.Quaternion();

@@ -69,7 +69,7 @@
 - In *Assistita* le oscillazioni si smorzano da sole; in *Realistica* restano al pilota. Gli oggetti restano dove li si lascia anche chiudendo il gioco; dalla pausa si rimettono al loro posto.
 - Indirizzo: `?carico=camion&corda=15` parte già con il carico appeso (`auto` = un'automobile).
 - Test 8 (galleggiamento) superato con un'acqua simulata: il mare vero arriva nella Fase 5.
-- Misure nel cloud (fps esclusi, perché sarebbero falsi): al massimo 183 disegni e 544.000 triangoli per fotogramma nelle viste provate, circa 288 MB di memoria grafica stimata. Primo caricamento circa 43 MB; le persone (4,7 MB) si scaricano dopo.
+- Misure nel cloud (fps esclusi, perché sarebbero falsi): al massimo 184 disegni e 546.000 triangoli per fotogramma nelle viste provate, circa 288 MB di memoria grafica stimata. Primo caricamento circa 43 MB; le persone (4,7 MB) si scaricano dopo.
 
 ## Richieste dell'utente da ricordare
 

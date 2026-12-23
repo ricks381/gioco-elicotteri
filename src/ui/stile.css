@@ -243,7 +243,7 @@ a { color: inherit; }
 .piccolo { padding: 0; width: 58px; min-height: 58px; border-radius: 50%; display: grid; place-items: center; }
 .icona { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .scelta .tasto[aria-pressed='true'] { background: var(--chiaro); border-color: var(--chiaro); color: var(--notte); }
-.tendina { position: absolute; top: calc(max(24px, env(safe-area-inset-top)) + 72px); right: var(--margine); width: 232px; display: grid; gap: 6px; padding: 10px; border-radius: 18px; background: rgb(18 24 29 / 0.92); }
+.tendina { position: absolute; top: calc(max(24px, env(safe-area-inset-top)) + 72px); right: var(--margine); width: 216px; display: grid; gap: 6px; padding: 10px; border-radius: 18px; background: rgb(18 24 29 / 0.92); }
 .tendina .tasto { width: 100%; text-align: left; border-color: transparent; background: rgb(255 255 255 / 0.1); }
 .tendina .nota { margin: 4px 8px; }
 

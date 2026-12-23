@@ -124,7 +124,8 @@ function vetro(m: THREE.Material): THREE.Material {
   // il riflesso si somma per intero a ciò che c'è dietro, che viene solo scurito
   // guardando in giù riflette la terra, molto più scura dell'orizzonte
   const terra = mix(vec3(0.3, 0.29, 0.25), vec3(1), smoothstep(-0.22, 0.04, reflectVector.y));
-  v.outputNode = vec4(output.rgb.mul(terra), output.a);
+  // il sole riflesso è più luminoso di quanto l'immagine possa contenere: senza un tetto lascia puntini neri
+  v.outputNode = vec4(output.rgb.mul(terra).min(60), output.a);
   v.blending = THREE.CustomBlending;
   v.blendSrc = THREE.OneFactor;
   v.blendDst = THREE.OneMinusSrcAlphaFactor;

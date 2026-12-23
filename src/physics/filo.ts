@@ -42,6 +42,8 @@ export class Filo {
   private tiroPrima = 0;
   /** Tiro addolcito: la forma non salta quando il carico tocca terra. */
   private tiro = 0;
+  /** Velocità della corda nel suo insieme, addolcita. */
+  private readonly viaggia = new Vector3();
   private passi = 0;
   private fermi = 0;
 
@@ -174,6 +176,8 @@ export class Filo {
         }
       }
     }
+    // la corda viaggia con i suoi due capi: l'aria che sente è quella del volo, non solo il vento
+    this.viaggia.lerp(p.alto.clone().add(p.basso).sub(prima.alto).sub(prima.basso).divideScalar(2 * dt).clampLength(0, 110), Math.min(1, dt / 0.25));
     if (tesa > 0) this.tendi(dt, p, aria, d);
     this.assesta(dt);
   }
@@ -187,22 +191,23 @@ export class Filo {
     const altro = asse.clone().cross(lato);
     this.tiro += (aria.tensione - this.tiro) * Math.min(1, dt / 0.15);
     const tiro = Math.max(this.tiro, 150);
-    const mezzo = new Vector3((v[Math.floor(n / 2) * 3] ?? 0), 0, (v[Math.floor(n / 2) * 3 + 2] ?? 0));
-    const soffia = aria.vento.clone().setY(-aria.soffio * 0.5).sub(mezzo.multiplyScalar(1 - tesa));
+    const soffia = aria.vento.clone().setY(-aria.soffio * 0.5).sub(this.viaggia);
+    const forte = soffia.length();
     soffia.addScaledVector(asse, -soffia.dot(asse));
     // freccia: peso del tratto e spinta dell'aria contro il tiro
     const carica = soffia.multiplyScalar(0.6 * 1.2 * 0.04 * soffia.length());
     const pesa = new Vector3(0, -this.pesoMetro * GRAVITA, 0);
     carica.add(pesa.addScaledVector(asse, -pesa.dot(asse)));
-    const freccia = carica.multiplyScalar((d * d) / (8 * tiro)).clampLength(0, d * 0.035);
+    // un gancio leggero in velocità la lascia sventolare, un carico pesante no
+    const sventola = Math.min(1.5, (carica.length() * d) / tiro) * c.sventola;
+    const freccia = carica.multiplyScalar((d * d) / (8 * tiro)).clampLength(0, d * 0.07);
     // vibrazioni: frequenza vera, limitata a ciò che si può vedere
     const onda = Math.sqrt(tiro / this.pesoMetro);
     const strappo = limita(Math.abs(aria.tensione - this.tiroPrima) / dt / 40_000, 0, 9);
     this.tiroPrima = aria.tensione;
-    const forte = aria.vento.length();
     for (const m of this.modi) {
       const w = Math.min((m.n * Math.PI * onda) / Math.max(d, 0.5), 26 + 14 * m.n);
-      const eccita = (c.vibra * (0.35 + forte * 0.055 + aria.soffio * 0.05 + strappo * 0.35) * w * w * 0.009 * Math.min(1, d / 6)) / m.n;
+      const eccita = (c.vibra * (0.35 + forte * 0.055 + aria.soffio * 0.05 + strappo * 0.35 + sventola) * w * w * 0.009 * Math.min(1, d / 6)) / m.n;
       const f = aria.tempo * (5 + 3 * m.n);
       for (const [q, vq, seme] of [['x', 'vx', 620], ['y', 'vy', 630]] as const) {
         const a = eccita * rumore1(f, seme + m.n) - 2 * 0.045 * w * m[vq] - w * w * m[q];

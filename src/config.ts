@@ -140,6 +140,8 @@ export const CONFIG = {
     spessore: 0.044,
     pesoMetro: 1.1,
     vibra: 1,
+    /** Quanto sventola in velocità con il gancio vuoto (0 = niente). */
+    sventola: 7,
   },
   /** Recupero di una persona col verricello del Seahawk. */
   soccorso: {

@@ -51,6 +51,31 @@ describe('come si vede la corda', () => {
     expect(lunga(f)).toBeLessThan(12.3);
   });
 
+  it('in volo veloce il gancio vuoto la incurva e la fa sventolare, un carico pesante la tiene dritta', () => {
+    const vola = (tiro: number) => {
+      const f = new Filo(mondo, 0.022);
+      const v = 28;
+      const posa = (t: number): PosaCorda => ({ alto: new Vector3(0, 60, -v * t), basso: new Vector3(0, 42, -v * t), lunghezza: 18 });
+      f.stendi(posa(0));
+      let [minima, massima] = [Infinity, -Infinity];
+      for (let i = 1; i <= 600; i++) {
+        f.passo(DT, posa((i - 1) * DT), posa(i * DT), { ...aria(0, tiro), tempo: i * DT }, null);
+        if (i < 360) continue;
+        // quanto il centro resta indietro rispetto alla retta tra i due capi
+        const dietro = f.adesso[Math.floor(f.n / 2) * 3 + 2]! + v * i * DT;
+        minima = Math.min(minima, dietro);
+        massima = Math.max(massima, dietro);
+      }
+      return { media: (minima + massima) / 2, sventola: massima - minima };
+    };
+    const vuoto = vola(400);
+    const pieno = vola(100_000);
+    expect(vuoto.media).toBeGreaterThan(0.5);
+    expect(vuoto.sventola).toBeGreaterThan(0.06);
+    expect(vuoto.sventola).toBeLessThan(0.8);
+    expect(Math.abs(pieno.media)).toBeLessThan(0.06);
+  });
+
   it('tesa: dritta a meno di qualche centimetro, e vibra', () => {
     const f = new Filo(mondo, 0.022);
     const p = posa([0, 40, 0], [0, 19.8, 0], 20);

@@ -230,7 +230,7 @@ export const CONFIG = {
   aspetto: {
     /** Quanto la vernice riflette di sbieco (0 = velluto, 1 = plastica) e quanto è chiara rispetto al disegno originale. */
     riflesso: 0.4,
-    tinta: { seahawk: 0.78, ch47: 0.8 },
+    tinta: { seahawk: 0.78, ch47: 0.38 },
     /** Le pale del Chinook, più scure e senza lucido: al sole basso sembravano color sabbia. */
     tintaPale: 0.65,
     /** Lo stesso per plancia, sedili e pannelli dell'abitacolo. */
@@ -239,6 +239,8 @@ export const CONFIG = {
     tintaPlancia: 1.9,
     /** Luce del sole che rimbalza dal suolo sulla pancia e sui fianchi in ombra (0 = niente). */
     rimbalzo: { seahawk: 0.7, ch47: 2.2 },
+    /** Luce del cielo sulla vernice (1 = quella vera). Il verde del Chinook è così scuro che in ombra diventava nero. */
+    luceCielo: { seahawk: 1, ch47: 3.9 },
     /** Forza del rilievo di pannelli e rivetti. */
     rilievo: 0.75,
     /** Spigoli consumati e sporco, da 0 a 1. */

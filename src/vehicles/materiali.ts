@@ -115,7 +115,7 @@ function vernice(m: THREE.MeshStandardMaterial, stato: Stato, dentro: boolean): 
   v.metalnessNode = float(0);
   v.normalNode = rilievo(dettaglio, dentro ? 0.8 : c.rilievo);
   // nella cabina la luce del cielo entra solo dalle aperture
-  const rimbalzo = smoothstep(-0.7, 0.45, normalWorld.y).oneMinus().mul(c.rimbalzo[stato.id]).add(1);
+  const rimbalzo = smoothstep(-0.7, 0.45, normalWorld.y).oneMinus().mul(c.rimbalzo[stato.id]).add(1).mul(m.name === 'pale' ? 1 : c.luceCielo[stato.id]);
   v.aoNode = ombra.mul(vano ? c.luceCabina : abitacolo ? c.luceAbitacolo : rimbalzo);
   // la parete tra vano e posto di pilotaggio è fatta con i pezzi dell'abitacolo
   if ((vano || m.name === 'abitacolo') && stato.plafoniere) v.emissiveNode = luceVano(stato, col, ombra);

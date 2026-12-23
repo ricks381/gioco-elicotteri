@@ -39,14 +39,19 @@ export class Corda {
   /** Peso massimo in kg. */
   readonly capacita: number;
   readonly pesoGancio: number;
+  /** Con un carico appeso non si accorcia più di così. */
+  readonly minima: number;
   prima: PosaCorda;
   adesso: PosaCorda;
 
-  private readonly punto: Vector3;
+  /** Da dove esce, rispetto all'elicottero. */
+  readonly punto: Vector3;
   private readonly rapida: number;
   private readonly corpo: RAPIER.RigidBody;
   private readonly palla: RAPIER.Collider;
   private passi = 0;
+  /** Ciò che questa corda ha detto all'elicottero: gancio e verricello non si pestano i piedi. */
+  private mio: Volo['traino'] = null;
 
   constructor(readonly mondo: MondoFisico, readonly volo: Volo, readonly tipo: 'gancio' | 'verricello') {
     const c = CONFIG.corda;
@@ -55,6 +60,7 @@ export class Corda {
     this.punto = new Vector3(...(cavo && v.verricello ? v.verricello : v.corda));
     this.massima = cavo ? c.verricello.lunga : c.lunga;
     this.capacita = cavo ? c.verricello.massimo : volo.dati.reale.gancio;
+    this.minima = cavo ? c.verricello.minima : c.minima;
     this.rapida = cavo ? c.verricello.velocita : c.velocita;
     this.pesoGancio = cavo ? c.verricello.pesoGancio : c.pesoGancio;
     this.corpo = mondo.rapier.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setCanSleep(false).setCcdEnabled(true).setAngularDamping(6).setLinearDamping(LINEARE));
@@ -146,7 +152,7 @@ export class Corda {
     this.carico = this.vicino = this.presa = null;
     this.lunghezza = this.velocita = this.tensione = 0;
     this.corpo.setEnabled(false);
-    this.volo.traino = null;
+    this.molla();
     this.prima = this.adesso = this.posa();
   }
 
@@ -158,6 +164,11 @@ export class Corda {
     this.corpo.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true);
     this.palla.setEnabled(false);
     return true;
+  }
+
+  private molla(): void {
+    if (this.volo.traino === this.mio) this.volo.traino = null;
+    this.mio = null;
   }
 
   private apiceDi(k: Agganciabile, p = k.apice): Vector3 {
@@ -176,7 +187,7 @@ export class Corda {
     chi.sospendi(this);
     this.corpo.setEnabled(false);
     // se il gancio è arrivato di lato, la corda si srotola quel che basta
-    this.lunghezza = limita(Math.max(this.lunghezza, this.alto.distanceTo(this.fine) * 1.002), CONFIG.corda.minima, this.massima * 1.02);
+    this.lunghezza = limita(Math.max(this.lunghezza, this.alto.distanceTo(this.fine) * 1.002), this.minima, this.massima * 1.02);
     this.prima = this.adesso = this.posa();
   }
 
@@ -202,7 +213,7 @@ export class Corda {
   passo(dt: number): void {
     this.prima = this.adesso;
     this.passi++;
-    this.volo.traino = null;
+    this.molla();
     const eraRiposta = this.riposto;
     this.srotola(dt);
     if (this.riposto) {
@@ -222,7 +233,7 @@ export class Corda {
     let meta = this.presa ? 0 : limita(this.comando, -1, 1) * this.rapida * mescola(1, c.lentaConPeso, limita(peso, 0, 1));
     // il motorino non ce la fa a tirare su più del massimo
     if (meta < 0 && peso > 1.15) meta = 0;
-    const minimo = this.carico ? Math.min(c.minima, this.lunghezza) : 0;
+    const minimo = this.carico ? Math.min(this.minima, this.lunghezza) : 0;
     const resta = meta > 0 ? this.massima - this.lunghezza : this.lunghezza - minimo;
     const frena = Math.sqrt(2 * c.rampa * 0.9 * Math.max(0, resta));
     meta = limita(meta, -frena, frena);
@@ -274,7 +285,7 @@ export class Corda {
     const forza = n.clone().multiplyScalar(this.tensione);
     this.volo.tira(forza.clone().negate(), alto);
     appeso.tiro = this.tensione / GRAVITA;
-    this.volo.traino = appeso;
+    this.volo.traino = this.mio = appeso;
     // aiuto dell'assistita: l'oscillazione rispetto all'elicottero si spegne da sola
     const aiuto = new Vector3();
     if (this.tensione > 0 && (this.volo.controllo.modalita === 'assistita' || this.volo.comandi.hovering)) {
@@ -303,7 +314,7 @@ export class Corda {
     let meglio: number = CONFIG.corda.portata;
     this.vicino = null;
     for (const k of this.mondo.carichi) {
-      if (k.corda || k.corpo.handle === this.volo.corpo.handle) continue;
+      if (k.corda || !!k.persona !== (this.tipo === 'verricello') || k.corpo.handle === this.volo.corpo.handle) continue;
       const d = k.distanza(p);
       if (d < meglio) {
         meglio = d;

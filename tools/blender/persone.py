@@ -26,9 +26,9 @@ def detto(*a):
 N = len(P.ASPETTO)
 GIACCA, FODERA, CALZONI, SCARPONI, BERRETTO, RISVOLTO, OCCHIO, IRIDE, CAPELLI, FASCIA, FERRO, MAGLIA, SUOLA, SCATOLA = range(N, N + 14)
 P.ASPETTO = np.vstack([P.ASPETTO, [
-    [0.86, 0.29, 0.075, 0.62], [0.13, 0.14, 0.15, 0.85], [0.20, 0.235, 0.31, 0.86], [0.30, 0.205, 0.135, 0.74],
-    [0.135, 0.19, 0.30, 0.93], [0.155, 0.215, 0.335, 0.93], [0.83, 0.81, 0.77, 0.22], [0.17, 0.115, 0.075, 0.12], [0.16, 0.115, 0.08, 0.7],
-    [0.93, 0.68, 0.06, 0.66], [0.55, 0.56, 0.57, 0.32], [0.72, 0.70, 0.64, 0.9], [0.06, 0.06, 0.062, 0.8], [0.85, 0.62, 0.05, 0.5]]])
+    [0.10, 0.35, 0.64, 0.62], [0.13, 0.14, 0.15, 0.85], [0.42, 0.36, 0.28, 0.86], [0.30, 0.205, 0.135, 0.74],
+    [0.74, 0.22, 0.09, 0.93], [0.80, 0.26, 0.11, 0.93], [0.83, 0.81, 0.77, 0.22], [0.17, 0.115, 0.075, 0.12], [0.16, 0.115, 0.08, 0.7],
+    [0.88, 0.27, 0.09, 0.66], [0.55, 0.56, 0.57, 0.32], [0.72, 0.70, 0.64, 0.9], [0.06, 0.06, 0.062, 0.8], [0.85, 0.62, 0.05, 0.5]]])
 v = lambda *a: np.array(a, float)
 lato2 = lambda q: q * (-1, 1, 1)
 
@@ -124,10 +124,11 @@ def figura(posa):
             voci.append((gambe - 0.002 * F.rumore(p + 5, 0.03), CALZONI))
             # giacca a vento imbottita: più larga del corpo, chiusa in fondo e ai polsi, col colletto alto
             g = F.unisci(F.ellissoide_vero(p, (0, -0.36, -2.565), (0.158, 0.2, 0.128)), tronco - 0.012, 0.06)
+            g = F.unisci(g, F.ellissoide_vero(p, (0, -0.47, -2.572), (0.186, 0.19, 0.148)), 0.05)
             righe = np.abs(np.sin((p[:, 1] + 0.03 * F.rumore(p, 0.12)) * np.pi / 0.075)) ** 0.55
             g = g - 0.010 * righe - 0.004 * F.rumore(p + 7, (0.045, 0.03, 0.045))
-            g = np.maximum(g, -(p[:, 1] + 0.545))
-            orlo = np.maximum(np.abs(F.ellissoide_vero(p, (0, -0.44, -2.57), (0.166, 0.19, 0.132)) - 0.012) - 0.010, np.abs(p[:, 1] + 0.548) - 0.021)
+            g = np.maximum(g, -(p[:, 1] + 0.565))
+            orlo = np.maximum(np.abs(F.ellissoide_vero(p, (0, -0.47, -2.572), (0.186, 0.19, 0.148)) - 0.004) - 0.011, np.abs(p[:, 1] + 0.572) - 0.022)
             b1, b2 = [b - 0.008 - 0.007 * np.abs(np.sin(t * np.pi * 3.5)) ** 0.55 for b, t in ((bd, tb), (bs, tc))]
             for b, k in ((b1, 0), (b2, 1)):
                 # la manica finisce al polso
@@ -135,8 +136,10 @@ def figura(posa):
                 asse = asse / np.linalg.norm(asse)
                 g = F.unisci(g, np.maximum(b, (p - posa["polso"][k]) @ asse + 0.008), 0.03)
             collo = np.maximum(np.abs(F.capsula(p, (0, -0.06, -2.548), (0, 0.055, -2.562), 0.092, 0.086)[0]) - 0.012, p[:, 1] - 0.034 + 0.35 * (p[:, 2] + 2.56))
-            voci.append((F.unisci(np.minimum(g, orlo), np.maximum(collo, -(p[:, 1] + 0.06)), 0.012), GIACCA))
-            voci.append((F.scatola(p, (0, -0.27, -2.7065), (0.006, 0.255, 0.014), 0.004), FODERA))
+            giacca = F.unisci(np.minimum(g, orlo), np.maximum(collo, -(p[:, 1] + 0.06)), 0.012)
+            voci.append((giacca, GIACCA))
+            # la cerniera segue la giacca, appena in rilievo
+            voci.append((np.maximum(np.maximum(giacca - 0.004, np.abs(p[:, 0]) - 0.006), p[:, 2] + 2.60), FODERA))
             for k in (0, 1):
                 a = np.array(posa["polso"][k])
                 b = a + (np.array(posa["gomito"][k]) - a) * 0.10
@@ -186,10 +189,10 @@ def viso(p):
         iride = np.hypot(q[:, 0] - c[0] + l * 0.001, q[:, 1] - c[1]) < 0.0052
         voci.append((np.where(iride, bulbo + 1e-4, bulbo + 1.0), IRIDE))
         voci.append((np.where(iride, bulbo + 1.0, bulbo + 1e-4), OCCHIO))
-        ciglio = F.capsula(q, (l * 0.015, 0.0235, -0.1085), (l * 0.034, 0.0285, -0.1005), 0.0036, 0.0042)[0]
-        ciglio = np.minimum(ciglio, F.capsula(q, (l * 0.034, 0.0285, -0.1005), (l * 0.052, 0.0215, -0.0835), 0.0042, 0.0026)[0])
+        ciglio = F.capsula(q, (l * 0.015, 0.0235, -0.1085), (l * 0.034, 0.0275, -0.0985), 0.0024, 0.0030)[0]
+        ciglio = np.minimum(ciglio, F.capsula(q, (l * 0.034, 0.0275, -0.0985), (l * 0.051, 0.0215, -0.0820), 0.0030, 0.0018)[0])
         voci.append((ciglio, CAPELLI))
-        voci.append((F.ellissoide_vero(q, (l * 0.074, -0.006, -0.016), (0.0085, 0.044, 0.026)), CAPELLI))
+        voci.append((F.ellissoide_vero(q, (l * 0.0715, 0.004, -0.012), (0.0068, 0.040, 0.022)), CAPELLI))
         orecchio = F.unisci(F.ellissoide_vero(q, (l * 0.083, -0.018, 0.012), (0.009, 0.029, 0.018)), F.ellissoide_vero(q, (l * 0.081, -0.040, 0.006), (0.007, 0.010, 0.009)), 0.006)
         voci.append((F.togli(orecchio, F.ellissoide_vero(q, (l * 0.092, -0.014, 0.008), (0.006, 0.017, 0.010)), 0.004), P.PELLE))
     voci.append((np.maximum(F.ellissoide_vero(q, (0, 0.012, 0.032), (0.085, 0.10, 0.089)), np.maximum(-q[:, 2] + 0.02, -(q[:, 1] + 0.075))), CAPELLI))
@@ -263,11 +266,20 @@ ADDETTO = {
     "altro": attrezzi_addetto,
 }
 
+# la persona messa in salvo: seduta in cabina, mani sulle cosce
+SEDUTA = {
+    "chi": "persona", "spalla": SPALLE, "gomito": (v(0.258, -0.290, -2.60), v(-0.262, -0.285, -2.61)), "polso": (v(0.168, -0.352, -2.812), v(-0.160, -0.350, -2.80)),
+    "anca": due((0.090, -0.487, -2.6)), "ginocchio": (v(0.128, -0.470, -3.005), v(-0.118, -0.475, -3.01)), "caviglia": (v(0.120, -0.875, -3.02), v(-0.125, -0.87, -2.97)),
+    "punta": (v(0.10, -0.03, -1), v(-0.12, -0.03, -1)),
+    "mano": (lambda p: mano_aperta(p, v(0.168, -0.352, -2.812), v(-0.16, -0.20, -1), v(0.18, 1, -0.2), -1), lambda p: mano_aperta(p, v(-0.160, -0.350, -2.80), v(0.14, -0.20, -1), v(-0.18, 1, -0.2), 1)),
+}
+
 #           forma, riquadro basso e alto, passo, triangoli, origine nel gioco
 FIGURE = {
     "in_piedi": (figura(IN_PIEDI), (-0.42, -1.45, -2.86), (0.50, 0.62, -2.34), 0.0052, 4600, v(0, -1.432, -2.575)),
     "appesa": (figura(APPESA), (-0.40, -1.45, -2.98), (0.40, 0.62, -2.32), 0.0050, 5000, GANCIO),
     "addetto": (figura(ADDETTO), (-0.42, -1.05, -3.30), (0.38, 0.09, -2.05), 0.0050, 4800, v(0, -0.60, -2.575)),
+    "seduta": (figura(SEDUTA), (-0.40, -1.05, -3.30), (0.40, 0.09, -2.32), 0.0054, 3600, v(0, -0.60, -2.575)),
     "viso": (viso, (-0.13, -0.10, -2.75), (0.13, 0.33, -2.40), 0.0026, 2900, None),
     "casco": (P.testa, (-0.16, -0.06, -2.79), (0.16, 0.30, -2.37), 0.0032, 2000, None),
 }
@@ -290,7 +302,7 @@ def pesi(nome, q):
         w[:, 0] = F.gradino(s, 0.1, 1.0) * (1 - F.gradino(vicino, 0.035, 0.10))
         if nome == "addetto":
             w[:, 0] = np.maximum(w[:, 0], 1 - F.gradino(F.lung(q - CAVO), 0.07, 0.12))
-    w[:, 1] = F.gradino(-q[:, 1], 0.55, 1.45) ** 1.3 if nome == "appesa" else F.gradino(-q[:, 1], 0.55, 1.0) ** 1.5 if nome == "addetto" else 0
+    w[:, 1] = F.gradino(-q[:, 1], 0.55, 1.45) ** 1.3 if nome == "appesa" else F.gradino(-q[:, 1], 0.55, 1.0) ** 1.5 if nome == "addetto" else 0  # seduta in cabina non si muove
     return w
 
 
@@ -333,7 +345,7 @@ def main(cartella):
     detto("texture cotte")
     nodi = [{"nome": "persone", "padre": None, "pezzi": []}]
     collo = v(0, 0.02, -2.553)
-    for nome, corpo in (("in_piedi", "in_piedi"), ("appesa", "appesa"), ("addetto", "addetto")):
+    for nome, corpo in (("in_piedi", "in_piedi"), ("appesa", "appesa"), ("addetto", "addetto"), ("seduta", "seduta")):
         origine = FIGURE[corpo][5]
         for parte, perno in ((corpo, origine), ("casco" if nome == "addetto" else "viso", collo)):
             Q, M, U = pezzi[parte]

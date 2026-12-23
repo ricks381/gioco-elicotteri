@@ -97,10 +97,16 @@ export function creaSim(gioco: Gioco) {
       if (luci !== undefined) e.impianti.luci = luci;
       if (faro !== undefined) e.impianti.faro = faro;
     },
-    /** Corda e carichi del volo in corso: `cala` metri subito, `muovi` tiene premuto (1 cala, -1 recupera), `appendi` un oggetto già in volo, `metti` un oggetto in un punto. */
-    corda: (c: { cala?: number; muovi?: number; aggancia?: boolean; sgancia?: boolean; appendi?: IdCarico; metti?: { id: IdCarico; x: number; z: number; prua?: number } }) => {
+    /** Corda e carichi del volo in corso: `verricello` = portellone aperto e addetto già alla soglia; `cala` metri subito, `muovi` tiene premuto (1 cala, -1 recupera), `appendi` un oggetto già in volo, `metti` un oggetto in un punto. */
+    corda: (c: { verricello?: boolean; cala?: number; muovi?: number; aggancia?: boolean; sgancia?: boolean; appendi?: IdCarico; metti?: { id: IdCarico; x: number; z: number; prua?: number } }) => {
       const o = gioco.sessione!.operazioni;
       if (c.metti) o.oggetti.find((k) => k.pezzo.id === c.metti!.id)!.carico.metti(c.metti, undefined, c.metti.prua ?? 0);
+      if (c.verricello) {
+        const r = o.soccorso!;
+        r.vuole = r.attivo = true;
+        r.addetto = r.addettoPrima = 3;
+        gioco.sessione!.elicottero.impianti.portellone.subito(1);
+      }
       if (c.appendi) o.appendiSubito(c.appendi, c.cala ?? 12);
       else if (c.cala !== undefined) o.calaSubito(c.cala);
       if (c.muovi !== undefined) o.muovi(c.muovi);

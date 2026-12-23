@@ -145,6 +145,10 @@ export class Gioco {
   prepara(): Promise<Sessione> {
     this.preparata ??= scarica('il motore fisico', import('./sessione'))
       .then(({ Sessione }) => Sessione.crea(this.motore, this.elicotteri, this.rilievo, this.campo, this.cortile, this.impostazioni, this.parametri.seed))
+      .then((s) => {
+        void this.arruola(s);
+        return s;
+      })
       .catch((e: unknown) => {
         this.preparata = null;
         throw e;
@@ -152,9 +156,29 @@ export class Gioco {
     return this.preparata;
   }
 
+  /** Le persone del verricello arrivano dopo, senza far aspettare. Senza rete si riprova al volo seguente. */
+  arruolata: Promise<void> | null = null;
+
+  private arruola(s: Sessione): Promise<void> {
+    return (this.arruolata ??= (async () => {
+      try {
+        const { Squadra } = await import('../loads/squadra');
+        const scena = await Squadra.scarica(this.motore.renderer);
+        s.operazioni.arruola(scena, this.elicotteri.get('seahawk')!);
+        s.operazioni.squadra!.tutteVisibili(true);
+        await this.motore.renderer.compileAsync(this.motore.scena, this.motore.camera);
+        s.operazioni.squadra!.tutteVisibili(false);
+      } catch (e) {
+        this.arruolata = null;
+        registraErrore(e);
+      }
+    })());
+  }
+
   /** Comincia a volare: dal posto sul piazzale, o da un punto preciso. */
   async vola(id: IdElicottero, dove?: { x: number; z: number; altezza: number; prua: number }): Promise<Sessione> {
     const s = await this.prepara();
+    void this.arruola(s);
     this.fermaProva();
     this.passaggio = null;
     this.mostraParti(false);
@@ -327,6 +351,7 @@ export class Gioco {
     this.campo.aggiorna(camera, vento, ora, centro);
     Funi.guarda(camera, this.motore.renderer.domElement.height);
     this.cortile.aggiorna(camera);
+    this.sessione?.operazioni.squadra?.guardataDa(camera);
   }
 
   avvia(): void {
@@ -399,7 +424,7 @@ export class Gioco {
     const { attrezzo, corda } = s?.operazioni ?? {};
     const mostra = s && corda && attrezzo && !corda.riposto && s.telecamere.tipo !== 'gancio' && s.telecamere.tipo !== 'foto';
     if (!mostra) return void this.riquadro.disegna(null, new THREE.Vector3(), 0, new THREE.Vector3());
-    const da = s.telecamere.occhioGancio(s.volo, s.elicottero.radice.position, s.elicottero.radice.quaternion);
+    const da = s.telecamere.occhioGancio(s.volo, s.elicottero.radice.position, s.elicottero.radice.quaternion, corda);
     this.riquadro.disegna(corda, attrezzo.vista, s.volo.letture.prua, da);
   }
 

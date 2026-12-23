@@ -128,8 +128,8 @@ export const CONFIG = {
     restaAssistita: 0.5,
     /** Oltre il peso massimo di questa frazione il limitatore non lascia salire l'elicottero. */
     tolleranza: 1.05,
-    /** Verricello del Seahawk: lunghezza in metri e peso massimo in kg. */
-    verricello: { lunga: 75, massimo: 270, velocita: 2.2, pesoGancio: 8 },
+    /** Verricello del Seahawk: lunghezza in metri, peso massimo in kg, velocità, lunghezza minima con una persona appesa, spessore del cavo e peso di un metro. */
+    verricello: { lunga: 75, massimo: 270, velocita: 2.2, pesoGancio: 8, minima: 0.4, spessore: 0.0064, pesoMetro: 0.14 },
     /** Lunghezza massima della corda del gancio, in metri, e a quanti metri si ferma quando si cala con un tocco solo. */
     lunga: 40,
     calaDaSola: 15,
@@ -140,6 +140,26 @@ export const CONFIG = {
     spessore: 0.044,
     pesoMetro: 1.1,
     vibra: 1,
+  },
+  /** Recupero di una persona col verricello del Seahawk. */
+  soccorso: {
+    massa: 80,
+    /** Dove aspetta: metri a est, metri a sud, prua in gradi. */
+    posto: [-118, 62, 60],
+    /** Appesa: giro su se stessa, in radianti al secondo. Sotto questa lunghezza di cavo volta la schiena alla cabina. */
+    gira: 0.42,
+    siGira: 4,
+    /** L'addetto si toglie dalla soglia quando mancano questi metri di cavo; secondi per ogni suo spostamento. */
+    lascia: 3.2,
+    passo: 0.8,
+    /** Secondi per salire a bordo e per scendere a terra. */
+    aBordo: 3,
+    /** Quanto si agita la mano di chi saluta, in metri, e quanti saluti al secondo. */
+    saluto: 0.13,
+    saluti: 1.15,
+    /** Entro quanti metri si usa il modello completo; più lontano, quello leggero; oltre la seconda distanza, quello minimo. */
+    dettaglio: 16,
+    lontano: 60,
   },
   carichi: {
     /** Quanto il soffio del rotore spinge i carichi vicini (1 = vero). */
@@ -207,6 +227,8 @@ export const CONFIG = {
     elevazione: 11,
     /** Vista dal gancio: metri davanti all'uscita della corda. */
     gancioAvanti: 0.9,
+    /** Vista dal verricello: metri a destra, in alto e indietro rispetto all'uscita del cavo. */
+    verricello: [0.75, 0.05, -0.15] as [number, number, number],
     /** Con la corda calata l'esterna si allontana: metri in più per ogni metro appeso, e quanto guarda più in basso. */
     allarga: 0.95,
     segueCarico: 0.42,

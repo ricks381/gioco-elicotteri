@@ -346,12 +346,15 @@ export class InterfacciaVolo {
   private descriviPannello(s: Sessione): string {
     const { portellone, porta, pieghe } = s.elicottero.impianti;
     const { operazioni: o } = s;
-    return [o.corda.riposto, o.inDisordine, this.gioco.impostazioni.riquadro, s.attivo, s.puoCambiare, s.volo.motore.stato, s.volo.controllo.posato, s.volo.distrutto, s.puoRipiegare, s.puoAprire, portellone.meta, porta.meta, pieghe.meta, pieghe.t === 0].join();
+    const r = o.soccorso;
+    return [r && [r.vuole, r.attivo, r.fase, r.puoSmettere, r.puoSganciare, r.occupato].join(), !!o.corda.carico, o.corda.riposto, o.inDisordine, this.gioco.impostazioni.riquadro, s.attivo, s.puoCambiare, s.volo.motore.stato, s.volo.controllo.posato, s.volo.distrutto, s.puoRipiegare, s.puoAprire, portellone.meta, porta.meta, pieghe.meta, pieghe.t === 0].join();
   }
 
   private pannello(s: Sessione): HTMLElement[] {
     this.statoPannello = this.descriviPannello(s);
     const v = s.volo;
+    const o = s.operazioni;
+    const r = o.soccorso;
     const fai = (testo: string, cosa: () => void) =>
       tastoVolo(testo, testo, '', () => {
         this.chiudiMenu();
@@ -367,9 +370,22 @@ export class InterfacciaVolo {
     else if (gira && !v.distrutto && (v.controllo.posato || v.controllo.modalita === 'realistica')) voci.push(fai(v.controllo.posato ? 'Spegni i motori' : 'Spegni i motori in volo', () => v.motore.spegni()));
     if (s.puoAprire) {
       for (const { chiave, nome } of dati.aperture) {
+        // chi lavora al portellone non si chiude fuori
+        if (chiave === 'portellone' && s.attivo === 'seahawk' && r?.occupato) continue;
         const corsa = impianti[chiave];
         voci.push(fai(`${corsa.meta ? 'Chiudi' : 'Apri'} ${nome}`, () => (corsa.meta = corsa.meta ? 0 : 1)));
       }
+    }
+    if (s.attivo === 'seahawk' && r && !v.distrutto && prontoAlVolo) {
+      if (r.fase === 'bordo' && s.puoCambiare) voci.push(fai('Fai scendere la persona', () => r.faiScendere()));
+      if (!r.vuole && !r.attivo && s.puoAprire && !o.corda.carico && !o.corda.presa && r.fase !== 'sale' && r.fase !== 'scende') {
+        voci.push(fai('Usa il verricello', () => {
+          o.usaVerricello();
+          this.avvisa({ testo: 'Si apre il portellone e l’addetto si prepara…', tono: 'normale', dura: 5 });
+        }));
+      }
+      if (r.puoSganciare) voci.push(fai('Sgancia la persona', () => o.sgancia()));
+      if (r.puoSmettere) voci.push(fai('Torna al gancio', () => r.smetti()));
     }
     if (s.puoRipiegare) voci.push(fai(pieghe.meta ? 'Apri pale e coda' : 'Ripiega pale e coda', () => (pieghe.meta = pieghe.meta ? 0 : 1)));
     if (!s.operazioni.corda.riposto && !this.gioco.impostazioni.riquadro) voci.push(fai('Accendi vista dal gancio', () => this.gancio.accendiRiquadro(true)));

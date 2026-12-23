@@ -9,6 +9,7 @@ import type { IdElicottero } from '../vehicles/dati';
 import type { Elicottero } from '../vehicles/elicottero';
 import type { Cortile } from '../loads/cortile';
 import { Operazioni, type EventoCarico } from '../loads/operazioni';
+import type { EventoSoccorso } from '../loads/soccorso';
 import type { Campo } from '../world/campo';
 import type { Rilievo } from '../world/rilievo';
 import type { Impostazioni } from './impostazioni';
@@ -55,6 +56,7 @@ export class Sessione {
     this.voli = new Map([...elicotteri.keys()].map((id) => [id, new Volo(mondo, id, seme)]));
     this.operazioni = new Operazioni(mondo, this.voli, cortile);
     this.operazioni.alEvento = (e) => this.evento(e);
+    this.operazioni.alSoccorso = (e) => this.soccorso(e);
     motore.scena.add(this.operazioni.gruppo);
     for (const id of this.voli.keys()) this.posto(id);
     this.applicaImpostazioni();
@@ -99,7 +101,7 @@ export class Sessione {
   /** Prende i comandi di un elicottero, dal suo posto o da un punto scelto. */
   inizia(id: IdElicottero, dove?: Partenza): void {
     this.pulisci();
-    this.operazioni.attiva(id);
+    this.operazioni.daCapo(id);
     for (const altro of this.voli.keys()) {
       this.elicotteri.get(altro)!.nascondiPale(false);
       this.elicotteri.get(altro)!.fermaPale();
@@ -233,8 +235,15 @@ export class Sessione {
     this.alEvento(e);
   }
 
+  private soccorso(e: EventoSoccorso): void {
+    if (e.tipo === 'pronto') this.avvisa({ testo: 'Verricello pronto: vai sopra la persona e tocca Cala cavo', tono: 'bene', dura: 6 });
+    else if (e.tipo === 'aBordo') this.avvisa({ testo: 'Persona a bordo. Atterra per farla scendere', tono: 'bene', dura: 6 });
+    else this.avvisa({ testo: e.salva ? 'Missione compiuta: la persona è in salvo' : 'La persona è scesa', tono: 'bene', dura: 6 });
+  }
+
   private agganciato(chi: Agganciabile): void {
     const { corda } = this.operazioni;
+    if (chi.persona) return this.avvisa({ testo: 'Persona agganciata: tocca Porta a bordo e resta fermo', tono: 'bene', dura: 6 });
     const t = (kg: number) => Math.round(kg).toLocaleString('it-IT');
     if (corda.troppo) this.avvisa({ testo: `${chi.nome}: ${t(chi.massa)} kg, troppo pesante. Il gancio regge ${t(corda.capacita)} kg`, tono: 'grave', dura: 6 });
     else this.avvisa({ testo: `${chi.nome} agganciato: ${t(chi.massa)} kg. Sali piano per tendere la corda`, tono: 'bene', dura: 5 });

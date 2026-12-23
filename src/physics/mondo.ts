@@ -22,6 +22,9 @@ const OGGETTI = 0x0002_ffff;
 /** Oggetti sollevabili, e quello che in questo momento pende da un elicottero: i raggi verso il basso non lo devono vedere. */
 export const SOLLEVABILI = 0x0004_ffff;
 export const APPESI = 0x0008_ffff;
+/** Le persone poggiano su terreno, tetti e piazzole, ma l'elicottero non le urta mai. */
+export const PERSONE = 0x0010_0003;
+export const SCAFI = 0xffff_ffef;
 const SOLO_OGGETTI = 0xffff_0006;
 const SOLO_FISSI = 0xffff_0002;
 

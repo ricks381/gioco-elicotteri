@@ -6,7 +6,7 @@ import { Vento, densitaRelativa } from './atmosfera';
 import { inversaMassa } from './carico';
 import { creaRuote, type Ruota } from './carrello';
 import { Controllo, Disco, comandiFermi, type Carattere, type Comandi, type Strumenti } from './controllo';
-import type { MondoFisico } from './mondo';
+import { SCAFI, type MondoFisico } from './mondo';
 import { GRAVITA, gradino, insegui, limita, rumore1 } from './numeri';
 import { ARIA, anelloDiVortice, passoPerSpinta, potenza, spinta, type Flusso } from './rotore';
 import { Turbina } from './turbina';
@@ -165,7 +165,7 @@ export class Volo {
     });
 
     this.corpo = mondo.rapier.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setCanSleep(false).setCcdEnabled(true));
-    for (const s of v.scafo) this.scafo.push(mondo.rapier.createCollider(RAPIER.ColliderDesc.cuboid(...s.mezzi).setTranslation(...s.centro).setDensity(0).setFriction(0.5).setRestitution(0.05), this.corpo));
+    for (const s of v.scafo) this.scafo.push(mondo.rapier.createCollider(RAPIER.ColliderDesc.cuboid(...s.mezzi).setTranslation(...s.centro).setDensity(0).setFriction(0.5).setRestitution(0.05).setCollisionGroups(SCAFI), this.corpo));
     this.pesa();
     this.adesso = this.posa();
     this.prima = this.posa();
@@ -179,9 +179,12 @@ export class Volo {
   }
   private codaVia = false;
 
+  /** Chili di chi è stato portato a bordo. */
+  passeggeri = 0;
+
   /** Massa totale in chilogrammi. */
   get massa(): number {
-    return this.dati.reale.pesoVuoto + this.carattere.equipaggio + this.carburante;
+    return this.dati.reale.pesoVuoto + this.carattere.equipaggio + this.carburante + this.passeggeri;
   }
 
   get giri(): number {

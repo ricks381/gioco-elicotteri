@@ -281,6 +281,11 @@ export class Elicottero {
     this.disponi();
   }
 
+  /** Il modello, con l'origine e gli assi della fisica: qui si attacca chi viaggia a bordo. */
+  get modello(): THREE.Object3D {
+    return this.radice.children[0]!;
+  }
+
   /** Dopo un urto le pale si staccano dal mozzo. */
   nascondiPale(si: boolean): void {
     for (const r of this.rotori) r.nascondi(si);

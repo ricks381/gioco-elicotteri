@@ -5,11 +5,14 @@ import { Corda } from '../physics/corda';
 import type { MondoFisico } from '../physics/mondo';
 import type { Volo } from '../physics/volo';
 import type { IdElicottero } from '../vehicles/dati';
+import type { Elicottero } from '../vehicles/elicottero';
 import { Attrezzo } from './attrezzo';
 import type { Cortile, Pezzo } from './cortile';
 import type { IdCarico } from './dati';
 import { vistoDa } from './imbraco';
 import { postoIniziale } from './posti';
+import { Soccorso, type EventoSoccorso } from './soccorso';
+import { Squadra } from './squadra';
 
 export type EventoCarico = { tipo: 'aggancio'; chi: Agganciabile } | { tipo: 'sgancio'; chi: Agganciabile } | { tipo: 'botta'; chi: Agganciabile; velocita: number; salute: number } | { tipo: 'tesa' };
 
@@ -29,8 +32,14 @@ export class Operazioni {
   private calaFino: number | null = null;
   private lenta = 0;
   private segnalato: Pezzo | null = null;
+  /** Verricello con le sue persone: c'è appena il loro modello è scaricato. */
+  soccorso: Soccorso | null = null;
+  squadra: Squadra | null = null;
+  /** La persona sale a bordo da sola, con un tocco solo. */
+  private portaSu = false;
+  alSoccorso: (e: EventoSoccorso) => void = () => {};
 
-  constructor(private readonly mondo: MondoFisico, voli: ReadonlyMap<IdElicottero, Volo>, readonly cortile: Cortile) {
+  constructor(private readonly mondo: MondoFisico, private readonly voli: ReadonlyMap<IdElicottero, Volo>, readonly cortile: Cortile) {
     this.oggetti = cortile.pezzi.map((pezzo) => {
       const carico = new Carico(mondo, pezzo.id, pezzo.dati);
       carico.anello = pezzo.imbraco.anello;
@@ -45,8 +54,22 @@ export class Operazioni {
     c.metti(p.posto.posizione, p.posto.posizione.y, p.posto.rotazione);
   }
 
+  /** Aggiunge verricello, addetto e persona da soccorrere. */
+  arruola(scena: THREE.Object3D, seahawk: Elicottero): void {
+    this.soccorso = new Soccorso(this.mondo, this.voli.get('seahawk')!, seahawk.impianti);
+    this.soccorso.alEvento = (e) => this.alSoccorso(e);
+    this.squadra = new Squadra(scena, seahawk, this.soccorso, this.cortile.modelli);
+    this.gruppo.add(this.squadra.gruppo);
+  }
+
+  /** I comandi della corda muovono il cavo del verricello? */
+  get alVerricello(): boolean {
+    return this.attivo === 'seahawk' && this.soccorso?.attivo === true;
+  }
+
+  /** Attrezzo che il pilota sta usando: gancio dei carichi o verricello. */
   get attrezzo(): Attrezzo {
-    return this.attrezzi.get(this.attivo)!;
+    return this.alVerricello ? this.squadra!.attrezzo : this.attrezzi.get(this.attivo)!;
   }
 
   get corda(): Corda {
@@ -66,21 +89,47 @@ export class Operazioni {
       if (a.corda.carico) a.corda.sgancia(a.punta);
       a.corda.raccogli();
     }
+    this.soccorso?.ritira();
     this.calaFino = null;
+    this.portaSu = false;
     this.attivo = id;
+  }
+
+  /** Nuovo volo: anche chi era a bordo torna dove aspettava. */
+  daCapo(id: IdElicottero): void {
+    this.attiva(id);
+    this.soccorso?.azzera();
   }
 
   /** Il pilota tiene premuto: 1 = cala, -1 = recupera, 0 = fermo. */
   muovi(comando: number): void {
-    if (comando !== 0) this.calaFino = null;
-    this.corda.comando = this.calaFino === null ? comando : 1;
+    if (comando !== 0) {
+      this.calaFino = null;
+      this.portaSu = false;
+    }
+    this.corda.comando = this.calaFino !== null ? 1 : this.portaSu ? -1 : comando;
+  }
+
+  usaVerricello(): void {
+    this.calaFino = null;
+    this.portaSu = false;
+    this.soccorso?.usa();
+  }
+
+  /** Recupera il cavo fino a portare a bordo la persona. */
+  portaABordo(si = true): void {
+    this.portaSu = si;
+  }
+
+  get staSalendo(): boolean {
+    return this.portaSu && this.soccorso?.fase === 'cavo';
   }
 
   /** Cala il gancio da solo: due metri più del suolo che c'è sotto, al massimo quanto serve per lavorare comodi. */
   calaDaSolo(): void {
     const c = this.corda;
     const p = c.alto;
-    this.calaFino = Math.min(c.massima, CONFIG.corda.calaDaSola, Math.max(5, p.y - this.mondo.sotto(p.x, p.y, p.z, c.volo.corpo).quota - 1));
+    this.calaFino = Math.min(c.massima, c.tipo === 'verricello' ? c.massima : CONFIG.corda.calaDaSola, Math.max(5, p.y - this.mondo.sotto(p.x, p.y, p.z, c.volo.corpo).quota - 1));
   }
 
   /** Aggancia l'oggetto a portata. Falso se la corda non ci arriva. */
@@ -93,6 +142,11 @@ export class Operazioni {
   sgancia(): void {
     const c = this.corda;
     const chi = c.carico;
+    if (chi?.persona) {
+      this.soccorso!.sgancia();
+      if (!c.carico) this.alEvento({ tipo: 'sgancio', chi });
+      return;
+    }
     c.sgancia(this.attrezzo.punta);
     if (!chi) return;
     this.attrezzo.scatta();
@@ -130,14 +184,14 @@ export class Operazioni {
   }
 
   riordina(): void {
-    this.attiva(this.attivo);
+    this.daCapo(this.attivo);
     this.cortile.riordina();
     for (const o of this.oggetti) this.posa(o.pezzo, o.carico);
   }
 
   /** Qualche oggetto non è più dove stava all'inizio? */
   get inDisordine(): boolean {
-    return !this.corda.carico && this.oggetti.some((o) => o.carico.salute < 1 || o.carico.adesso.posizione.distanceTo(postoIniziale(o.pezzo.id).posizione) > 0.5);
+    return !this.corda.carico && !this.corda.presa && (this.soccorso?.spostata || this.oggetti.some((o) => o.carico.salute < 1 || o.carico.adesso.posizione.distanceTo(postoIniziale(o.pezzo.id).posizione) > 0.5));
   }
 
   /** Oggetto a portata del gancio, con il punto in cui scrivere il suo nome. */
@@ -145,7 +199,7 @@ export class Operazioni {
     const c = this.corda;
     if (!c.vicino || c.presa) return null;
     const t = c.vicino.corpo.translation();
-    return { chi: c.vicino, sopra: new THREE.Vector3(t.x, t.y + 0.4, t.z), massimo: c.capacita };
+    return { chi: c.vicino, sopra: new THREE.Vector3(t.x, t.y + (c.vicino.persona ? -0.1 : 0.4), t.z), massimo: c.capacita };
   }
 
   /** Il gancio sta scendendo da solo. */
@@ -170,7 +224,12 @@ export class Operazioni {
       c.comando = 0;
     }
     const presa = c.presa;
+    const s = this.soccorso;
+    const gancio = this.attrezzi.get('seahawk')!.corda;
+    // prima di usare il verricello la corda dei carichi rientra da sola
+    if (s?.vuole && !s.attivo && this.attivo === 'seahawk') gancio.comando = -1;
     for (const a of this.attrezzi.values()) a.corda.passo(dt);
+    s?.prima(dt, gancio.riposto);
     if (presa && !c.presa && c.carico) this.alEvento({ tipo: 'aggancio', chi: c.carico });
     for (const o of this.oggetti) o.carico.passo(dt);
   }
@@ -179,10 +238,12 @@ export class Operazioni {
   dopo(dt: number): void {
     for (const o of this.oggetti) o.carico.dopo(dt);
     for (const a of this.attrezzi.values()) a.corda.dopo(dt);
+    this.soccorso?.dopo(dt);
+    this.squadra?.passo(dt);
     const c = this.corda;
     const appeso = this.appeso;
     const legacci = appeso ? appeso.pezzo.imbraco.tiranti.map((t) => ({ p: this.nelMondo(appeso.carico, t.punto), lunga: t.lunga })) : null;
-    this.attrezzo.passo(dt, legacci);
+    this.attrezzi.get(this.attivo)!.passo(dt, legacci);
     if (c.carico) {
       const era = this.lenta;
       this.lenta = c.tensione > c.carico.massa * 2 ? 0 : this.lenta + dt;
@@ -234,12 +295,14 @@ export class Operazioni {
       this.segnalato = vicino;
     }
     const vivi = this.oggetti.filter((o) => o.pezzo.vivo).map((o) => ({ pezzo: o.pezzo, appeso: o === appeso }));
-    for (const a of this.attrezzi.values()) a.anima(k, dt, a === this.attrezzo ? vivi : []);
+    const suo = this.attrezzi.get(this.attivo);
+    for (const a of this.attrezzi.values()) a.anima(k, dt, a === suo ? vivi : []);
+    this.squadra?.anima(k, dt);
   }
 
   /** Fine del volo: corde raccolte, oggetti fermi dove sono. */
   finisci(): void {
-    this.attiva(this.attivo);
+    this.daCapo(this.attivo);
     this.segnalato?.segnala(false);
     this.segnalato = null;
     for (const o of this.oggetti) {

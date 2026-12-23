@@ -45,7 +45,7 @@ export class Filo {
   private passi = 0;
   private fermi = 0;
 
-  constructor(private readonly mondo: MondoFisico, private readonly raggio: number, n: number = CONFIG.corda.nodi) {
+  constructor(private readonly mondo: MondoFisico, private readonly raggio: number, private readonly pesoMetro: number = CONFIG.corda.pesoMetro, n: number = CONFIG.corda.nodi) {
     this.n = n;
     this.prima = new Float64Array(n * 3);
     this.adesso = new Float64Array(n * 3);
@@ -192,11 +192,11 @@ export class Filo {
     soffia.addScaledVector(asse, -soffia.dot(asse));
     // freccia: peso del tratto e spinta dell'aria contro il tiro
     const carica = soffia.multiplyScalar(0.6 * 1.2 * 0.04 * soffia.length());
-    const pesa = new Vector3(0, -c.pesoMetro * GRAVITA, 0);
+    const pesa = new Vector3(0, -this.pesoMetro * GRAVITA, 0);
     carica.add(pesa.addScaledVector(asse, -pesa.dot(asse)));
     const freccia = carica.multiplyScalar((d * d) / (8 * tiro)).clampLength(0, d * 0.035);
     // vibrazioni: frequenza vera, limitata a ciò che si può vedere
-    const onda = Math.sqrt(tiro / c.pesoMetro);
+    const onda = Math.sqrt(tiro / this.pesoMetro);
     const strappo = limita(Math.abs(aria.tensione - this.tiroPrima) / dt / 40_000, 0, 9);
     this.tiroPrima = aria.tensione;
     const forte = aria.vento.length();

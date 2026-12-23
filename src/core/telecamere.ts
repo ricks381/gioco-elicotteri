@@ -88,9 +88,11 @@ export class Telecamere {
   }
 
   /** Occhio della telecamera del gancio, sotto la pancia. */
-  occhioGancio(volo: Volo, p: THREE.Vector3, q: THREE.Quaternion): THREE.Vector3 {
+  occhioGancio(volo: Volo, p: THREE.Vector3, q: THREE.Quaternion, corda: Corda): THREE.Vector3 {
     const [x, y, z] = volo.dati.volo.gancio;
-    const da = new THREE.Vector3(x, y, z - CONFIG.telecamere.gancioAvanti).applyQuaternion(q).add(p);
+    const c = CONFIG.telecamere;
+    // al verricello si guarda da fuori del portellone, accanto al cavo
+    const da = (corda.tipo === 'verricello' ? corda.punto.clone().add(new THREE.Vector3(...c.verricello)) : new THREE.Vector3(x, y, z - c.gancioAvanti)).applyQuaternion(q).add(p);
     da.y = Math.max(da.y, volo.letture.quota - volo.letture.altezza + 0.25);
     return da;
   }
@@ -176,7 +178,7 @@ export class Telecamere {
         break;
       }
       case 'gancio': {
-        const da = this.occhioGancio(volo, p, q);
+        const da = this.occhioGancio(volo, p, q, corda);
         // guarda dritto in basso, con il muso verso l'alto dello schermo
         fov = Riquadro.punta(camera, corda, da, corda.riposto ? da.clone().setY(l.quota - l.altezza) : gancio, l.prua, d.zoom);
         break;

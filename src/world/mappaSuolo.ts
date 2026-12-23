@@ -85,13 +85,28 @@ export function creaMappaSuolo(rilievo: Rilievo): MappaSuolo {
     return c;
   };
   const bosco = new Float32Array(n * n);
+  // quota e pendenza sfumate tra un nodo e l'altro: senza, i bordi in collina verrebbero a gradini
+  const nodi = rilievo.celle + 1;
+  const pendenze = new Float32Array(nodi * nodi);
+  for (let r = 0; r < nodi; r++) {
+    for (let q = 0; q < nodi; q++) {
+      const quota = (a: number, b: number) => rilievo.griglia[limita(a, 0, nodi - 1) * nodi + limita(b, 0, nodi - 1)]!;
+      pendenze[r * nodi + q] = 1 / Math.hypot((quota(r, q + 1) - quota(r, q - 1)) / (2 * rilievo.passo), 1, (quota(r + 1, q) - quota(r - 1, q)) / (2 * rilievo.passo));
+    }
+  }
+  const sfuma = (v: ArrayLike<number>, a: number, b: number): number => {
+    const [i, j] = [Math.min(nodi - 2, a | 0), Math.min(nodi - 2, b | 0)];
+    const [u, w] = [a - i, b - j];
+    const k = i * nodi + j;
+    return (v[k]! * (1 - w) + v[k + 1]! * w) * (1 - u) + (v[k + nodi]! * (1 - w) + v[k + nodi + 1]! * w) * u;
+  };
   for (let r = 0; r < n; r++) {
     for (let q = 0; q < n; q++) {
       const [x, z] = [metri(q), metri(r)];
       const k = r * n + q;
-      const g = Math.min(rilievo.celle - 1, (r * rilievo.celle / n) | 0) * (rilievo.celle + 1) + Math.min(rilievo.celle - 1, (q * rilievo.celle / n) | 0);
-      const h = rilievo.griglia[g]!;
-      const ny = 1 / Math.hypot((rilievo.griglia[g + 1]! - h) / rilievo.passo, 1, (rilievo.griglia[g + rilievo.celle + 1]! - h) / rilievo.passo);
+      const [gr, gq] = [((r + 0.5) * rilievo.celle) / n, ((q + 0.5) * rilievo.celle) / n];
+      const h = sfuma(rilievo.griglia, gr, gq);
+      const ny = sfuma(pendenze, gr, gq);
       const centro = Math.hypot(x / 1.3, z);
       let d1 = Infinity;
       let d2 = Infinity;

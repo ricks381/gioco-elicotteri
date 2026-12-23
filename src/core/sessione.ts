@@ -45,7 +45,7 @@ export class Sessione {
     seme: number,
   ) {
     for (const o of campo.ostacoli) mondo.aggiungi(o);
-    this.telecamere = new Telecamere(motore, rilievo);
+    this.telecamere = new Telecamere(motore, rilievo, mondo);
     this.voli = new Map([...elicotteri.keys()].map((id) => [id, new Volo(mondo, id, seme)]));
     for (const id of this.voli.keys()) this.posto(id);
     this.applicaImpostazioni();

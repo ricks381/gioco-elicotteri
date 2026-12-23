@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { atan, color, cos, float, fract, max, mix, positionLocal, sin, smoothstep, uniform, vec3 } from 'three/tsl';
+import { atan, color, cos, float, fract, max, mix, positionLocal, positionViewDirection, pow, sin, smoothstep, transformNormalToView, uniform, varying, vec3 } from 'three/tsl';
 import { CONFIG } from '../config';
 import { gradino, limita } from '../physics/numeri';
 
@@ -78,7 +78,11 @@ export class RotoreVisivo {
     const uniforme = float(corda * this.pale.length).div(r.mul(2 * Math.PI)).clamp(0, 0.55);
     const punta = smoothstep(this.raggio * 0.985, this.raggio, r).oneMinus();
     const radice = smoothstep(this.raggio * 0.1, this.raggio * 0.2, r);
-    m.opacityNode = mix(settore.mul(copertura).mul(0.95).add(uniforme.mul(0.4)), uniforme.mul(0.8), this.pieno).mul(punta).mul(radice).mul(this.quanto);
+    // visto di taglio lo sguardo attraversa più pala: il disco si fa più scuro, non sparisce
+    const normale = varying(transformNormalToView(vec3(sin(this.cono).negate().mul(sin(theta)), cos(this.cono), sin(this.cono).negate().mul(cos(theta)))));
+    const spessore = float(1).div(max(normale.normalize().dot(positionViewDirection).abs(), CONFIG.rotori.taglio));
+    const vista = mix(settore.mul(copertura).mul(0.95).add(uniforme.mul(0.4)), uniforme.mul(0.8), this.pieno);
+    m.opacityNode = pow(vista.oneMinus(), spessore).oneMinus().mul(punta).mul(radice).mul(this.quanto);
     // un filo più chiaro in punta, come le strisce di sicurezza
     m.colorNode = mix(color(0x1b1d20), color(0x6d6a55), smoothstep(this.raggio * 0.94, this.raggio * 0.955, r).mul(smoothstep(this.raggio * 0.975, this.raggio * 0.985, r).oneMinus()));
     const s = sin(this.cono);

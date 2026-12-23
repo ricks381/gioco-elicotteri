@@ -161,6 +161,8 @@ export const CONFIG = {
     sfocaA: 0.62,
     /** Tempo di scatto simulato, in secondi: più lungo = scia più larga. */
     otturatore: 0.009,
+    /** Quanto si addensa il disco visto di taglio: più piccolo = più scuro (tra 0,1 e 1). */
+    taglio: 0.34,
     /** Gradi di inclinazione dello stabilizzatore del Seahawk da fermo. */
     stabilizzatore: 34,
     /** Larghezza delle pale in metri. */

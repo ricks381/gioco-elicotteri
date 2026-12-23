@@ -61,6 +61,13 @@ export class MondoFisico {
     return { quota, normale: new Vector3(...this.rilievo.normale(x, z, 1)) };
   }
 
+  /** Da `da` si vede `a` senza terreno, edifici o elicotteri in mezzo? `largo` = metri liberi attorno alla linea dello sguardo. */
+  siVede(da: Vector3, a: Vector3, escludi: RAPIER.RigidBody, largo = 0): boolean {
+    const verso = a.clone().sub(da);
+    if (this.rapier.castRay(new RAPIER.Ray(da, verso), 1, true, undefined, undefined, undefined, escludi)) return false;
+    return largo === 0 || !this.rapier.castShape(da, { x: 0, y: 0, z: 0, w: 1 }, verso, new RAPIER.Ball(largo), 0, 0.7, true, undefined, SOLO_OGGETTI, undefined, escludi);
+  }
+
   /** Il disco di un rotore tocca un ostacolo fermo? */
   tocca(centro: Vector3, rotazione: { x: number; y: number; z: number; w: number }, raggio: number, escludi: RAPIER.RigidBody): boolean {
     return this.rapier.intersectionWithShape(centro, rotazione, new RAPIER.Cylinder(0.1, raggio), undefined, undefined, undefined, escludi) !== null;

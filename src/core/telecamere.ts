@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { CONFIG } from '../config';
 import { angolo, caso, gradino, insegui, limita, mescola, rumore1 } from '../physics/numeri';
+import type { MondoFisico } from '../physics/mondo';
 import type { Volo } from '../physics/volo';
 import type { Rilievo } from '../world/rilievo';
 import type { Motore } from './motore';
@@ -16,12 +17,12 @@ export class Telecamere {
   /** Sguardo scelto col dito: giro e altezza in radianti, zoom come moltiplicatore. */
   private readonly dito = { giro: 0, alto: 0, zoom: 1, fermo: 0, tocca: false };
   private readonly esterna = { prua: 0, distanza: 1, alto: 0, bersaglio: new THREE.Vector3(), pronta: false };
-  private readonly fissa = { posizione: new THREE.Vector3(), numero: 0, da: 0, fov: 40 };
+  private readonly fissa = { posizione: new THREE.Vector3(), numero: 0, da: 0, fov: 40, coperta: 0 };
   private readonly libera = { posizione: new THREE.Vector3(), giro: 0, alto: 0, fov: 45 };
   private tempo = 0;
   private scossa = 0;
 
-  constructor(private readonly motore: Motore, private readonly rilievo: Rilievo) {}
+  constructor(private readonly motore: Motore, private readonly rilievo: Rilievo, private readonly mondo: MondoFisico) {}
 
   scegli(t: Telecamera): void {
     const { camera } = this.motore;
@@ -170,15 +171,24 @@ export class Telecamere {
       }
       case 'cinematica': {
         const f = this.fissa;
-        const via = f.posizione.distanceTo(p);
-        if (f.numero === 0 || this.tempo - f.da > c.durataFissa || via > Math.max(150, l.suolo * 5)) this.scegliFissa(p, l.velocita, l.prua);
+        let via = f.posizione.distanceTo(p);
+        // se qualcosa resta in mezzo per più di un attimo, l'operatore cambia posto
+        f.coperta = f.numero > 0 && !this.mondo.siVede(f.posizione, p, volo.corpo) ? f.coperta + dt : 0;
+        if (f.numero === 0 || this.tempo - f.da > c.durataFissa || via > Math.max(150, l.suolo * 5) || (f.coperta > 0.7 && this.tempo - f.da > 1.5)) {
+          for (let prove = 0; prove < 9; prove++) {
+            this.scegliFissa(p, l.velocita, l.prua);
+            if (this.mondo.siVede(f.posizione, p, volo.corpo, prove < 6 ? 6 : 0)) break;
+          }
+          f.coperta = 0;
+          via = f.posizione.distanceTo(p);
+        }
         f.posizione.y = Math.max(f.posizione.y, this.rilievo.altezza(f.posizione.x, f.posizione.z) + 1.2);
         camera.position.copy(f.posizione);
         camera.up.set(0, 1, 0);
         camera.lookAt(p.x, p.y + 0.8, p.z);
         // come un operatore con lo zoom: l'elicottero riempie sempre una buona parte dell'immagine
         f.fov = insegui(f.fov, limita((2 * Math.atan((volo.id === 'ch47' ? 19 : 15) / Math.max(10, via))) / RAD, 9, 50), 0.5, dt);
-        fov = f.fov / d.zoom ** -1;
+        fov = f.fov * d.zoom;
         break;
       }
       case 'foto': {

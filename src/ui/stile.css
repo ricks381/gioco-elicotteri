@@ -307,7 +307,7 @@ a { color: inherit; }
 [data-livello='spento'] > :not(.mirino) { display: none; }
 
 .messaggi { position: absolute; top: calc(max(20px, env(safe-area-inset-top)) + 84px); left: 50%; translate: -50% 0; width: min(560px, calc(100vw - 520px)); display: grid; justify-items: center; gap: 8px; pointer-events: none; }
-.messaggio { padding: 10px 20px; border-radius: 14px; background: rgb(18 24 29 / 0.72); font-size: 18px; font-weight: 600; text-align: center; text-wrap: balance; }
+.messaggio { max-width: 400px; padding: 10px 20px; border-radius: 14px; background: rgb(18 24 29 / 0.72); font-size: 18px; font-weight: 600; text-align: center; text-wrap: balance; }
 .messaggio:empty { display: none; }
 .messaggio[data-tono='bene'] { background: #1f6b43; }
 .messaggio[data-tono='attenzione'] { background: var(--segnale); color: #1c1503; }

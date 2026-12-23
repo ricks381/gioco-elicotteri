@@ -1,4 +1,6 @@
 import './ui/stile.css';
+import { CONFIG } from './config';
+import { limita } from './physics/numeri';
 import { ascoltaErrori, erroreGrave } from './core/errori';
 import { Gioco } from './core/gioco';
 import { creaMotore } from './core/motore';
@@ -7,6 +9,8 @@ import { creaSim } from './core/sim';
 import { mostraDiagnosi } from './ui/diagnosi';
 import { controllaVersione, creaMenu } from './ui/menu';
 import { avviaProva } from './ui/prova';
+import { preparaSuoni } from './ui/suoni';
+import { creaInterfacciaVolo } from './ui/volo';
 
 ascoltaErrori();
 
@@ -20,13 +24,26 @@ async function avvia(): Promise<void> {
   const motore = await creaMotore(tela, { forzaWebGL: parametri.webgl, fuoriSchermo: parametri.fuorischermo });
   const gioco = new Gioco(motore, parametri);
   await gioco.carica((f) => (barra.value = f));
-  if (parametri.hud) creaMenu(gioco);
+  const volo = parametri.hud ? creaInterfacciaVolo(gioco) : null;
+  if (volo) {
+    preparaSuoni(() => gioco.impostazioni.suoni);
+    creaMenu(gioco, volo);
+  }
   gioco.avvia();
   document.querySelector('.avvio')!.remove();
   window.__sim = creaSim(gioco);
   controllaVersione();
   if (parametri.diagnosi) await mostraDiagnosi(gioco);
   if (parametri.prova) await avviaProva(gioco);
+  // un indirizzo con posizione, altezza o telecamera porta direttamente in volo
+  else if (parametri.pos || parametri.alt !== null || parametri.cam) {
+    const id = parametri.heli ?? 'seahawk';
+    const bordo = CONFIG.terreno.lato / 2 - 250;
+    const [x, z] = parametri.pos ?? [id === 'seahawk' ? CONFIG.vetrina.postoSeahawk : CONFIG.vetrina.postoChinook, 0];
+    const dove = parametri.pos || parametri.alt !== null ? { x: limita(x, -bordo, bordo), z: limita(z, -bordo, bordo), altezza: parametri.alt ?? 0, prua: parametri.hdg } : undefined;
+    await (volo ?? gioco).vola(id, dove);
+    if (parametri.cam) gioco.inquadra(parametri.cam);
+  }
 }
 
 avvia().catch((e: unknown) => {

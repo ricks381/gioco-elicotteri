@@ -1,0 +1,232 @@
+import * as THREE from 'three/webgpu';
+import { CONFIG } from '../config';
+import { angolo, caso, gradino, insegui, limita, mescola, rumore1 } from '../physics/numeri';
+import type { MondoFisico } from '../physics/mondo';
+import type { Volo } from '../physics/volo';
+import type { Rilievo } from '../world/rilievo';
+import type { Motore } from './motore';
+
+export const TELECAMERE = ['esterna', 'abitacolo', 'gancio', 'portellone', 'cinematica', 'foto'] as const;
+export type Telecamera = (typeof TELECAMERE)[number];
+
+const RAD = Math.PI / 180;
+
+/** Le sei telecamere del volo. Seguono la posizione interpolata dell'elicottero. */
+export class Telecamere {
+  tipo: Telecamera = 'esterna';
+  /** Sguardo scelto col dito: giro e altezza in radianti, zoom come moltiplicatore. */
+  private readonly dito = { giro: 0, alto: 0, zoom: 1, fermo: 0, tocca: false };
+  private readonly esterna = { prua: 0, distanza: 1, alto: 0, bersaglio: new THREE.Vector3(), pronta: false };
+  private readonly fissa = { posizione: new THREE.Vector3(), numero: 0, da: 0, fov: 40, coperta: 0 };
+  private readonly libera = { posizione: new THREE.Vector3(), giro: 0, alto: 0, fov: 45 };
+  private tempo = 0;
+  private scossa = 0;
+
+  constructor(private readonly motore: Motore, private readonly rilievo: Rilievo, private readonly mondo: MondoFisico) {}
+
+  scegli(t: Telecamera): void {
+    const { camera } = this.motore;
+    if (t === 'foto') {
+      const e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
+      Object.assign(this.libera, { giro: e.y, alto: e.x, fov: camera.fov });
+      this.libera.posizione.copy(camera.position);
+    }
+    // uscendo dalle foto si torna esattamente dov'era
+    if (this.tipo !== 'foto' && t !== 'foto') Object.assign(this.dito, { giro: 0, alto: 0, zoom: 1, fermo: 0 });
+    if (t !== 'esterna') this.esterna.pronta = false;
+    if (t === 'cinematica') this.fissa.numero = 0;
+    this.tipo = t;
+  }
+
+  /** Riparte dalla posizione attuale dell'elicottero, senza scie dal punto precedente. */
+  azzera(): void {
+    Object.assign(this.dito, { giro: 0, alto: 0, zoom: 1, fermo: 0, tocca: false });
+    this.esterna.pronta = false;
+    this.fissa.numero = 0;
+  }
+
+  /** Vibrazione breve dopo un urto, da 0 a 1. */
+  scuoti(quanto: number): void {
+    this.scossa = Math.max(this.scossa, quanto);
+  }
+
+  /** Trascinamento di un dito, in frazioni dello schermo. */
+  trascina(dx: number, dy: number): void {
+    const d = this.dito;
+    d.fermo = 0;
+    if (this.tipo === 'foto') {
+      this.libera.giro += dx * 1.6 * (this.libera.fov / 45);
+      this.libera.alto = limita(this.libera.alto + dy * 1.2 * (this.libera.fov / 45), -1.5, 1.5);
+      return;
+    }
+    const dentro = this.tipo === 'abitacolo' || this.tipo === 'portellone';
+    const forza = dentro ? 1 : -1;
+    d.giro += dx * 3.4 * forza;
+    d.alto += dy * 2 * forza;
+    if (dentro) {
+      d.giro = limita(d.giro, -2.3, 2.3);
+      d.alto = limita(d.alto, -1.1, 0.8);
+    } else d.alto = limita(d.alto, -0.42, 1.25);
+  }
+
+  /** Due dita: `scala` > 1 allarga (avvicina), più lo spostamento comune delle dita. */
+  pizzica(scala: number, dx = 0, dy = 0): void {
+    this.dito.fermo = 0;
+    if (this.tipo === 'foto') {
+      const { camera } = this.motore;
+      this.libera.posizione.addScaledVector(new THREE.Vector3(-1, 0, 0).applyQuaternion(camera.quaternion), dx * 16).addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion), dy * 12);
+      this.libera.posizione.addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion), Math.log(scala) * 14);
+      return;
+    }
+    this.dito.zoom = limita(this.dito.zoom / scala, 0.45, 3);
+  }
+
+  tieni(tocca: boolean): void {
+    this.dito.tocca = tocca;
+  }
+
+  /** `p`, `q` = posizione e rotazione interpolate dell'elicottero. */
+  aggiorna(dt: number, volo: Volo, p: THREE.Vector3, q: THREE.Quaternion): void {
+    const { camera } = this.motore;
+    const l = volo.letture;
+    const c = CONFIG.telecamere;
+    this.tempo += dt;
+    this.scossa = insegui(this.scossa, 0, 0.25, dt);
+    const d = this.dito;
+    if (!d.tocca) d.fermo += dt;
+    let fov: number = c.campoVisivo;
+    const dati = volo.dati.volo;
+
+    switch (this.tipo) {
+      case 'esterna': {
+        const e = this.esterna;
+        const lontano = dati.rotori.length > 1 ? c.distanza.ch47 : c.distanza.seahawk;
+        const corre = gradino(l.suolo, 8, 70);
+        const muove = l.suolo > 5 ? Math.atan2(l.velocita.x, -l.velocita.z) : l.prua;
+        // guarda un po' verso dove si va, non solo dove punta il muso
+        const verso = l.prua + limita(angolo(muove - l.prua), -0.5, 0.5) * gradino(l.suolo, 5, 20) * 0.6;
+        if (!e.pronta) {
+          Object.assign(e, { prua: verso, distanza: lontano, alto: 0, pronta: true });
+          e.bersaglio.copy(p);
+        }
+        e.prua += angolo(verso - e.prua) * (1 - Math.exp(-dt / c.ritardoPrua));
+        e.distanza = insegui(e.distanza, lontano * (1 + 0.32 * corre), 0.8, dt);
+        // il bersaglio resta un filo indietro: così si sente quando l'elicottero accelera
+        const segue = p.clone().addScaledVector(l.velocita, -c.ritardo);
+        e.bersaglio.lerp(segue, 1 - Math.exp(-dt / 0.12));
+        if (e.bersaglio.distanceTo(p) > 14) e.bersaglio.copy(segue);
+        if (!d.tocca && d.fermo > 2.5 && l.suolo > 7) {
+          d.giro = insegui(angolo(d.giro), 0, 0.9, dt);
+          d.alto = insegui(d.alto, 0, 0.9, dt);
+        }
+        const giro = e.prua + d.giro;
+        const alto = c.elevazione * RAD + d.alto;
+        const r = e.distanza * d.zoom;
+        const bersaglio = e.bersaglio.clone();
+        bersaglio.y += 1.1 + r * 0.03;
+        const pos = new THREE.Vector3(-Math.sin(giro) * Math.cos(alto), Math.sin(alto), Math.cos(giro) * Math.cos(alto)).multiplyScalar(r).add(bersaglio);
+        // mai dentro il terreno, nemmeno quando sale tra la telecamera e l'elicottero
+        let minimo = -Infinity;
+        for (const t of [0, 0.25, 0.5]) minimo = Math.max(minimo, (this.rilievo.altezza(mescola(pos.x, bersaglio.x, t), mescola(pos.z, bersaglio.z, t)) + 1.4 - bersaglio.y * t) / (1 - t));
+        const alza = Math.max(0, minimo - pos.y);
+        e.alto = alza > e.alto ? insegui(e.alto, alza, 0.05, dt) : insegui(e.alto, alza, 0.6, dt);
+        pos.y = Math.max(pos.y + e.alto, this.rilievo.altezza(pos.x, pos.z) + 1);
+        camera.position.copy(pos);
+        camera.up.set(0, 1, 0);
+        camera.lookAt(bersaglio);
+        fov = c.campoVisivo + 7 * corre;
+        break;
+      }
+      case 'abitacolo':
+      case 'portellone': {
+        const interno = this.tipo === 'abitacolo';
+        const da = new THREE.Vector3(...(interno ? dati.occhi : dati.portellone.da));
+        const guarda = new THREE.Quaternion();
+        if (interno) {
+          if (!d.tocca && d.fermo > 3 && l.suolo > 5) (d.giro = insegui(d.giro, 0, 0.7, dt)), (d.alto = insegui(d.alto, 0, 0.7, dt));
+          guarda.setFromEuler(new THREE.Euler(d.alto - 0.1, d.giro, 0, 'YXZ'));
+          fov = c.campoInterno / Math.max(0.8, 1 / d.zoom);
+        } else {
+          const m = new THREE.Matrix4().lookAt(da, new THREE.Vector3(...dati.portellone.verso), new THREE.Vector3(0, 1, 0));
+          guarda.setFromEuler(new THREE.Euler(d.alto, d.giro, 0, 'YXZ')).premultiply(new THREE.Quaternion().setFromRotationMatrix(m));
+          fov = c.campoInterno;
+        }
+        // vibrazione leggera dei rotori, più forte attorno ai 35 km/h e nell'anello di vortice
+        const kmh = l.aria * 3.6;
+        const trema = volo.giri * (0.35 + 1.1 * Math.exp(-(((kmh - 35) / 12) ** 2)) + 3 * l.vortice) * c.vibrazione;
+        const t = this.tempo * 13;
+        da.x += trema * rumore1(t, 91);
+        da.y += trema * 1.5 * rumore1(t, 92);
+        camera.position.copy(da.applyQuaternion(q).add(p));
+        camera.quaternion.copy(q).multiply(guarda);
+        break;
+      }
+      case 'gancio': {
+        camera.position.copy(new THREE.Vector3(...dati.gancio).applyQuaternion(q).add(p));
+        camera.position.y = Math.max(camera.position.y, l.quota - l.altezza + 0.25);
+        // guarda dritto in basso, con il muso verso l'alto dello schermo
+        camera.quaternion.setFromEuler(new THREE.Euler(-Math.PI / 2, -l.prua, 0, 'YXZ'));
+        fov = limita(c.campoGancio * d.zoom, 22, 80);
+        break;
+      }
+      case 'cinematica': {
+        const f = this.fissa;
+        let via = f.posizione.distanceTo(p);
+        // se qualcosa resta in mezzo per più di un attimo, l'operatore cambia posto
+        f.coperta = f.numero > 0 && !this.mondo.siVede(f.posizione, p, volo.corpo) ? f.coperta + dt : 0;
+        if (f.numero === 0 || this.tempo - f.da > c.durataFissa || via > Math.max(150, l.suolo * 5) || (f.coperta > 0.7 && this.tempo - f.da > 1.5)) {
+          for (let prove = 0; prove < 9; prove++) {
+            this.scegliFissa(p, l.velocita, l.prua);
+            if (this.mondo.siVede(f.posizione, p, volo.corpo, prove < 6 ? 6 : 0)) break;
+          }
+          f.coperta = 0;
+          via = f.posizione.distanceTo(p);
+        }
+        f.posizione.y = Math.max(f.posizione.y, this.rilievo.altezza(f.posizione.x, f.posizione.z) + 1.2);
+        camera.position.copy(f.posizione);
+        camera.up.set(0, 1, 0);
+        camera.lookAt(p.x, p.y + 0.8, p.z);
+        // come un operatore con lo zoom: l'elicottero riempie sempre una buona parte dell'immagine
+        f.fov = insegui(f.fov, limita((2 * Math.atan((volo.id === 'ch47' ? 19 : 15) / Math.max(10, via))) / RAD, 9, 50), 0.5, dt);
+        fov = f.fov * d.zoom;
+        break;
+      }
+      case 'foto': {
+        const f = this.libera;
+        f.posizione.y = Math.max(f.posizione.y, this.rilievo.altezza(f.posizione.x, f.posizione.z) + 0.4);
+        const da = f.posizione.clone().sub(p);
+        if (da.length() > 220) f.posizione.copy(p).add(da.setLength(220));
+        camera.position.copy(f.posizione);
+        camera.quaternion.setFromEuler(new THREE.Euler(f.alto, f.giro, 0, 'YXZ'));
+        fov = f.fov;
+        break;
+      }
+    }
+    if (this.scossa > 0.01 && this.tipo !== 'foto') {
+      const t = this.tempo * 16;
+      camera.position.x += this.scossa * 0.35 * rumore1(t, 95);
+      camera.position.y += this.scossa * 0.35 * rumore1(t, 96);
+    }
+    if (Math.abs(camera.fov - fov) > 0.02) {
+      camera.fov = limita(fov, 8, 85);
+      this.motore.inquadra();
+    }
+    camera.updateMatrixWorld();
+  }
+
+  private scegliFissa(p: THREE.Vector3, v: THREE.Vector3, prua: number): void {
+    const f = this.fissa;
+    f.numero++;
+    f.da = this.tempo;
+    const veloce = Math.hypot(v.x, v.z);
+    const s = f.numero;
+    const verso = veloce > 3 ? Math.atan2(v.x, -v.z) : prua + (caso(s, 81) - 0.5) * 5;
+    const avanti = veloce > 3 ? Math.min(150, veloce * 3.4) : 24 + 14 * caso(s, 82);
+    const lato = (caso(s, 83) < 0.5 ? -1 : 1) * (veloce > 3 ? 14 + 22 * caso(s, 84) : 0);
+    f.posizione.set(p.x + Math.sin(verso) * avanti + Math.cos(verso) * lato, 0, p.z - Math.cos(verso) * avanti + Math.sin(verso) * lato);
+    const suolo = this.rilievo.altezza(f.posizione.x, f.posizione.z);
+    // una volta da terra, una volta alla sua altezza
+    const sopra = p.y - suolo;
+    f.posizione.y = suolo + (s % 3 === 0 && sopra > 15 ? sopra + 5 : Math.min(sopra * 0.35 + 1.8, 9));
+  }
+}

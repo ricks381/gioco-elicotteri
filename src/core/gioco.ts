@@ -3,12 +3,20 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CONFIG } from '../config';
 import { ELICOTTERI, ID_ELICOTTERI, type GruppoParti, type IdElicottero } from '../vehicles/dati';
 import { Elicottero } from '../vehicles/elicottero';
-import { Piazzale } from '../world/piazzale';
+import { Campo } from '../world/campo';
+import { Cielo } from '../world/cielo';
+import { generaTerreno } from '../world/genera';
+import type { Rilievo } from '../world/rilievo';
+import { Terreno } from '../world/terreno';
 import { CicloFisso } from './ciclo';
-import { registraErrore } from './errori';
+import { registraErrore, scarica } from './errori';
+import { caricaImpostazioni } from './impostazioni';
 import type { Motore } from './motore';
 import type { Parametri } from './parametri';
+import type { Sessione } from './sessione';
+import { RisoluzioneAutomatica } from './risoluzione';
 import { type Riassunto, Statistiche } from './statistiche';
+import type { Telecamera } from './telecamere';
 import { type Inquadratura, tragitto } from './tragitto';
 
 export type Vista = IdElicottero | 'entrambi';
@@ -23,7 +31,7 @@ export interface Misure extends Riassunto {
   memoria: number;
 }
 
-/** Stato e regole della scena: per ora la vetrina con i due elicotteri fermi sul piazzale. */
+/** Motore, mondo e ciclo del gioco. Fuori dal volo mostra la vetrina con i due elicotteri fermi sul piazzale. */
 export class Gioco {
   readonly elicotteri = new Map<IdElicottero, Elicottero>();
   readonly ciclo = new CicloFisso(1 / CONFIG.fisica.passiAlSecondo, CONFIG.fisica.maxPassiPerFotogramma, (dt) => this.passo(dt));
@@ -34,9 +42,29 @@ export class Gioco {
   alCambio: (() => void) | null = null;
   vista: Vista = 'entrambi';
   partiVisibili = false;
+  /** Fermo del tutto: nemmeno il disegno (app in secondo piano). */
   inPausa = false;
+  /** Tempo di gioco fermo, ma l'immagine resta viva (menu di pausa, telecamera foto). */
+  congelato = false;
+  /** Il volo in corso, se c'è. */
+  sessione: Sessione | null = null;
+  readonly impostazioni = caricaImpostazioni();
+  /** Scrive i comandi del pilota prima di ogni fotogramma, e si aggiorna subito dopo il disegno. */
+  leggiComandi: ((dt: number) => void) | null = null;
+  dopoIlDisegno: ((dt: number) => void) | null = null;
+  /** Avvisa quando il sistema interrompe il gioco. */
+  alleInterruzioni: (() => void) | null = null;
+  /** In volo la risoluzione si adatta da sola ai tempi misurati; gli script di prova la fissano. */
+  risoluzioneAutomatica = true;
 
-  private piazzale!: Piazzale;
+  private readonly adatta = new RisoluzioneAutomatica();
+  private preparata: Promise<Sessione> | null = null;
+  private rilievo!: Rilievo;
+  private cielo!: Cielo;
+  private terreno!: Terreno;
+  private campo!: Campo;
+  private tempo = 0;
+  private disegnato = 0;
   private readonly controlli: OrbitControls;
   private readonly timer: THREE.GPUTimer;
   private readonly cpu = new Statistiche(120);
@@ -69,26 +97,86 @@ export class Gioco {
     const pesi = Object.values(ELICOTTERI).map((d) => __PESI__[d.file]!);
     const letti = pesi.map(() => 0);
     const totale = pesi.reduce((a, b) => a + b, 0);
-    const [piazzale] = await Promise.all([
-      Piazzale.crea(renderer, scena),
+    this.cielo = new Cielo(renderer, scena);
+    const [campo] = await Promise.all([
+      generaTerreno().then(({ rilievo, mappa }) => {
+        this.rilievo = rilievo;
+        this.terreno = new Terreno(rilievo, mappa);
+        return Campo.crea(rilievo, mappa.alberi);
+      }),
       ...ID_ELICOTTERI.map(async (id, i) => {
         const e = await Elicottero.carica(id, (byte) => {
           letti[i] = Math.min(byte, pesi[i]!);
           avanzamento((0.9 * letti.reduce((a, b) => a + b, 0)) / totale);
         });
-        e.radice.position.x = id === 'seahawk' ? CONFIG.vetrina.postoSeahawk : CONFIG.vetrina.postoChinook;
-        e.radice.rotation.y = -THREE.MathUtils.degToRad(this.parametri.hdg);
         this.elicotteri.set(id, e);
       }),
     ]);
-    this.piazzale = piazzale;
-    this.piazzale.ora(this.parametri.ora);
+    this.campo = campo;
+    scena.add(this.terreno.gruppo, campo.gruppo);
     for (const id of ID_ELICOTTERI) scena.add(this.elicotteri.get(id)!.radice);
+    this.alPosto();
+    this.cielo.ora(this.parametri.ora);
     this.guarda(this.parametri.heli ?? 'entrambi', true);
     this.mostraParti(this.parametri.parti);
     avanzamento(0.93);
     await renderer.compileAsync(scena, camera);
     avanzamento(1);
+  }
+
+  /** Mette i due elicotteri ai loro posti sul piazzale. */
+  private alPosto(): void {
+    for (const [id, e] of this.elicotteri) {
+      e.radice.position.set(id === 'seahawk' ? CONFIG.vetrina.postoSeahawk : CONFIG.vetrina.postoChinook, CONFIG.piazzale.sporge, 0);
+      e.radice.rotation.set(0, -THREE.MathUtils.degToRad(this.parametri.hdg), 0);
+    }
+  }
+
+  /** Scarica e prepara la fisica. Si può chiamare in anticipo, così il volo parte subito. */
+  prepara(): Promise<Sessione> {
+    this.preparata ??= scarica('il motore fisico', import('./sessione'))
+      .then(({ Sessione }) => Sessione.crea(this.motore, this.elicotteri, this.rilievo, this.campo, this.impostazioni, this.parametri.seed))
+      .catch((e: unknown) => {
+        this.preparata = null;
+        throw e;
+      });
+    return this.preparata;
+  }
+
+  /** Comincia a volare: dal posto sul piazzale, o da un punto preciso. */
+  async vola(id: IdElicottero, dove?: { x: number; z: number; altezza: number; prua: number }): Promise<Sessione> {
+    const s = await this.prepara();
+    this.fermaProva();
+    this.passaggio = null;
+    this.mostraParti(false);
+    this.controlli.enabled = false;
+    this.motore.spostaCentro(0);
+    s.inizia(id, dove);
+    this.congelato = false;
+    this.sessione = s;
+    return s;
+  }
+
+  /** Torna alla vetrina. */
+  atterra(): void {
+    const s = this.sessione;
+    if (!s) return;
+    this.sessione = null;
+    this.congelato = false;
+    s.finisci();
+    this.alPosto();
+    const { camera } = this.motore;
+    camera.fov = CONFIG.disegno.campoVisivo;
+    camera.up.set(0, 1, 0);
+    this.motore.inquadra();
+    this.controlli.enabled = true;
+    this.guarda(s.attivo, true);
+  }
+
+  /** Cambia telecamera. In "foto" il tempo si ferma. */
+  inquadra(t: Telecamera): void {
+    this.sessione?.telecamere.scegli(t);
+    this.congelato = t === 'foto';
   }
 
   /** Inquadra uno dei due elicotteri o entrambi. */
@@ -127,11 +215,11 @@ export class Gioco {
   }
 
   ora(ora: number): void {
-    this.piazzale.ora(ora);
+    this.cielo.ora(ora);
   }
 
   nuvole(velocita: number): void {
-    this.piazzale.nuvole(velocita);
+    this.cielo.nuvole(velocita);
   }
 
   mostraParti(attivo: boolean): void {
@@ -161,6 +249,11 @@ export class Gioco {
   }
 
   private passo(dt: number): void {
+    this.tempo += dt;
+    if (this.sessione) {
+      this.sessione.passo(dt);
+      return;
+    }
     this.rotazione.prima = this.rotazione.ora;
     if (this.gira && !this.passaggio) this.rotazione.ora += THREE.MathUtils.degToRad(CONFIG.vetrina.rotazione) * dt;
     if (this.passaggio) this.passaggio.t += dt / CONFIG.vetrina.passaggio;
@@ -168,7 +261,7 @@ export class Gioco {
   }
 
   /** Applica lo stato alla scena, interpolando tra gli ultimi due passi. */
-  private applica(): void {
+  private applicaVetrina(): void {
     const { camera } = this.motore;
     const angolo = THREE.MathUtils.lerp(this.rotazione.prima, this.rotazione.ora, this.ciclo.alfa);
     const delta = angolo - this.applicata;
@@ -183,7 +276,7 @@ export class Gioco {
       if (p.t >= 1) this.passaggio = null;
     }
     this.controlli.update();
-    camera.position.y = Math.max(camera.position.y, 0.35);
+    camera.position.y = Math.max(camera.position.y, this.rilievo.altezza(camera.position.x, camera.position.z) + 0.4);
     camera.lookAt(this.controlli.target);
 
     const s = this.inProva;
@@ -198,9 +291,40 @@ export class Gioco {
     }
   }
 
+  /** Applica lo stato alla scena, interpolando tra gli ultimi due passi, e prepara ciò che dipende dalla telecamera. */
+  applica(): void {
+    const { camera } = this.motore;
+    const ora = this.tempo + this.ciclo.alfa * this.ciclo.dt;
+    const dt = THREE.MathUtils.clamp(ora - this.disegnato, 0, 0.25);
+    this.disegnato = ora;
+    const centro = new THREE.Vector3(0.5, 0, 0);
+    let alto = 0;
+    let vento = new THREE.Vector3();
+    if (this.sessione) {
+      this.sessione.anima(this.ciclo.alfa, this.congelato ? 0 : dt);
+      const v = this.sessione.volo;
+      centro.copy(this.sessione.elicottero.radice.position);
+      alto = v.letture.altezza;
+      vento = v.letture.vento;
+    } else {
+      this.applicaVetrina();
+      vento.set(CONFIG.vento.scelte[this.impostazioni.vento], 0, 0);
+    }
+    camera.updateMatrixWorld();
+    this.cielo.segui(camera.position, centro, alto);
+    this.terreno.aggiorna(camera);
+    this.campo.aggiorna(camera, vento, ora, centro);
+  }
+
   avvia(): void {
     this.motore.renderer.setAnimationLoop((t: number) => this.fotogramma(t));
-    document.addEventListener('visibilitychange', () => this.pausa(document.hidden));
+    const interrompi = () => this.alleInterruzioni?.();
+    document.addEventListener('visibilitychange', () => {
+      this.pausa(document.hidden);
+      interrompi();
+    });
+    addEventListener('blur', interrompi);
+    addEventListener('pagehide', interrompi);
   }
 
   pausa(ferma: boolean): void {
@@ -212,12 +336,25 @@ export class Gioco {
     if (this.inPausa) return;
     const ms = this.ultimo === null ? null : t - this.ultimo;
     this.ultimo = t;
-    if (ms !== null) {
-      this.statistiche.aggiungi(ms);
-      this.ciclo.avanza(ms / 1000);
-      this.primaDiDisegnare?.(ms / 1000);
+    if (ms === null) return this.disegna();
+    this.statistiche.aggiungi(ms);
+    this.avanza(ms);
+    if (this.sessione && !this.congelato && this.risoluzioneAutomatica) {
+      const gpu = this.gpu.riassunto();
+      const nuova = this.adatta.aggiungi(ms, gpu.campioni ? gpu.msMedi : null);
+      if (nuova !== null) this.motore.risoluzione(nuova);
     }
-    this.disegna();
+  }
+
+  /** Un fotogramma intero: comandi, fisica, disegno, interfaccia. Senza disegno serve solo agli script di prova. */
+  avanza(ms: number, disegna = true): void {
+    const dt = Math.min(ms / 1000, 0.25);
+    this.leggiComandi?.(dt);
+    if (!this.congelato) this.ciclo.avanza(ms / 1000);
+    this.primaDiDisegnare?.(ms / 1000);
+    if (disegna) this.disegna();
+    else this.applica();
+    this.dopoIlDisegno?.(dt);
   }
 
   /** Disegna un fotogramma con lo stato attuale. */

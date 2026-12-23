@@ -1,0 +1,83 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import { Vector3 } from 'three/webgpu';
+import { CONFIG } from '../config';
+import type { Rilievo } from '../world/rilievo';
+
+/** Ostacolo fermo: scatola o cilindro, con la posizione del centro. */
+export type Ostacolo =
+  | { forma: 'scatola'; x: number; y: number; z: number; mezzi: [number, number, number]; giro?: number }
+  | { forma: 'cilindro'; x: number; y: number; z: number; raggio: number; mezzaAltezza: number };
+
+export interface Appoggio {
+  /** Quota della superficie. */
+  quota: number;
+  normale: Vector3;
+}
+
+const GIU = { x: 0, y: -1, z: 0 };
+/** Gruppi di Rapier: il terreno sta da solo, così i raggi verso il basso cercano solo ciò che vi sta sopra. */
+const TERRENO = 0x0001_ffff;
+const OGGETTI = 0x0002_ffff;
+const SOLO_OGGETTI = 0xffff_0002;
+
+/** Mondo fisico di Rapier con il terreno e gli ostacoli fermi. */
+export class MondoFisico {
+  readonly rapier: RAPIER.World;
+
+  private constructor(readonly rilievo: Rilievo) {
+    this.rapier = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+    this.rapier.timestep = 1 / CONFIG.fisica.passiAlSecondo;
+    const n = rilievo.celle + 1;
+    // Rapier vuole le altezze colonna per colonna, con le righe lungo Z
+    const colonne = new Float32Array(n * n);
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) colonne[c * n + r] = rilievo.griglia[r * n + c]!;
+    this.rapier.createCollider(RAPIER.ColliderDesc.heightfield(n - 1, n - 1, colonne, { x: rilievo.lato, y: 1, z: rilievo.lato }).setFriction(0.7).setCollisionGroups(TERRENO));
+  }
+
+  static async crea(rilievo: Rilievo): Promise<MondoFisico> {
+    await RAPIER.init();
+    return new MondoFisico(rilievo);
+  }
+
+  aggiungi(o: Ostacolo): RAPIER.Collider {
+    const d = o.forma === 'scatola' ? RAPIER.ColliderDesc.cuboid(...o.mezzi) : RAPIER.ColliderDesc.cylinder(o.mezzaAltezza, o.raggio);
+    d.setTranslation(o.x, o.y, o.z).setFriction(0.6).setCollisionGroups(OGGETTI);
+    if (o.forma === 'scatola' && o.giro) d.setRotation({ x: 0, y: Math.sin(o.giro / 2), z: 0, w: Math.cos(o.giro / 2) });
+    return this.rapier.createCollider(d);
+  }
+
+  togli(c: RAPIER.Collider): void {
+    this.rapier.removeCollider(c, false);
+  }
+
+  /** Superficie sotto un punto: terreno, oppure piazzola o tetto se ce n'è uno in mezzo. */
+  sotto(x: number, y: number, z: number, escludi?: RAPIER.RigidBody): Appoggio {
+    const quota = this.rilievo.altezza(x, z);
+    const alto = y - quota;
+    if (alto > 0 && alto < 400) {
+      const t = this.rapier.castRayAndGetNormal(new RAPIER.Ray({ x, y, z }, GIU), alto, false, undefined, SOLO_OGGETTI, undefined, escludi);
+      if (t && y - t.timeOfImpact > quota + 0.02 && t.normal.y > 0.3) return { quota: y - t.timeOfImpact, normale: new Vector3(t.normal.x, t.normal.y, t.normal.z) };
+    }
+    return { quota, normale: new Vector3(...this.rilievo.normale(x, z, 1)) };
+  }
+
+  /** Da `da` si vede `a` senza terreno, edifici o elicotteri in mezzo? `largo` = metri liberi attorno alla linea dello sguardo. */
+  siVede(da: Vector3, a: Vector3, escludi: RAPIER.RigidBody, largo = 0): boolean {
+    const verso = a.clone().sub(da);
+    if (this.rapier.castRay(new RAPIER.Ray(da, verso), 1, true, undefined, undefined, undefined, escludi)) return false;
+    return largo === 0 || !this.rapier.castShape(da, { x: 0, y: 0, z: 0, w: 1 }, verso, new RAPIER.Ball(largo), 0, 0.7, true, undefined, SOLO_OGGETTI, undefined, escludi);
+  }
+
+  /** Il disco di un rotore tocca un ostacolo fermo? */
+  tocca(centro: Vector3, rotazione: { x: number; y: number; z: number; w: number }, raggio: number, escludi: RAPIER.RigidBody): boolean {
+    return this.rapier.intersectionWithShape(centro, rotazione, new RAPIER.Cylinder(0.1, raggio), undefined, undefined, undefined, escludi) !== null;
+  }
+
+  passo(): void {
+    this.rapier.step();
+  }
+
+  libera(): void {
+    this.rapier.free();
+  }
+}

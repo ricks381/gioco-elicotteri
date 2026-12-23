@@ -9,6 +9,8 @@ export interface Motore {
   /** true = WebGPU, false = versione di riserva WebGL2. */
   webgpu: boolean;
   misura(): void;
+  /** Da chiamare dopo aver cambiato il campo visivo. */
+  inquadra(): void;
   risoluzione(fattore: number): void;
   /** Sposta verso destra il centro dell'immagine, in punti: lascia posto alla scheda a sinistra. */
   spostaCentro(punti: number): void;
@@ -70,6 +72,7 @@ export async function creaMotore(tela: HTMLCanvasElement, { forzaWebGL = false, 
     camera,
     webgpu: (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend === true,
     misura,
+    inquadra,
     risoluzione,
     spostaCentro: (punti) => {
       centro = punti;

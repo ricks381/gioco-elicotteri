@@ -7,9 +7,214 @@ export const CONFIG = {
     maxPassiPerFotogramma: 12,
   },
 
+  /** Volo: valori comuni e carattere dei due elicotteri. I dati reali (pesi, misure) stanno in vehicles/dati.ts. */
+  volo: {
+    /** Durata dell'accensione in secondi: completa e rapida. */
+    avvioCompleto: 25,
+    avvioRapido: 5,
+    /** Prontezza della turbina a dare più potenza, in secondi. */
+    rispostaMotore: 0.55,
+    /** Efficienza in più quando l'elicottero trasla (0,2 = +20%). */
+    traslazione: 0.2,
+    /** Sotto questi giri (1 = regime) parte l'avviso. */
+    giriBassi: 0.93,
+    /** Limiti di velocità verticale all'atterraggio, in m/s: perfetto, duro, con danni; oltre è un incidente. */
+    atterraggio: { perfetto: 1.5, duro: 3, danni: 6 },
+    /** Anello di vortice nella modalità realistica: quanta spinta si perde e quanto scuote. */
+    vortice: { perdita: 0.5, scossa: 0.5 },
+    /** Carburante consumato, in kg per kWh, e rifornimento in kg al secondo. */
+    consumo: 0.3,
+    rifornimento: 15,
+
+    seahawk: {
+      /** Peso totale che il rotore regge a quota zero, lontano dal suolo, con tutto il passo: kg. */
+      reggeKg: 10_300,
+      /** Potenza massima, in kW, e potenza per vincere l'aria sulle pale. */
+      potenza: 2_450,
+      profilo: 430,
+      /** Carburante alla partenza e pieno; equipaggio e dotazioni: kg. */
+      carburante: 1_100,
+      equipaggio: 270,
+      /** Inerzia (kg·m²): beccheggio, imbardata, rollio. Più alta = più pesante da girare. */
+      inerzia: [52_000, 50_000, 10_500],
+      /** Ritardo del disco dopo il comando, in secondi. */
+      ritardo: 0.12,
+      /** Quanto il disco inclinato forza la fusoliera, in N·m per radiante. */
+      rigidezza: 230_000,
+      /** Inclinazione massima del disco, in gradi. */
+      disco: 11,
+      /** Smorzamento verticale: velocità verticale che azzera tutto il passo, in m/s. */
+      riferimento: 30,
+      /** Superfici frenanti (m²): di lato, da sotto, di fronte. */
+      resistenza: [17, 13, 3.2],
+      /** Impennaggi in coda (m²): verticale e orizzontale, e loro distanza dal baricentro. */
+      coda: [6, 5, 8.6],
+      /** Prontezza d'assetto: velocità desiderata per grado di errore, e rapidità con cui la si raggiunge. */
+      assetto: 2.3,
+      prontezza: 4.2,
+      /** Velocità massima con cui cambia l'assetto richiesto, in gradi al secondo. */
+      rapidita: 30,
+      /** Pilota automatico: guadagno sulla velocità e sulla posizione. */
+      frenaVelocita: 0.55,
+      tienePosizione: 0.32,
+      /** Assetti massimi in gradi: accelerare, frenare lasciando la leva, frenare tirandola, virata. */
+      acceleraGradi: 18,
+      frenaGradi: 14,
+      tiraGradi: 26,
+      virataGradi: 45,
+      /** Velocità a leva tutta avanti, indietro e di lato, in m/s. */
+      avanti: 69.4,
+      indietro: 11,
+      lato: 14,
+      /** Salita e discesa massime, in m/s. */
+      sale: 9,
+      scende: 7,
+      /** Accelerazione verticale massima, in m/s². */
+      spintaVerticale: 4,
+      /** Rotazione sul posto, in gradi al secondo. */
+      ruota: 55,
+    },
+
+    ch47: {
+      reggeKg: 25_000,
+      potenza: 5_700,
+      profilo: 480,
+      carburante: 2_200,
+      equipaggio: 350,
+      inerzia: [265_000, 250_000, 50_000],
+      ritardo: 0.22,
+      rigidezza: 260_000,
+      disco: 12,
+      riferimento: 34,
+      resistenza: [34, 26, 5.2],
+      coda: [6, 5, 6],
+      assetto: 1.35,
+      prontezza: 2.5,
+      rapidita: 13,
+      frenaVelocita: 0.34,
+      tienePosizione: 0.2,
+      acceleraGradi: 13,
+      frenaGradi: 13,
+      tiraGradi: 22,
+      virataGradi: 32,
+      avanti: 66.7,
+      indietro: 9,
+      lato: 9,
+      sale: 7,
+      scende: 6,
+      spintaVerticale: 2.6,
+      ruota: 32,
+    },
+  },
+
+  /** Leve a schermo, tastiera e gamepad. */
+  comandi: {
+    /** Parte centrale della leva che non fa nulla (0,04 = 4% della corsa). */
+    zonaMorta: 0.04,
+    zonaMortaRotazione: 0.12,
+    zonaMortaGamepad: 0.1,
+    /** Quanto il centro della leva è più fine dei bordi: 0 = lineare, 1 = tutto cubico. */
+    progressiva: 0.6,
+    /** Corsa delle leve in punti, e corsa verticale della leva sinistra nella modalità realistica. */
+    corsa: 70,
+    corsaCollettivo: 105,
+    /** Con tastiera e gamepad, in realistica: quanto cambia il collettivo al secondo a fondo corsa. */
+    collettivoAlSecondo: 0.45,
+    /** Zona in cui la leva risponde al pollice, in punti attorno al suo posto: verso il centro dello schermo e verso l'alto. */
+    zona: { dentro: 215, su: 175 },
+    /** Posto delle leve, in frazioni dello schermo (la destra è allo specchio). */
+    posto: { x: 0.125, y: 0.77 },
+  },
+
+  incidente: {
+    /** Secondi prima che lo schermo si oscuri, e durata della dissolvenza. */
+    attesa: 3.2,
+    dissolvenza: 0.7,
+    /** Quanta velocità conservano le pale che si staccano (1 = tutta). */
+    slancio: 0.35,
+  },
+
+  telecamere: {
+    /** Campo visivo verticale in gradi: esterna, abitacolo e portellone, gancio. */
+    campoVisivo: 46,
+    campoInterno: 62,
+    campoGancio: 52,
+    /** Distanza dalla fusoliera, in metri, ed elevazione in gradi. */
+    distanza: { seahawk: 27, ch47: 33 },
+    elevazione: 11,
+    /** Secondi di ritardo dietro alla posizione e alla prua. */
+    ritardo: 0.045,
+    ritardoPrua: 0.45,
+    /** Ampiezza della vibrazione in cabina, in metri. */
+    vibrazione: 0.0035,
+    /** Durata massima di un'inquadratura cinematica, in secondi. */
+    durataFissa: 10,
+  },
+
+  /** Aspetto dei rotori in movimento. */
+  rotori: {
+    /** Gradi di cui le pale si raddrizzano passando da ferme a regime, e gradi di cono in più a pieno carico. */
+    pendenza: 2.6,
+    cono: 5,
+    /** Tra questi giri (1 = regime) le pale lasciano il posto al disco sfocato. */
+    sfocaDa: 0.3,
+    sfocaA: 0.62,
+    /** Tempo di scatto simulato, in secondi: più lungo = scia più larga. */
+    otturatore: 0.009,
+    /** Quanto si addensa il disco visto di taglio: più piccolo = più scuro (tra 0,1 e 1). */
+    taglio: 0.34,
+    /** Gradi di inclinazione dello stabilizzatore del Seahawk da fermo. */
+    stabilizzatore: 34,
+    /** Larghezza delle pale in metri. */
+    corda: { seahawk: 0.53, seahawkCoda: 0.25, ch47: 0.81 },
+  },
+
+  vento: {
+    /** Quanto le raffiche cambiano la velocità media (0,35 = ±35%) e ogni quanti secondi. */
+    raffiche: 0.35,
+    periodoRaffiche: 7,
+    /** Di quanti gradi gira il vento durante una raffica. */
+    rotazioneRaffiche: 14,
+    /** Finestra, in metri, su cui il vento "sente" il rilievo, e quota a cui smette di sentirlo. */
+    scalaRilievo: 45,
+    altezzaRilievo: 130,
+    /** Velocità a 10 m dal suolo per le tre scelte del menu, in m/s. */
+    scelte: { calmo: 0, leggero: 4, forte: 10 },
+  },
+
+  /** Terreno di prova della Fase 1: campo piatto, colline attorno, montagne in fondo. */
+  terreno: {
+    seme: 11,
+    /** Lato della zona dettagliata, in metri, e numero di celle per lato. */
+    lato: 5120,
+    celle: 1024,
+    raggioCampo: 330,
+    altezzaDolci: 70,
+    altezzaColline: 260,
+    altezzaMontagne: 1500,
+    /** Fin dove si vedono le montagne, in metri. */
+    orizzonte: 15000,
+    /** Riquadri per lato e distanza fino a cui usare ogni livello di dettaglio, in metri. */
+    riquadri: 16,
+    distanze: [260, 620, 1300, 1e9],
+    /** Pixel per lato della mappa di strade, campi e boschi; numero massimo di alberi nei boschi. */
+    pixelMappa: 2048,
+    alberi: 5200,
+    /** Oltre questa distanza, in metri, gli alberi usano una forma più semplice. */
+    alberiVicini: 330,
+    spianate: [
+      { nome: 'Collina', x: -640, z: -760, raggio: 26, raccordo: 130 },
+      { nome: 'Valle', x: 980, z: 620, raggio: 32, raccordo: 150 },
+    ],
+  },
+
   disegno: {
     /** Risoluzione rispetto ai punti dello schermo: 2 = piena su iPad, 1,5 = consigliata. */
     risoluzione: 1.5,
+    /** In volo si adatta da sola tra questi limiti, un passo alla volta. */
+    risoluzioneMinima: 1,
+    risoluzioneMassima: 2,
+    passoRisoluzione: 0.125,
     /** Distanza minima e massima visibile, in metri. */
     vicino: 0.1,
     lontano: 25_000,
@@ -41,21 +246,24 @@ export const CONFIG = {
     /** Forza della luce diretta del sole e di quella diffusa del cielo. */
     forzaSole: 118,
     forzaCielo: 1.8,
-    /** Distanza, in metri, a cui la foschia nasconde quasi tutto il piazzale. */
-    distanzaFoschia: 520,
+    /** Distanza, in metri, a cui la foschia copre circa due terzi del paesaggio. */
+    distanzaFoschia: 9500,
   },
 
   ombre: {
     /** Lato dell'immagine dell'ombra, in pixel. */
     risoluzione: 4096,
     /** Lato dell'area coperta dall'ombra, in metri. */
-    area: 66,
+    area: 190,
     /** Morbidezza del bordo. */
-    raggio: 2.2,
+    raggio: 1.6,
   },
 
   piazzale: {
-    raggio: 6000,
+    /** Lunghezza (est-ovest) e larghezza (nord-sud) del cemento, e quanto sporge dal prato, in metri. */
+    lunghezza: 150,
+    larghezza: 90,
+    sporge: 0.06,
     /** Lato di una lastra di cemento e larghezza della fuga, in metri. */
     lastra: 7.5,
     fuga: 0.03,

@@ -3,8 +3,34 @@ import type { IdElicottero } from '../vehicles/dati';
 import { ELICOTTERI } from '../vehicles/dati';
 import { ultimiErrori } from './errori';
 import type { Gioco, Vista } from './gioco';
+import type { Comandi, Modalita } from '../physics/controllo';
+import type { Telecamera } from './telecamere';
 
 type Punto = [number, number, number];
+
+function statoVolo(gioco: Gioco) {
+  const s = gioco.sessione;
+  if (!s) return null;
+  const v = s.volo;
+  const { x, y, z } = v.adesso.posizione;
+  const l = v.letture;
+  return {
+    elicottero: s.attivo,
+    posizione: [x, y, z] as Punto,
+    velocita: l.velocita.toArray(),
+    prua: l.prua,
+    altezza: l.altezza,
+    giri: v.giri,
+    potenza: l.potenza,
+    motore: v.motore.stato,
+    posato: v.controllo.posato,
+    distrutto: v.distrutto,
+    carburante: v.carburante,
+    telecamera: s.telecamere.tipo,
+    comandi: { ...v.comandi },
+    congelato: gioco.congelato,
+  };
+}
 
 /** Interfaccia di prova `window.__sim`: permette agli script di comandare il gioco a tempo fermo. */
 export function creaSim(gioco: Gioco) {
@@ -22,16 +48,32 @@ export function creaSim(gioco: Gioco) {
         camera: [c.x, c.y, c.z] as Punto,
         misure: gioco.misure(),
         errori: [...ultimiErrori()],
+        volo: statoVolo(gioco),
       };
     },
     imposta: (s: { vista?: Vista; ora?: number; parti?: boolean; gira?: boolean; risoluzione?: number; nuvole?: number }) => {
       if (s.gira !== undefined) gioco.giraDaSola(s.gira);
-      if (s.risoluzione !== undefined) gioco.motore.risoluzione(s.risoluzione);
+      if (s.risoluzione !== undefined) {
+        gioco.risoluzioneAutomatica = false;
+        gioco.motore.risoluzione(s.risoluzione);
+      }
       if (s.vista !== undefined) gioco.guarda(s.vista, true);
       if (s.nuvole !== undefined) gioco.nuvole(s.nuvole);
       if (s.ora !== undefined) gioco.ora(s.ora);
       if (s.parti !== undefined) gioco.mostraParti(s.parti);
     },
+    /** Comincia un volo. Con `altezza` maggiore di zero si parte già in aria. */
+    vola: async (id: IdElicottero, dove?: { x: number; z: number; altezza?: number; prua?: number }) => {
+      await gioco.vola(id, dove && { altezza: 0, prua: 0, ...dove });
+    },
+    /** Tiene fermi i comandi dati, al posto delle dita. */
+    comandi: (c: Partial<Comandi>, modalita?: Modalita) => {
+      const v = gioco.sessione!.volo;
+      gioco.leggiComandi = null;
+      if (modalita) v.controllo.modalita = modalita;
+      Object.assign(v.comandi, c);
+    },
+    inquadra: (t: Telecamera) => gioco.inquadra(t),
     pausa: (ferma: boolean) => gioco.pausa(ferma),
     /** Avanza di N passi di fisica senza disegnare. */
     avanza: (passi: number) => gioco.ciclo.esegui(passi),
@@ -52,6 +94,14 @@ export function creaSim(gioco: Gioco) {
       if (!g) throw new Error(`Gruppo sconosciuto: ${nomeGruppo}`);
       gioco.provaParte(id, g);
     },
+    /** Fa passare dei secondi di gioco a fotogrammi interi (comandi delle dita compresi), disegnando al massimo l'ultimo. */
+    vivi: (secondi: number, { fps = 60, disegna = true } = {}) => {
+      for (let i = Math.round(secondi * fps); i > 0; i--) gioco.avanza(1000 / fps, disegna && i === 1);
+    },
+    /** Aggiorna animazioni e telecamera senza disegnare. */
+    prepara: () => gioco.applica(),
+    /** Torna alla vetrina. */
+    finisci: () => gioco.atterra(),
     disegna: () => gioco.disegna(),
     /** Disegna un fotogramma e lo restituisce come immagine JPEG (indirizzo data:). */
     foto: async (qualita = 0.9): Promise<string> => {

@@ -10,13 +10,19 @@ export interface Risultato {
   misure: Misure | null;
 }
 
+interface Pezzi {
+  smonta: () => void;
+  avanza?: (t: number) => void;
+}
+
 interface Scena {
   nome: string;
   risoluzione: number;
   /** Prepara la scena e restituisce come smontarla e cosa fare a ogni fotogramma. */
-  prepara?: (g: Gioco) => { smonta: () => void; avanza?: () => void };
+  prepara?: (g: Gioco) => Pezzi | Promise<Pezzi>;
   soloWebGPU?: boolean;
-  camera: (t: number) => { p: THREE.Vector3; b: THREE.Vector3 };
+  /** Nelle scene di volo la telecamera è quella del gioco. */
+  camera?: (t: number) => { p: THREE.Vector3; b: THREE.Vector3 };
 }
 
 const attorno = (cx: number, raggio: number, alto: number, giro: number, inizio: number, guarda = 2.2) => (t: number) => {
@@ -58,12 +64,23 @@ function copie(g: Gioco): { smonta: () => void } {
   };
 }
 
+/** Volo guidato vero, con fisica e telecamera esterna: basso tra campi, cipressi e colline. */
+async function voloBasso(g: Gioco): Promise<Pezzi> {
+  const s = await g.vola('seahawk', { x: 200, z: 250, altezza: 28, prua: 240 });
+  s.telecamere.scegli('esterna');
+  g.leggiComandi = null;
+  return {
+    avanza: (t) => Object.assign(s.volo.comandi, { avanti: 0.85, destra: 0.45 * Math.sin(t * 0.7) }),
+    smonta: () => g.atterra(),
+  };
+}
+
 const P = CONFIG.prova;
 const { postoSeahawk: S, postoChinook: C } = CONFIG.vetrina;
 const mila = (n: number) => n.toLocaleString('it-IT');
 
 export const SCENE: readonly Scena[] = [
-  { nome: 'Due elicotteri, risoluzione 1,0', risoluzione: 1, camera: attorno(0.5, 34, 7, 0.09, -2.6) },
+  { nome: 'Volo basso sui campi, risoluzione 1,5', risoluzione: 1.5, prepara: voloBasso },
   { nome: 'Due elicotteri, risoluzione 1,5', risoluzione: 1.5, camera: attorno(0.5, 34, 7, 0.09, -1.7) },
   { nome: `${ELICOTTERI.seahawk.nome} da vicino, risoluzione 2,0`, risoluzione: 2, camera: attorno(S, 7.5, 2.4, 0.16, -2.9, 2) },
   { nome: `${P.copie * 2 + 2} elicotteri, risoluzione 1,5`, risoluzione: 1.5, prepara: copie, camera: attorno(0, 62, 16, 0.05, -3.3, 0) },
@@ -74,9 +91,13 @@ export const SCENE: readonly Scena[] = [
 /** Esegue tutte le scene una dopo l'altra. `mostra` riceve il nome della scena e i secondi rimasti. */
 export async function eseguiProva(g: Gioco, mostra: (scena: string, secondi: number) => void): Promise<Risultato[]> {
   const risultati: Risultato[] = [];
-  g.guarda('entrambi', true);
-  g.giraDaSola(false);
-  g.mostraParti(false);
+  const prepara = () => {
+    g.guarda('entrambi', true);
+    g.giraDaSola(false);
+    g.mostraParti(false);
+  };
+  g.risoluzioneAutomatica = false;
+  prepara();
   for (const [i, s] of SCENE.entries()) {
     const restanti = (SCENE.length - i) * P.secondiPerScena;
     if (s.soloWebGPU && !g.motore.webgpu) {
@@ -84,7 +105,7 @@ export async function eseguiProva(g: Gioco, mostra: (scena: string, secondi: num
       continue;
     }
     g.motore.risoluzione(s.risoluzione);
-    const pezzi = s.prepara?.(g);
+    const pezzi = await s.prepara?.(g);
     const misure = await new Promise<Misure>((finita) => {
       let t = 0;
       let misura = false;
@@ -95,18 +116,21 @@ export async function eseguiProva(g: Gioco, mostra: (scena: string, secondi: num
           misura = true;
           g.azzeraMisure();
         }
-        const { p, b } = s.camera(t);
-        g.telecamera(p, b);
-        pezzi?.avanza?.();
+        if (s.camera) {
+          const { p, b } = s.camera(t);
+          g.telecamera(p, b);
+        }
+        pezzi?.avanza?.(t);
         mostra(s.nome, Math.max(0, restanti - t));
         if (t >= P.secondiPerScena) finita(g.misure());
       };
     });
     g.primaDiDisegnare = null;
     pezzi?.smonta();
+    prepara();
     risultati.push({ scena: s.nome, misure });
   }
+  g.risoluzioneAutomatica = true;
   g.motore.risoluzione(CONFIG.disegno.risoluzione);
-  g.guarda('entrambi', true);
   return risultati;
 }

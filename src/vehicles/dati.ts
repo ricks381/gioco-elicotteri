@@ -92,7 +92,7 @@ export const ELICOTTERI: Record<IdElicottero, DatiElicottero> = {
       { nome: 'Vetri', colore: 0x9fd8ff, nodi: ['vetri'], sguardo: [[-3.4, 2.9, -7], [0, 1.6, -3.3]] },
       { nome: 'Piloti', colore: 0xe8b27a, nodi: ['testa_1', 'testa_2'], sguardo: [[0, 2.15, -5.4], [0, 1.65, -2.7]] },
       { nome: 'Cloche, collettivi e pedali', colore: 0xff6fb1, nodi: ['cloche_1', 'cloche_2', 'collettivo_1', 'collettivo_2', 'pedale_1_sx', 'pedale_1_dx', 'pedale_2_sx', 'pedale_2_dx'], sguardo: [[0, 1.95, -2.15], [0.45, 1.05, -3.1]] },
-      { nome: 'Faro', colore: 0xfff0b0, nodi: ['faro'], sguardo: [[-2.1, 0.5, -5.6], [0, 0.55, -3.05]] },
+      { nome: 'Faro', colore: 0xfff0b0, nodi: ['faro'], sguardo: [[-1.7, 0.35, -5.6], [0, 0.6, -3.05]] },
       { nome: 'Ruote', colore: 0xc4f04b, nodi: ['ruota_dx', 'ruota_sx', 'ruota_coda'], sguardo: [[-5.4, 1.3, -5.6], [-0.9, 0.7, -0.6]] },
       { nome: 'Ammortizzatori', colore: 0x23b5a4, nodi: ['ammort_dx', 'ammort_sx', 'ammort_coda'], sguardo: [[-3.7, 0.9, -4.1], [-1.2, 0.6, -1.6]] },
     ],

@@ -97,8 +97,11 @@ export class Luci {
     if (this.perno) {
       // spento sta chiuso contro la pancia; acceso guarda il suolo, e in velocità più avanti
       const meta = s.faro ? -(c.faro.inclinazione - c.faro.alzaInVolo * volo) : 78;
-      this.alza += (meta - this.alza) * (1 - Math.exp(-dt / 0.45));
-      this.perno.rotation.x = THREE.MathUtils.degToRad(this.alza);
+      // arrivato a posto non si tocca più: nella vetrina lo può muovere chi guarda le parti
+      if (Math.abs(meta - this.alza) > 0.05) {
+        this.alza += (meta - this.alza) * (1 - Math.exp(-dt / 0.45));
+        this.perno.rotation.x = THREE.MathUtils.degToRad(this.alza);
+      }
     }
     if (this.faro) this.faro.intensity = s.faro ? c.faro.forza : 0;
   }

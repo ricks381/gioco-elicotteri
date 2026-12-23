@@ -213,7 +213,11 @@ export const CONFIG = {
   aspetto: {
     /** Quanto la vernice riflette di sbieco (0 = velluto, 1 = plastica) e quanto è scura rispetto al disegno originale. */
     riflesso: 0.4,
-    tinta: 0.8,
+    tinta: 0.78,
+    /** Lo stesso per plancia, sedili e pannelli dell'abitacolo. */
+    tintaAbitacolo: 0.62,
+    /** Luce del sole che rimbalza dal suolo sulla pancia e sui fianchi in ombra (0 = niente). */
+    rimbalzo: 0.7,
     /** Forza del rilievo di pannelli e rivetti. */
     rilievo: 0.75,
     /** Spigoli consumati e sporco, da 0 a 1. */
@@ -222,6 +226,9 @@ export const CONFIG = {
     /** Vetri: quanto scuriscono ciò che c'è dietro e quanto riflettono di fronte. */
     vetroScuro: 0.2,
     vetroRiflesso: 0.075,
+    /** Quanta luce del cielo arriva nel vano di carico e in cabina di pilotaggio (1 = come all'aperto). */
+    luceCabina: 0.5,
+    luceAbitacolo: 0.8,
     /** Distanze, in metri, oltre cui si usano i modelli più leggeri. */
     leggero: [38, 130],
   },

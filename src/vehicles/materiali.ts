@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { attribute, color, faceDirection, float, max, mix, modelScale, normalMap, normalWorld, output, positionLocal, positionView, positionViewDirection, normalView, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { attribute, color, faceDirection, float, max, mix, modelScale, normalMap, normalWorld, output, positionLocal, positionView, positionViewDirection, normalView, reflectVector, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { CONFIG } from '../config';
 import { caso } from '../physics/numeri';
 import { MaterialeOpaco } from '../world/opaco';
@@ -85,7 +85,7 @@ function vernice(m: THREE.MeshStandardMaterial, stato: Stato, dentro: boolean): 
   const usura = maschera.g.mul(c.usura);
   const sporco = maschera.b.mul(c.sporco);
 
-  let col = base.mul(dentro ? 1 : c.tinta).mul(grana.mul(0.09).add(1)).add(segni.r.mul(0.022));
+  let col = base.mul(!dentro ? c.tinta : m.name === 'abitacolo' ? c.tintaAbitacolo : 1).mul(grana.mul(0.09).add(1)).add(segni.r.mul(0.022));
   col = mix(col, color(0x9a9d97), usura.mul(0.6));
   col = mix(col, col.mul(vec3(0.42, 0.38, 0.33)), sporco);
   // le fessure restano scure anche al sole
@@ -100,7 +100,9 @@ function vernice(m: THREE.MeshStandardMaterial, stato: Stato, dentro: boolean): 
   v.roughnessNode = mix(ruvida, float(0.18), stato.bagnato.mul(0.85)).clamp(0.12, 1);
   v.metalnessNode = float(0);
   v.normalNode = rilievo(dettaglio, dentro ? 0.8 : c.rilievo);
-  v.aoNode = ombra;
+  // nella cabina la luce del cielo entra solo dalle aperture
+  const rimbalzo = smoothstep(-0.7, 0.45, normalWorld.y).oneMinus().mul(c.rimbalzo).add(1);
+  v.aoNode = ombra.mul(m.name === 'cabina' ? c.luceCabina : m.name === 'abitacolo' ? c.luceAbitacolo : rimbalzo);
   return v;
 }
 
@@ -118,7 +120,9 @@ function vetro(m: THREE.Material): THREE.Material {
   v.roughnessNode = float(0.035);
   v.opacityNode = mix(float(c.vetroScuro), float(0.92), fresnel.mul(fuori));
   // il riflesso si somma per intero a ciò che c'è dietro, che viene solo scurito
-  v.outputNode = vec4(output.rgb, output.a);
+  // guardando in giù riflette la terra, molto più scura dell'orizzonte
+  const terra = mix(vec3(0.3, 0.29, 0.25), vec3(1), smoothstep(-0.22, 0.04, reflectVector.y));
+  v.outputNode = vec4(output.rgb.mul(terra), output.a);
   v.blending = THREE.CustomBlending;
   v.blendSrc = THREE.OneFactor;
   v.blendDst = THREE.OneMinusSrcAlphaFactor;

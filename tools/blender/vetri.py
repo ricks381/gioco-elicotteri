@@ -15,7 +15,7 @@ def _assi(direzione):
     return np.stack([x, np.cross(n, x), n])
 
 
-def _profondita(Q, T, lato, passo, minima):
+def _profondita(Q, T, lato, passo, minima, massima):
     """Mappa della superficie più esterna vista lungo la direzione (come una lastra ai raggi X)."""
     m = int(2 * lato / passo)
     Z = np.full((m, m), -np.inf)
@@ -34,17 +34,18 @@ def _profondita(Q, T, lato, passo, minima):
         w = ((b[0] - a[0]) * py - px * (b[1] - a[1])) / det
         s = (v >= -1e-6) & (w >= -1e-6) & (v + w <= 1 + 1e-6)
         z = a[2] + v * (b[2] - a[2]) + w * (c[2] - a[2])
-        s &= z > minima
+        s &= (z > minima) & (z < massima)
         np.maximum.at(Z, (j[s], i[s]), z[s])
     return Z
 
 
-def vetro(P, T, centro, direzione, lato=0.75, fondo=0.12, rientro=0.012, passo=0.0025, maglia=0.055):
-    """Restituisce punti, triangoli, normali e UV in metri del vetro che chiude il buco attorno a `centro`."""
+def vetro(P, T, centro, direzione, lato=0.75, fondo=0.12, rientro=0.012, passo=0.0025, maglia=0.055, davanti=np.inf):
+    """Restituisce punti, triangoli, normali e UV in metri del vetro che chiude il buco attorno a `centro`.
+    Ciò che sporge più di `davanti` metri dal centro (una staffa davanti al finestrino) non fa parte del bordo."""
     A = _assi(direzione)
     centro = np.asarray(centro, float)
     Q = (P - centro) @ A.T
-    Z = _profondita(Q, T, lato, passo, -fondo)
+    Z = _profondita(Q, T, lato, passo, -fondo, davanti)
     m = Z.shape[0]
     pieno = np.isfinite(Z)
     # fessure più strette di 5 mm non contano come aperture

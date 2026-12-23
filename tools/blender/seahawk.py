@@ -100,7 +100,7 @@ FINESTRE += [((0, 0.05, -3.42), (0, 0.6, -0.8)), ((-1.09, -0.2, -0.37), (-1, 0.1
 nodo("vetri")
 for centro_f, verso in FINESTRE:
     try:
-        p, t, nn, uv = vetri.vetro(PF, TF, centro_f, verso, maglia=0.075)
+        p, t, nn, uv = vetri.vetro(PF, TF, centro_f, verso, maglia=0.075, davanti=0.045 if centro_f[0] == -1.09 else np.inf)
         metti("vetri", {"P": p[t.ravel()], "N": nn[t.ravel()], "U": uv[t.ravel()]}, VETRO)
     except ValueError as e:
         detto("ATTENZIONE vetro saltato:", e)
@@ -108,6 +108,56 @@ PP = np.concatenate([p for _, p, _ in triangoli_mondo("portellone_dx")])
 p, t, nn, uv = vetri.vetro(PP, np.arange(len(PP)).reshape(-1, 3), (1.1, -0.17, 0.57), (1, 0.12, 0), rientro=0.007, maglia=0.1)
 metti("portellone_dx", {"P": p[t.ravel()], "N": nn[t.ravel()], "U": uv[t.ravel()]}, VETRO)
 detto("vetri fatti")
+
+# Il portellone originale ha un incavo in basso dietro (scansa il pilone), che a portellone chiuso lasciava vedere dentro la cabina.
+# Lo chiude una lamiera appena rientrata, con la stessa vernice del pezzo di portellone accanto.
+PORTA = [(q, pz["U"].reshape(-1, 3, 2)) for pz, q, _ in triangoli_mondo("portellone_dx") if pz["materiale"] == VERNICE]
+TP = np.concatenate([q.reshape(-1, 3, 3) for q, _ in PORTA])
+UP = np.concatenate([u for _, u in PORTA])
+
+
+def pelle(y, z):
+    """Punto più esterno del portellone a quell'altezza, e il suo posto nella texture."""
+    a, e1, e2 = TP[:, 0, 1:], TP[:, 1, 1:] - TP[:, 0, 1:], TP[:, 2, 1:] - TP[:, 0, 1:]
+    det = e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]
+    det = np.where(np.abs(det) < 1e-9, np.nan, det)
+    q = np.array([y, z]) - a
+    u, v = (q[:, 0] * e2[:, 1] - q[:, 1] * e2[:, 0]) / det, (e1[:, 0] * q[:, 1] - e1[:, 1] * q[:, 0]) / det
+    dentro = np.flatnonzero((u > -1e-5) & (v > -1e-5) & (u + v < 1 + 1e-5))
+    if not len(dentro):
+        return np.nan, np.full(2, np.nan)
+    pesi = np.stack([1 - u - v, u, v], 1)[dentro]
+    x = (pesi * TP[dentro, :, 0]).sum(1)
+    k = x.argmax()
+    return x[k], (pesi[k][:, None] * UP[dentro[k]]).sum(0)
+
+
+righe = np.linspace(-0.655, -0.945, 8)
+
+
+def salto(d):
+    """Quanto la texture è discontinua nel tratto spostato di `d`: 0 = un solo pezzo di lamiera, senza giunte."""
+    uv_ = np.array([[pelle(y, z - d)[1] for z in np.linspace(0.83, 1.15, 5)] for y in righe])
+    s_ = max(np.abs(np.diff(uv_, 2, axis=0)).max(), np.abs(np.diff(uv_, 2, axis=1)).max())
+    return s_ if np.isfinite(s_) else np.inf
+
+
+prove_ = np.arange(0.32, 0.8, 0.02)
+sposta = prove_[np.argmin([salto(d) for d in prove_])]
+detto(f"lamiera del portellone presa {sposta:.2f} m più avanti, salto {salto(sposta):.5f}")
+griglia = [[(z, y, *pelle(y, z - sposta)) for z in (0.83, 1.15)] for y in righe]
+P_, N_, U_ = [], [], []
+for a, b in zip(griglia, griglia[1:]):
+    pend = (b[0][2] - a[0][2]) / (b[0][1] - a[0][1])
+    n_ = np.array([1, -pend, 0]) / np.hypot(1, pend)
+    for (z, y, x, uv_) in (a[0], b[1], b[0], a[0], a[1], b[1]):
+        P_.append((x - 0.006, y, z)), N_.append(n_), U_.append(uv_)
+giro_ = np.cross(np.subtract(P_[1], P_[0]), np.subtract(P_[2], P_[0]))[0]
+if giro_ < 0:
+    for x in (P_, N_, U_):
+        for k in range(0, len(x), 3):
+            x[k + 1], x[k + 2] = x[k + 2], x[k + 1]
+metti("portellone_dx", {"P": np.array(P_), "N": np.array(N_), "U": np.array(U_)}, VERNICE)
 
 # ------------------------------------------------------------------ 2. piloti e collettivi
 pilota.costruisci(lavoro, (4500, 2350))

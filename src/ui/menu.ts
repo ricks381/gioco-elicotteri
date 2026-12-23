@@ -62,8 +62,6 @@ export function creaMenu(gioco: Gioco, volo: InterfacciaVolo): void {
         b.style.setProperty('--colore', `#${g.colore.toString(16).padStart(6, '0')}`);
         return b;
       })),
-      el('h2', '', 'Da costruire o separare'),
-      el('ul', 'da-fare', ...d.daFare.map((t) => el('li', '', t))),
     );
   }
 

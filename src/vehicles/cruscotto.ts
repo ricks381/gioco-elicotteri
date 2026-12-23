@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { float, texture, uniform, uv, vec4 } from 'three/tsl';
 import { CONFIG } from '../config';
 import { limita, mescola } from '../physics/numeri';
+import type { IdElicottero } from './dati';
 
 /** Ciò che gli strumenti mostrano. Angoli in radianti, velocità in km/h, quote in metri. */
 export interface Lettura {
@@ -22,6 +23,7 @@ export interface Lettura {
   acceso: boolean;
   avaria: boolean;
   portellone: boolean;
+  porta: boolean;
   luci: boolean;
   faro: boolean;
   ripiegato: boolean;
@@ -30,35 +32,77 @@ export interface Lettura {
 }
 
 const LATO = 1024;
-/** Il cruscotto del modello è un piano inclinato: a y = -0,30 sta a z = -3,158 e arretra di 35 cm per metro. */
-const PIANO = { y: -0.3, z: -3.158, pendenza: -0.35, sporge: 0.005 };
+/** Di quanto gli strumenti sporgono dal cruscotto, in metri. */
+const SPORGE = 0.005;
 
 interface Quadro {
   /** Riquadro nell'immagine: x, y, larghezza, altezza. */
   r: [number, number, number, number];
-  /** Centro sul cruscotto (per il posto di destra) e larghezza, in metri. */
-  x: number;
-  y: number;
-  l: number;
-  /** Ce n'è uno per pilota (a specchio) o uno solo al centro. */
-  doppio: boolean;
   tondo: boolean;
 }
 
-/** Posti misurati sul modello, sopra gli strumenti disegnati in modo sfocato nella texture. */
 const QUADRI = {
-  orizzonte: { r: [0, 0, 300, 340], x: 0.666, y: -0.258, l: 0.09, doppio: true, tondo: false },
-  bussola: { r: [300, 0, 300, 320], x: 0.666, y: -0.393, l: 0.086, doppio: true, tondo: false },
-  velocita: { r: [600, 0, 212, 212], x: 0.748, y: -0.316, l: 0.064, doppio: true, tondo: true },
-  quota: { r: [812, 0, 212, 212], x: 0.748, y: -0.397, l: 0.064, doppio: true, tondo: true },
-  altezza: { r: [600, 212, 212, 212], x: 0.577, y: -0.229, l: 0.062, doppio: true, tondo: true },
-  verticale: { r: [812, 212, 212, 212], x: 0.735, y: -0.246, l: 0.05, doppio: true, tondo: true },
-  rotore: { r: [0, 340, 200, 370], x: 0.511, y: -0.284, l: 0.07, doppio: true, tondo: false },
-  orologio: { r: [300, 424, 150, 150], x: 0.516, y: -0.381, l: 0.048, doppio: true, tondo: true },
-  motori: { r: [600, 424, 424, 330], x: 0.064, y: -0.206, l: 0.165, doppio: false, tondo: false },
-  spie: { r: [200, 574, 400, 450], x: -0.0875, y: -0.269, l: 0.092, doppio: false, tondo: false },
+  orizzonte: { r: [0, 0, 300, 340], tondo: false },
+  bussola: { r: [300, 0, 300, 320], tondo: false },
+  velocita: { r: [600, 0, 212, 212], tondo: true },
+  quota: { r: [812, 0, 212, 212], tondo: true },
+  altezza: { r: [600, 212, 212, 212], tondo: true },
+  verticale: { r: [812, 212, 212, 212], tondo: true },
+  rotore: { r: [0, 340, 200, 370], tondo: false },
+  orologio: { r: [300, 424, 150, 150], tondo: true },
+  motori: { r: [600, 424, 424, 330], tondo: false },
+  spie: { r: [200, 574, 400, 450], tondo: false },
 } satisfies Record<string, Quadro>;
 type Nome = keyof typeof QUADRI;
+
+interface Plancia {
+  /** Il cruscotto del modello è un piano inclinato: a questa altezza y sta a questa z, e arretra di `pendenza` metri per metro. */
+  piano: { y: number; z: number; pendenza: number };
+  /** Larghezza di ogni strumento e centri sul cruscotto (posto di destra, poi di sinistra), in metri: misurati sul modello, sopra quelli disegnati in modo sfocato nella texture. */
+  posti: Record<Nome, { l: number; centri: [number, number][] }>;
+  /** Carico massimo al gancio, in kg. */
+  gancio: number;
+  /** Nome delle due spie delle parti mobili. */
+  spie: [string, string];
+}
+
+const specchio = (x: number, y: number): [number, number][] => [[x, y], [-x, y]];
+const PLANCE: Record<IdElicottero, Plancia> = {
+  seahawk: {
+    piano: { y: -0.3, z: -3.158, pendenza: -0.35 },
+    posti: {
+      orizzonte: { l: 0.09, centri: specchio(0.666, -0.258) },
+      bussola: { l: 0.086, centri: specchio(0.666, -0.393) },
+      velocita: { l: 0.064, centri: specchio(0.748, -0.316) },
+      quota: { l: 0.064, centri: specchio(0.748, -0.397) },
+      altezza: { l: 0.062, centri: specchio(0.577, -0.229) },
+      verticale: { l: 0.05, centri: specchio(0.735, -0.246) },
+      rotore: { l: 0.07, centri: specchio(0.511, -0.284) },
+      orologio: { l: 0.048, centri: specchio(0.516, -0.381) },
+      motori: { l: 0.165, centri: [[0.064, -0.206]] },
+      spie: { l: 0.092, centri: [[-0.0875, -0.269]] },
+    },
+    gancio: 2700,
+    spie: ['PORTELLONE', 'PALE E CODA'],
+  },
+  ch47: {
+    piano: { y: 0.2, z: -6.705, pendenza: -0.2725 },
+    posti: {
+      orizzonte: { l: 0.138, centri: [[0.733, 0.288], [-0.625, 0.288]] },
+      bussola: { l: 0.138, centri: [[0.733, 0.123], [-0.625, 0.123]] },
+      velocita: { l: 0.104, centri: [[0.565, 0.29], [-0.782, 0.285]] },
+      quota: { l: 0.1, centri: [[0.872, 0.255], [-0.492, 0.285]] },
+      altezza: { l: 0.1, centri: [[0.565, 0.165], [-0.782, 0.165]] },
+      verticale: { l: 0.1, centri: [[0.88, 0.14], [-0.492, 0.17]] },
+      rotore: { l: 0.104, centri: [[0.454, 0.262], [-0.37, 0.252]] },
+      orologio: { l: 0.096, centri: [[0.451, 0.1], [-0.37, 0.08]] },
+      motori: { l: 0.345, centri: [[0.146, 0.17]] },
+      spie: { l: 0.155, centri: [[-0.13, 0.075]] },
+    },
+    gancio: 11800,
+    spie: ['RAMPA', 'PORTA'],
+  },
+};
 
 const BIANCO = '#e9ece6';
 const VERDE = '#4fe07a';
@@ -77,7 +121,11 @@ export class Cruscotto {
   private attesa = 0;
   private acceso = 0;
 
-  constructor() {
+  private readonly plancia: Plancia;
+
+  constructor(id: IdElicottero) {
+    this.plancia = PLANCE[id];
+    const { piano, posti } = this.plancia;
     const tela = document.createElement('canvas');
     tela.width = tela.height = LATO;
     this.g = tela.getContext('2d')!;
@@ -91,16 +139,17 @@ export class Cruscotto {
     const pos: number[] = [];
     const uvs: number[] = [];
     const nor: number[] = [];
-    const n = new THREE.Vector3(0, -PIANO.pendenza, 1).normalize();
-    const su = new THREE.Vector3(0, 1, PIANO.pendenza).normalize();
-    for (const q of Object.values(QUADRI) as Quadro[]) {
+    const n = new THREE.Vector3(0, -piano.pendenza, 1).normalize();
+    const su = new THREE.Vector3(0, 1, piano.pendenza).normalize();
+    for (const [nome, q] of Object.entries(QUADRI) as [Nome, Quadro][]) {
       const [rx, ry, rl, ra] = q.r;
-      for (const s of q.doppio ? [1, -1] : [1]) {
-        const c = new THREE.Vector3(q.x * s, q.y, PIANO.z + (q.y - PIANO.y) * PIANO.pendenza).addScaledVector(n, PIANO.sporge);
+      const { l, centri } = posti[nome];
+      for (const [x, y] of centri) {
+        const c = new THREE.Vector3(x, y, piano.z + (y - piano.y) * piano.pendenza).addScaledVector(n, SPORGE);
         const angoli = [[-1, 1], [-1, -1], [1, -1], [-1, 1], [1, -1], [1, 1]] as const;
         for (const [a, b] of angoli) {
-          const p = c.clone().addScaledVector(su, (b * q.l * ra) / rl / 2);
-          pos.push(p.x + (a * q.l) / 2, p.y, p.z);
+          const p = c.clone().addScaledVector(su, (b * l * ra) / rl / 2);
+          pos.push(p.x + (a * l) / 2, p.y, p.z);
           nor.push(n.x, n.y, n.z);
           uvs.push((rx + ((a + 1) / 2) * rl) / LATO, (ry + ((1 - b) / 2) * ra) / LATO);
         }
@@ -314,7 +363,7 @@ export class Cruscotto {
     const f = d.carburante / d.pieno;
     riga(0, 'CARBURANTE', `${Math.round(d.carburante)} kg`, f, f < 0.08 ? ROSSO : f < 0.2 ? GIALLO : VERDE);
     riga(1, 'POTENZA', `${Math.round(d.coppia * 100)} %`, d.coppia, d.coppia > 1 ? ROSSO : VERDE);
-    riga(2, 'GANCIO', `${Math.round(d.gancio)} kg`, d.gancio / 2700, d.gancio > 2700 ? ROSSO : VERDE);
+    riga(2, 'GANCIO', `${Math.round(d.gancio)} kg`, d.gancio / this.plancia.gancio, d.gancio > this.plancia.gancio ? ROSSO : VERDE);
   }
 
   private spie(d: Lettura, vivo: boolean): void {
@@ -325,8 +374,8 @@ export class Cruscotto {
     const righe: [string, boolean, string][] = [
       ['MOTORE 1', !d.acceso, GIALLO], ['MOTORE 2', !d.acceso, GIALLO],
       ['GIRI BASSI', d.giri < CONFIG.volo.giriBassi && lampeggia, ROSSO], ['AVARIA', d.avaria && lampeggia, ROSSO],
-      ['CARBUR.', d.carburante < d.pieno * 0.15 && lampeggia, GIALLO], ['PORTELLONE', d.portellone, GIALLO],
-      ['PALE E CODA', d.ripiegato, ROSSO], ['HOVERING', d.hovering, VERDE],
+      ['CARBUR.', d.carburante < d.pieno * 0.15 && lampeggia, GIALLO], [this.plancia.spie[0], d.portellone, GIALLO],
+      [this.plancia.spie[1], d.porta || d.ripiegato, d.ripiegato ? ROSSO : GIALLO], ['HOVERING', d.hovering, VERDE],
       ['LUCI', d.luci, VERDE], ['FARO', d.faro, VERDE],
     ];
     const largo = (l - 48) / 2;

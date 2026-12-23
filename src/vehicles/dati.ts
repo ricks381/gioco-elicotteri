@@ -47,6 +47,13 @@ export interface DatiVolo {
   portellone: { da: Punto; verso: Punto };
 }
 
+export interface Apertura {
+  /** Quale impianto muove. */
+  chiave: 'portellone' | 'porta';
+  /** "Apri ...", "Chiudi ...". */
+  nome: string;
+}
+
 export interface DatiElicottero {
   nome: string;
   sigla: string;
@@ -56,10 +63,9 @@ export interface DatiElicottero {
   reale: { lunghezzaFusoliera: number; altezza: number; pesoVuoto: number; pesoMassimo: number; gancio: number };
   rotori: { mozzo: string; pale: string[]; diametro: number; asse: 'x' | 'y' }[];
   parti: GruppoParti[];
-  /** Parti che nel modello originale mancano o sono fuse: verranno fatte nella fase dell'elicottero. */
-  daFare: string[];
-  /** Ha un portellone laterale che si apre, e può ripiegare pale e coda. */
-  portellone: boolean;
+  /** Aperture comandate dal pannello, con il nome che si legge sul pulsante. */
+  aperture: Apertura[];
+  /** Può ripiegare pale e coda. */
   ripiega: boolean;
   /** Dove guarda la telecamera della vetrina e da che distanza. */
   inquadratura: { altezza: number; distanza: number };
@@ -96,8 +102,7 @@ export const ELICOTTERI: Record<IdElicottero, DatiElicottero> = {
       { nome: 'Ruote', colore: 0xc4f04b, nodi: ['ruota_dx', 'ruota_sx', 'ruota_coda'], sguardo: [[-5.4, 1.3, -5.6], [-0.9, 0.7, -0.6]] },
       { nome: 'Ammortizzatori', colore: 0x23b5a4, nodi: ['ammort_dx', 'ammort_sx', 'ammort_coda'], sguardo: [[-3.7, 0.9, -4.1], [-1.2, 0.6, -1.6]] },
     ],
-    daFare: [],
-    portellone: true,
+    aperture: [{ chiave: 'portellone', nome: 'il portellone' }],
     ripiega: true,
     inquadratura: { altezza: 1.9, distanza: 25 },
     volo: {
@@ -140,14 +145,17 @@ export const ELICOTTERI: Record<IdElicottero, DatiElicottero> = {
     parti: [
       { nome: 'Rotore anteriore', colore: 0xff8a1f, nodi: ['mozzo_ant', ...serie('pala_ant', 3)], sguardo: [[-9, 7.6, -15], [0, 4.4, -5.8]] },
       { nome: 'Rotore posteriore', colore: 0x35c2ff, nodi: ['mozzo_post', ...serie('pala_post', 3)], sguardo: [[-11, 9, -3], [0, 5.4, 6]] },
+      { nome: 'Piatti oscillanti', colore: 0xffe14d, nodi: ['piatto_ant', 'piatto_post'], sguardo: [[-2.1, 4.9, -8.0], [0, 4.55, -5.8]] },
       { nome: 'Rampa', colore: 0x37d67a, nodi: ['rampa'], soloInSu: true, sguardo: [[5.4, 3.2, 13.5], [0, 1.2, 5.5]] },
+      { nome: 'Porta anteriore', colore: 0xb48cff, nodi: ['porta_ant_dx', 'porta_ant_dx_alta'], sguardo: [[5.4, 2.6, -7.2], [1.2, 1.9, -4.7]] },
       { nome: 'Vetri', colore: 0x9fd8ff, nodi: ['vetri'], sguardo: [[-5, 3, -12.5], [0, 2.1, -6.8]] },
       { nome: 'Ruote', colore: 0xc4f04b, nodi: ['ruota_ant_dx', 'ruota_ant_sx', 'ruota_post_dx', 'ruota_post_sx'], sguardo: [[-6.6, 1.4, -6], [-1.5, 0.8, -0.8]] },
       { nome: 'Ammortizzatori', colore: 0x23b5a4, nodi: ['ammort_ant_dx', 'ammort_ant_sx', 'ammort_post_dx', 'ammort_post_sx'], sguardo: [[-4.3, 0.9, -4.2], [-1.6, 0.7, -2.1]] },
-      { nome: 'Cloche e collettivo', colore: 0xe0457b, nodi: ['cloche_1', 'cloche_2', 'collettivo_1', 'collettivo_2'], sguardo: [[0, 2.75, -5.4], [-0.1, 1.55, -6.9]] },
+      { nome: 'Piloti', colore: 0xe8b27a, nodi: ['testa_1', 'testa_2'], sguardo: [[0.1, 2.9, -9.4], [0, 2.4, -5.9]] },
+      { nome: 'Cloche, collettivi e pedali', colore: 0xe0457b, nodi: ['cloche_1', 'cloche_2', 'collettivo_1', 'collettivo_2', 'pedale_1_sx', 'pedale_1_dx', 'pedale_2_sx', 'pedale_2_dx'], sguardo: [[0, 2.75, -5.4], [-0.1, 1.55, -6.9]] },
+      { nome: 'Faro', colore: 0xfff2b0, nodi: ['faro'], sguardo: [[-2.2, 0.35, -6.6], [0, 0.75, -4.4]] },
     ],
-    daFare: ['Porta anteriore destra (è solo dipinta)', 'Piatti oscillanti', 'Dettagli veri su mozzi, pale e carrelli', 'Piloti'],
-    portellone: false,
+    aperture: [{ chiave: 'portellone', nome: 'la rampa' }, { chiave: 'porta', nome: 'la porta' }],
     ripiega: false,
     inquadratura: { altezza: 2.3, distanza: 31 },
     volo: {
@@ -169,8 +177,8 @@ export const ELICOTTERI: Record<IdElicottero, DatiElicottero> = {
         { centro: [0, 2.2, 6.2], mezzi: [0.7, 1.4, 1.3] },
         { centro: [0, 1.6, -5.6], mezzi: [0.7, 0.8, 1.2] },
       ],
-      occhi: [0.55, 0.47, -5.8],
-      gancio: [0, -1.35, 0],
+      occhi: [0.675, 0.66, -5.9],
+      gancio: [0, -1.2, -0.42],
       portellone: { da: [0, 0.45, 2.2], verso: [0, -1.4, 9] },
     },
   },

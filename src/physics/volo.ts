@@ -26,7 +26,7 @@ export interface Posa {
   /** Angolo percorso dai rotori portanti e da quello di coda, in radianti. */
   fase: number;
   faseCoda: number;
-  dischi: { avanti: number; destra: number; carico: number }[];
+  dischi: { avanti: number; destra: number; carico: number; passo: number }[];
   ruote: { schiaccia: number; gira: number }[];
 }
 
@@ -234,7 +234,7 @@ export class Volo {
       rotazione: new Quaternion(q.x, q.y, q.z, q.w),
       fase: this.fase,
       faseCoda: this.faseCoda,
-      dischi: this.rotori.map((r) => ({ avanti: r.disco.avanti, destra: r.disco.destra, carico: r.spinta / r.massima })),
+      dischi: this.rotori.map((r) => ({ avanti: r.disco.avanti, destra: r.disco.destra, carico: r.spinta / r.massima, passo: r.passo })),
       ruote: this.ruote.map((r) => ({ schiaccia: r.schiaccia, gira: r.gira })),
     };
   }

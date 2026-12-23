@@ -2,9 +2,10 @@ import * as THREE from 'three/webgpu';
 import { color, float, uniform, uv } from 'three/tsl';
 import { CONFIG } from '../config';
 import type { Impianti } from './impianti';
+import type { Stato } from './materiali';
 
-type Tipo = 'fissa' | 'lampo' | 'faro';
-/** Colori delle lampade: rosso a sinistra, verde a destra, bianco in coda, rosso lampeggiante. */
+type Tipo = 'fissa' | 'lampo' | 'faro' | 'vano';
+/** Colori delle lampade: rosso a sinistra, verde a destra, bianco in coda, rosso lampeggiante; plafoniere del vano di carico. */
 const LAMPADE: Record<string, { colore: number; tipo: Tipo; alone: number; ritardo?: number }> = {
   luce_rossa: { colore: 0xff1c10, tipo: 'fissa', alone: 0.5 },
   luce_verde: { colore: 0x12ff5a, tipo: 'fissa', alone: 0.5 },
@@ -12,13 +13,14 @@ const LAMPADE: Record<string, { colore: number; tipo: Tipo; alone: number; ritar
   luce_anticoll_1: { colore: 0xff2a14, tipo: 'lampo', alone: 1.5 },
   luce_anticoll_2: { colore: 0xff2a14, tipo: 'lampo', alone: 1.5, ritardo: 0.5 },
   luce_faro: { colore: 0xfff0d2, tipo: 'faro', alone: 1.6 },
+  luce_vano: { colore: 0xffe2b8, tipo: 'vano', alone: 0 },
 };
 
 interface Lampada {
   tipo: Tipo;
   ritardo: number;
   accesa: { value: number };
-  alone: THREE.Sprite;
+  alone: THREE.Sprite | null;
 }
 
 /** Lampade, aloni e faro di atterraggio di un elicottero. */
@@ -29,15 +31,19 @@ export class Luci {
   private tempo = 0;
   private alza = 0;
 
-  constructor(modello: THREE.Object3D) {
+  constructor(modello: THREE.Object3D, private readonly stato: Stato) {
     const c = CONFIG.luci;
     for (const [nome, l] of Object.entries(LAMPADE)) {
       const nodo = modello.getObjectByName(nome);
       if (!nodo) continue;
       const accesa = uniform(0);
       const vetro = new THREE.MeshStandardNodeMaterial({ name: nome, color: l.colore, roughness: 0.12 });
-      vetro.emissiveNode = color(l.colore).mul(accesa).mul(c.lampade);
+      vetro.emissiveNode = color(l.colore).mul(accesa).mul(l.tipo === 'vano' ? c.plafoniere : c.lampade);
       nodo.traverse((o) => o instanceof THREE.Mesh && (o.material = vetro));
+      if (!l.alone) {
+        this.lampade.push({ tipo: l.tipo, ritardo: 0, accesa, alone: null });
+        continue;
+      }
 
       const m = new THREE.SpriteNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
       const r = uv().sub(0.5).length().mul(2);
@@ -70,14 +76,18 @@ export class Luci {
     const c = CONFIG.luci;
     this.tempo += dt;
     const giro = 60 / c.lampi;
+    // il vano si illumina quando si apre qualcosa, e con le luci accese
+    const vano = s.luci || s.portellone.t > 0 || s.porta.t > 0 ? 1 : 0;
+    this.stato.vano.value += (vano - this.stato.vano.value) * (1 - Math.exp(-dt / 0.18));
     for (const l of this.lampade) {
       let quanto = 0;
       if (l.tipo === 'fissa') quanto = s.luci ? 1 : 0;
       else if (l.tipo === 'lampo') {
         const t = (this.tempo + l.ritardo * giro) % giro;
         quanto = s.luci ? Math.exp(-((t / c.lampo) ** 2) * 1.2) + Math.exp(-(((t - giro) / 0.03) ** 2)) : 0;
-      } else quanto = s.faro ? 1 : 0;
+      } else quanto = l.tipo === 'vano' ? this.stato.vano.value : s.faro ? 1 : 0;
       l.accesa.value = quanto;
+      if (!l.alone) continue;
       let alone = quanto;
       if (l.tipo === 'faro' && quanto) {
         const n = l.alone.parent!;

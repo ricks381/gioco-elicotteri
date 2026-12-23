@@ -171,14 +171,26 @@ export const CONFIG = {
     cerniera: 0.72,
     /** Larghezza delle pale in metri. */
     corda: { seahawk: 0.53, seahawkCoda: 0.25, ch47: 0.81 },
+    /** Distanza dal centro del rotore alla cerniera su cui la pala si alza e si abbassa, in metri. */
+    battimento: { seahawk: 0, ch47: 0.285 },
+    /**
+     * Aste e piatti oscillanti del Chinook: gradi di passo delle pale tra collettivo giù e su, e gradi di passo ciclico per ogni grado di disco inclinato.
+     * asta = dove l'asta di comando si aggancia alla pala: metri lungo la pala, e davanti al suo asse (come in tools/blender/chinook.py).
+     */
+    passo: { collettivo: 13, ciclico: 1.2, asta: [0.42, 0.27] },
   },
 
-  /** Portellone, ripiegamento, luci, piloti e strumenti. */
+  /** Portellone, rampa, ripiegamento, luci, piloti e strumenti. */
   impianti: {
     /** Secondi per aprire il portellone e per ripiegare pale e coda. */
     portellone: 2.6,
     ripiega: 20,
-    /** Oltre questa velocità, in km/h, il portellone non si apre. */
+    /** Secondi per la rampa e per la porta anteriore del Chinook, e di quanti gradi si muovono: la rampa per chiudersi, le due metà della porta per aprirsi. */
+    rampa: 8,
+    porta: 3,
+    gradiRampa: 30,
+    gradiPorta: { bassa: 150, alta: 90 },
+    /** Oltre questa velocità, in km/h, portellone, rampa e porta non si aprono. */
     portelloneMassimo: 180,
     /** Ripiegamento, in gradi: quanto divergono dalla coda le pale davanti e dietro, quanto si alzano, quanto stanno di taglio. */
     pale: { destra: { davanti: 4, dietro: -2 }, sinistra: { davanti: 1.5, dietro: -5 }, alzaDavanti: 4, alzaDietro: 0.6, taglio: 74 },
@@ -199,6 +211,9 @@ export const CONFIG = {
     faro: { forza: 14_000, apertura: 15, portata: 420, inclinazione: 24, alzaInVolo: 14 },
     /** Luminosità degli strumenti dell'abitacolo. */
     strumenti: 1.6,
+    /** Luci del vano di carico del Chinook: quanto illuminano pareti e pavimento, e quanto si vedono accese le plafoniere. */
+    vano: 9,
+    plafoniere: 60,
   },
 
   piloti: {
@@ -213,13 +228,19 @@ export const CONFIG = {
 
   /** Vernice, vetri e sporco degli elicotteri. */
   aspetto: {
-    /** Quanto la vernice riflette di sbieco (0 = velluto, 1 = plastica) e quanto è scura rispetto al disegno originale. */
+    /** Quanto la vernice riflette di sbieco (0 = velluto, 1 = plastica) e quanto è chiara rispetto al disegno originale. */
     riflesso: 0.4,
-    tinta: 0.78,
+    tinta: { seahawk: 0.78, ch47: 0.38 },
+    /** Le pale del Chinook, più scure e senza lucido: al sole basso sembravano color sabbia. */
+    tintaPale: 0.65,
     /** Lo stesso per plancia, sedili e pannelli dell'abitacolo. */
     tintaAbitacolo: 0.62,
+    /** Lo stesso per cruscotto, consolle e pannello sul soffitto del Chinook. */
+    tintaPlancia: 1.9,
     /** Luce del sole che rimbalza dal suolo sulla pancia e sui fianchi in ombra (0 = niente). */
-    rimbalzo: 0.7,
+    rimbalzo: { seahawk: 0.7, ch47: 2.2 },
+    /** Luce del cielo sulla vernice (1 = quella vera). Il verde del Chinook è così scuro che in ombra diventava nero. */
+    luceCielo: { seahawk: 1, ch47: 3.9 },
     /** Forza del rilievo di pannelli e rivetti. */
     rilievo: 0.75,
     /** Spigoli consumati e sporco, da 0 a 1. */
@@ -233,6 +254,8 @@ export const CONFIG = {
     luceAbitacolo: 0.8,
     /** Distanze, in metri, oltre cui si usano i modelli più leggeri. */
     leggero: [38, 130],
+    /** Oltre questa distanza, in metri, non si disegnano levette e lampadine e i piloti non fanno ombra: sono più piccoli di un puntino. */
+    minuto: 18,
   },
 
   vento: {
@@ -352,6 +375,8 @@ export const CONFIG = {
     distanzaMassima: 140,
     /** Quanto la telecamera si allontana a metà strada quando gira attorno a un elicottero (0 = niente). */
     allarga: 0.6,
+    /** Lo stesso in metri: da molto vicino serve comunque lo spazio per girare attorno al muso. */
+    allargaMetri: 3,
     /** Di quanti gradi oscilla una parte quando la si tocca nell'elenco, e per quanti secondi. */
     gradiProva: 22,
     durataProva: 3.6,

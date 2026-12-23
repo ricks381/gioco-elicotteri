@@ -153,7 +153,9 @@ export class Campo {
     const trave = new THREE.Mesh(new THREE.BoxGeometry(l * 0.82, 0.45, 0.6).translate(0, a * 0.71, p / 2 + 0.1), guide);
     const base = new THREE.Mesh(new THREE.BoxGeometry(l + 0.6, 0.5, p + 0.6).translate(0, 0, 0), new THREE.MeshStandardMaterial({ color: 0x8a867c, roughness: 0.95 }));
     for (const m of [corpo, porte, telai, trave, base]) {
-      m.castShadow = m.receiveShadow = true;
+      // porte, telai e base fanno ombra solo sull'hangar stesso: basta quella del corpo
+      m.castShadow = m === corpo;
+      m.receiveShadow = true;
       g.add(m);
     }
     this.gruppo.add(g);

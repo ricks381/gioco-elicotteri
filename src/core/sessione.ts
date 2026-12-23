@@ -100,9 +100,9 @@ export class Sessione {
     v.controllo.modalita = this.impostazioni.modalita;
     this.applicaImpostazioni();
     this.telecamere.azzera();
-    // si parte con il portellone che si chiude, e già chiuso se si comincia in volo
+    // si parte con portellone, rampa e porta che si chiudono, e già chiusi se si comincia in volo
     if (dove?.altezza) this.elicottero.impianti.azzera();
-    else this.elicottero.impianti.portellone.meta = 0;
+    else this.elicottero.impianti.chiudi();
     if (!dove?.altezza) {
       v.motore.accendi();
       this.avvisa({ testo: 'Avvio dei motori…', tono: 'normale', dura: v.motore.durataAvvio });
@@ -143,7 +143,7 @@ export class Sessione {
   }
 
   get puoAprire(): boolean {
-    return this.elicottero.dati.portellone && !this.volo.distrutto && this.volo.letture.aria * 3.6 < CONFIG.impianti.portelloneMassimo;
+    return this.elicottero.dati.aperture.length > 0 && !this.volo.distrutto && this.volo.letture.aria * 3.6 < CONFIG.impianti.portelloneMassimo;
   }
 
   get puoCambiare(): boolean {

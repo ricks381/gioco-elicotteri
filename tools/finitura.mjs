@@ -24,9 +24,13 @@ function compressore(lavoro) {
   return file;
 }
 
-/** PNG -> KTX2 (UASTC): sull'iPad resta compressa anche in memoria, circa un quarto dello spazio. Riusa quelle già fatte. */
-function ktx2(basisu, png, colore, perdita) {
-  const opzioni = ['-ktx2', '-uastc', '-uastc_level', '2', '-uastc_rdo_l', String(perdita), '-mipmap', ...(colore ? [] : ['-linear'])];
+/**
+ * PNG -> KTX2: sull'iPad resta compressa anche in memoria, circa un quarto dello spazio (un ottavo se `leggera`). Riusa quelle già fatte.
+ * `leggera` = formato ETC1S, quattro volte più piccolo da scaricare: va bene per i colori, non per i rilievi.
+ */
+function ktx2(basisu, png, colore, perdita, leggera) {
+  const qualita = leggera ? ['-comp_level', '2', '-q', '255'] : ['-uastc', '-uastc_level', '2', '-uastc_rdo_l', String(perdita)];
+  const opzioni = ['-ktx2', ...qualita, '-mipmap', ...(colore ? [] : ['-linear'])];
   const firma = createHash('sha1').update(readFileSync(png)).update(opzioni.join()).digest('hex').slice(0, 12);
   const uscita = png.replace(/\.png$/, `-${firma}.ktx2`);
   if (!existsSync(uscita)) {
@@ -34,6 +38,22 @@ function ktx2(basisu, png, colore, perdita) {
     if (r.status !== 0) throw new Error(`basisu: ${r.stdout}\n${r.stderr}`);
   }
   return readFileSync(uscita);
+}
+
+/** Toglie i triangoli che non si vedono: la superficie si sposta al massimo di `errore` metri, bordi e cuciture delle texture restano fermi. */
+function asciuga(p, errore) {
+  const pos = p.getAttribute('POSITION');
+  const n = pos.getCount();
+  const P = new Float32Array(pos.getArray());
+  const canali = ['NORMAL', 'TEXCOORD_0', 'TEXCOORD_1'].map((s) => p.getAttribute(s)).filter(Boolean);
+  const largo = canali.reduce((s, c) => s + c.getElementSize(), 0);
+  const A = new Float32Array(n * largo);
+  for (let i = 0; i < n; i++) A.set(canali.flatMap((c) => c.getElement(i, [])), i * largo);
+  const pesi = canali.flatMap((c, i) => Array(c.getElementSize()).fill(i ? 1 : 0.25));
+  const indici = new Uint32Array(p.getIndices().getArray());
+  const [nuovi] = MeshoptSimplifier.simplifyWithAttributes(indici, P, 3, A, largo, pesi, null, 0, errore / MeshoptSimplifier.getScale(P, 3), ['LockBorder']);
+  p.setIndices(p.getIndices().clone().setArray(nuovi));
+  compactPrimitive(p);
 }
 
 /** Alleggerisce un pezzo: unisce i triangoli e toglie i particolari più piccoli dell'errore ammesso. */
@@ -53,38 +73,42 @@ function alleggerisci(p, resta, errore) {
   return nuovi.length > 0;
 }
 
-export async function finitura(doc, lavoro, texture) {
+export async function finitura(doc, lavoro, texture, { magro = 0, leggere = [], grana = 1 } = {}) {
   await MeshoptSimplifier.ready;
   const basisu = compressore(lavoro);
   doc.createExtension(KHRTextureBasisu).setRequired(true);
   const fatte = new Map();
-  const immagine = (nome, colore, perdita) => {
+  const immagine = (tipo, nome, perdita) => {
     if (!nome) return null;
-    if (!fatte.has(nome)) fatte.set(nome, doc.createTexture(nome).setMimeType('image/ktx2').setImage(new Uint8Array(ktx2(basisu, `${lavoro}/${nome}.png`, colore, perdita))));
+    if (!fatte.has(nome)) fatte.set(nome, doc.createTexture(nome).setMimeType('image/ktx2').setImage(new Uint8Array(ktx2(basisu, `${lavoro}/${nome}.png`, tipo === 'colore', perdita, leggere.includes(tipo)))));
     return fatte.get(nome);
   };
   for (const m of doc.getRoot().listMaterials()) {
     const t = texture[m.getName()] ?? {};
-    m.setBaseColorTexture(immagine(t.colore, true, 1.5)).setNormalTexture(immagine(t.rilievo, false, 1.5)).setRoughnessFactor(1).setMetallicFactor(t.orm ? 1 : 0);
+    m.setBaseColorTexture(immagine('colore', t.colore, 1.5)).setNormalTexture(immagine('rilievo', t.rilievo, 1.5)).setRoughnessFactor(1).setMetallicFactor(t.orm ? 1 : 0);
+    if (t.orm) m.setMetallicRoughnessTexture(immagine('orm', t.orm, 2)).setOcclusionTexture(immagine('orm', t.orm, 2));
+    // con tutte e due, le ombre di contatto cotte valgono più di quelle generiche
     if (t.maschera) {
-      m.setOcclusionTexture(immagine(t.maschera, false, 2));
+      m.setOcclusionTexture(immagine('maschera', t.maschera, 2));
       m.getOcclusionTextureInfo().setTexCoord(1);
     }
-    if (t.orm) m.setMetallicRoughnessTexture(immagine(t.orm, false, 2)).setOcclusionTexture(immagine(t.orm, false, 2));
-    m.setDoubleSided(m.getName() !== 'pilota' && m.getName() !== 'accessori');
+    m.setDoubleSided(!['pilota', 'accessori', 'meccanica', 'pale'].includes(m.getName()));
   }
   const conto = { lod0: 0 };
   const triangoli = (mesh) => mesh.listPrimitives().reduce((s, p) => s + p.getIndices().getCount() / 3, 0);
   for (const nodo of doc.getRoot().listNodes().filter((n) => n.getMesh())) {
     const mesh = nodo.getMesh();
-    for (const p of mesh.listPrimitives()) weldPrimitive(p);
+    for (const p of mesh.listPrimitives()) {
+      weldPrimitive(p);
+      if (magro) asciuga(p, magro);
+    }
     conto.lod0 += triangoli(mesh);
     for (const { nome, resta, errore } of LEGGERI) {
       const copia = doc.createMesh(`${mesh.getName()}_${nome}`);
       for (const p of mesh.listPrimitives()) {
         const q = p.clone();
         for (const s of q.listSemantics()) q.setAttribute(s, q.getAttribute(s).clone());
-        if (alleggerisci(q, resta, errore)) copia.addPrimitive(q);
+        if (alleggerisci(q, resta, errore * grana)) copia.addPrimitive(q);
       }
       conto[nome] = (conto[nome] ?? 0) + triangoli(copia);
       nodo.getParentNode().addChild(doc.createNode(nodo.getName().replace(/_mesh$/, `_${nome}`)).setMesh(copia));

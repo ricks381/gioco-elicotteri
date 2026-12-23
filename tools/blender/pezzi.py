@@ -5,7 +5,15 @@ import numpy as np
 TINTE = [("nero",          (0.055, 0.057, 0.06), 0.62, 0), ("acciaio", (0.52, 0.53, 0.54), 0.36, 1), ("primer", (0.40, 0.42, 0.24), 0.68, 0), ("scafo", (0.235, 0.26, 0.245), 0.7, 0),
          ("arancio",       (0.80, 0.27, 0.05), 0.82, 0), ("giallo", (0.80, 0.60, 0.10), 0.7, 0), ("alluminio", (0.72, 0.73, 0.74), 0.42, 1), ("gomma", (0.07, 0.07, 0.072), 0.85, 0),
          ("cavo",          (0.16, 0.12, 0.09), 0.75, 0), ("grigio", (0.33, 0.34, 0.35), 0.55, 0), ("rosso", (0.62, 0.07, 0.05), 0.6, 0), ("tela", (0.36, 0.38, 0.27), 0.9, 0)]
+# tinte che cambiano lungo il pezzo (la seconda coordinata della texture va da 0 a 1): nome -> [(posizione, colore, ruvidità, metallo), ...]
+SFUMATURE = {}
 _POSTO = {t[0]: (i + 0.5) / len(TINTE) for i, t in enumerate(TINTE)}
+
+
+def aggiungi_tinte(altre):
+    """Colori in più per un solo elicottero: vanno aggiunti prima di costruire i pezzi, perché spostano gli altri."""
+    TINTE.extend(altre)
+    _POSTO.update({t[0]: (i + 0.5) / len(TINTE) for i, t in enumerate(TINTE)})
 
 
 def _pezzo(P, N, tinta):
@@ -60,6 +68,8 @@ def tornito(a, b, profilo, tinta, lati=16):
 
 def cilindro(a, b, r, tinta, lati=16, smusso=None):
     L = np.linalg.norm(np.subtract(b, a))
+    if smusso == 0:  # senza smussi: metà dei triangoli, per i pezzi piccoli
+        return tornito(a, b, [(0, 0), (0, r), (1, r), (1, 0)], tinta, lati)
     s = min(r * 0.18, L * 0.25) if smusso is None else smusso
     return tornito(a, b, [(0, 0), (0, r - s), (s / L, r), (1 - s / L, r), (1, r - s), (1, 0)], tinta, lati)
 

@@ -8,7 +8,7 @@
 |---|---|
 | 0. Basi | fatta |
 | 1. Volo | fatta |
-| 2. Seahawk | fatta, da provare su iPad |
+| 2. Seahawk | fatta, fluida su iPad |
 | 3. Chinook | da fare |
 | 4. Corda e carichi | da fare |
 | 5. Mondo | da fare |
@@ -50,9 +50,25 @@
 - **Fase 3:** il Chinook ha circa 15.000 triangoli contro i 64.000 del Seahawk. Aggiungere dettagli veri dove serve (mozzi, pale, piatti oscillanti, carrelli, rampa, abitacolo) **senza cambiare la livrea**.
 - iPad dell'utente: Air M2, iPadOS 27.2.1.
 
+## Misure vere sull'iPad (Air M2, 23 dicembre 2026, versione a8d7b11)
+
+| Scena della prova | fps medi | fps minimi | Grafica | Triangoli | Disegni |
+|---|---|---|---|---|---|
+| Volo basso sui campi | 60 | 55 | 10,3 ms | 195.472 | 108 |
+| Due elicotteri | 60 | 56 | 13,2 ms | 305.250 | 194 |
+| Seahawk da vicino, risoluzione 2 | 60 | 59 | 12,1 ms | 331.059 | 167 |
+| 32 elicotteri | 60 | 58 | 14,4 ms | 2.765.404 | 388 |
+| 10.000 particelle | 60 | 56 | 14,8 ms | 341.774 | 146 |
+| 30.000 particelle | **30** | **14** | 33,3 ms | 268.793 | 144 |
+
+Memoria grafica 230-254 MB, WebGPU attivo, nessun errore. Per i 60 fps ogni fotogramma deve stare sotto i 16,7 ms.
+
+- **I triangoli costano poco**: 2,7 milioni reggono i 60 fps. C'è spazio per i dettagli del Chinook (Fase 3).
+- **Le trasparenze sovrapposte costano molto**: le 30.000 particelle di prova ridipingono lo schermo circa 100 volte a fotogramma (stima), le 10.000 circa 35. È il limite previsto da `PROMPT.md` §12.3.
+- **Per la polvere del rotore (Fase 6)**: poche nuvole grandi, disegnate a metà risoluzione, e numero che cala da solo se l'iPad fatica. Restare ben sotto il costo della scena da 10.000, che da sola è già vicina al limite.
+
 ## Problemi aperti
 
-- **Prestazioni sull'iPad ancora sconosciute**: servono le schermate di Diagnosi e Prova.
 - Seahawk: ripiegato è lungo 13,15 m contro i 12,5 veri, perché il modello ha la torretta sul muso. Il tessuto dei sedili è sfocato da meno di mezzo metro.
 - Seahawk: verricello e gancio si vedono ma non lavorano ancora. Fase 4.
 - Chinook: rotori non sfasati di 60°, porta destra solo dipinta, mancano piatti oscillanti e piloti. Fase 3.

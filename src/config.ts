@@ -107,6 +107,39 @@ export const CONFIG = {
     },
   },
 
+  /** Corda del gancio baricentrico e cavo del verricello. */
+  corda: {
+    /** Allungamento con il peso massimo appeso (0,012 = 1,2%) e quanto si smorza il rimbalzo (1 = subito). */
+    cede: 0.012,
+    smorza: 0.35,
+    /** Velocità massima, in m/s, e quanto in fretta parte e si ferma, in m/s². */
+    velocita: 3,
+    rampa: 3,
+    /** Con il peso massimo appeso la velocità scende a questa frazione. */
+    lentaConPeso: 0.45,
+    /** Lunghezza minima con un carico appeso, in metri. */
+    minima: 1.2,
+    /** Peso del gancio vuoto in kg, e del gancio con l'imbracatura del verricello. */
+    pesoGancio: 25,
+    /** Entro quanti metri dal gancio un oggetto è a portata, e quanti secondi dura l'aggancio. */
+    portata: 2.5,
+    tempoAggancio: 0.8,
+    /** Modalità assistita: quanto resta dell'oscillazione a ogni giro (0,5 = si dimezza). */
+    restaAssistita: 0.5,
+    /** Oltre il peso massimo di questa frazione il limitatore non lascia salire l'elicottero. */
+    tolleranza: 1.05,
+    /** Verricello del Seahawk: lunghezza in metri e peso massimo in kg. */
+    verricello: { lunga: 75, massimo: 270, velocita: 2.2, pesoGancio: 8 },
+    /** Lunghezza massima della corda del gancio, in metri. */
+    lunga: 40,
+  },
+  carichi: {
+    /** Quanto il soffio del rotore spinge i carichi vicini (1 = vero). */
+    soffio: 1,
+    /** Quanto girano su se stessi appesi: spinta delle raffiche e freno, da 0 a 1. */
+    gira: 1,
+    frenaGiro: 0.12,
+  },
   /** Leve a schermo, tastiera e gamepad. */
   comandi: {
     /** Parte centrale della leva che non fa nulla (0,04 = 4% della corsa). */

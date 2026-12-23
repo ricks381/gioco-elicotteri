@@ -47,6 +47,11 @@ export interface Strumenti {
   albero: number;
   /** Potenza richiesta rispetto al massimo. */
   potenza: number;
+  /** Tiro delle corde, assi del mondo, in newton. */
+  trazione: Vector3;
+  /** Metri sotto il carico appeso, o null se non ce n'è; e quanto pende sotto l'elicottero. */
+  sottoCarico: number | null;
+  pende: number;
   /** Quota del terreno lungo la rotta, tra tot secondi. */
   davanti: (secondi: number) => number;
   pronto: boolean;
@@ -169,9 +174,12 @@ export class Controllo {
     // da fermi si scende piano (anello di vortice) e vicino a terra pianissimo
     const lenta = 1 - gradino(s.aria, 8, 16);
     vy = Math.max(vy, -mescola(c.scende, Math.min(4.5, c.scende), lenta), -(0.55 + 0.4 * Math.max(0, s.altezza)));
+    // con un carico appeso la potenza che resta per frenare è poca: si rallenta molto prima, e lo si posa piano
+    const peso = Math.max(0, -s.trazione.y) / (s.massa * GRAVITA);
+    if (s.sottoCarico !== null && peso > 0.01) vy = Math.max(vy, -mescola(c.scende, 2.5, limita(peso / 0.7, 0, 1)), -(0.5 + mescola(0.4, 0.16, limita(peso / 0.6, 0, 1)) * s.sottoCarico));
     // il terreno sale davanti: l'assistenza sale con lui, invece di andarci contro
     if (piano > 7) {
-      const margine = k.su < 0 ? 4 : 9;
+      const margine = (k.su < 0 ? 4 : 9) + (s.sottoCarico === null ? 0 : s.pende);
       const ruote = s.suolo + s.altezza;
       let serve = -Infinity;
       for (const t of [0.8, 1.6, 2.6, 4, 6]) serve = Math.max(serve, (s.davanti(t) + margine - ruote) / t);
@@ -214,11 +222,16 @@ export class Controllo {
     let ar = limita((tr - vr) * guadagno, -laterale, laterale);
     // correzione lenta degli errori costanti (vento, assetto), tenuta negli assi del mondo
     const accumula = (1 - veloce) * (Math.abs(tf - vf) < 3 && Math.abs(tr - vr) < 3 ? 1 : 0) * (s.appoggio > 0.05 ? 0 : 1);
-    const ki = guadagno * guadagno * 0.3 * dt * accumula;
+    const ki = (guadagno * guadagno * 0.3 * dt * accumula) / (1 + 2.5 * peso);
     this.somma.x = limita(this.somma.x + ((tf - vf) * sp + (tr - vr) * cp) * ki, -1.6, 1.6);
     this.somma.z = limita(this.somma.z + (-(tf - vf) * cp + (tr - vr) * sp) * ki, -1.6, 1.6);
-    af += this.somma.x * sp - this.somma.z * cp + s.disturbo.z;
-    ar += this.somma.x * cp + this.somma.z * sp - s.disturbo.x;
+    const { trazione: t } = s;
+    af += this.somma.x * sp - this.somma.z * cp + s.disturbo.z - (t.x * sp - t.z * cp) / s.massa;
+    ar += this.somma.x * cp + this.somma.z * sp - s.disturbo.x - (t.x * cp + t.z * sp) / s.massa;
+    // con un peso appeso la spinta è più grande: per la stessa accelerazione basta inclinarsi meno
+    const leggero = 1 / (1 + peso);
+    af *= leggero;
+    ar *= leggero;
 
     // --- assetto richiesto: beccheggio (muso su positivo) e rollio (destra giù positivo)
     let becch = Math.atan2(-af, g) + s.albero;
@@ -255,7 +268,7 @@ export class Controllo {
     a.multiplyScalar(1 - Math.min(1, s.appoggio * 1.3));
 
     const su = Math.max(0.5, new Vector3(0, 1, 0).applyQuaternion(s.rotazione).y);
-    return { spinta: Math.max(0, (s.massa * (g + ay)) / su), passo: 0, momento: this.momento(a), compensaCoppia: true };
+    return { spinta: Math.max(0, (s.massa * (g + ay) - Math.min(0, s.trazione.y)) / su), passo: 0, momento: this.momento(a), compensaCoppia: true };
   }
 }
 

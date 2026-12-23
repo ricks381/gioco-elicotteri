@@ -3,6 +3,7 @@ import { Euler, Quaternion, Vector3 } from 'three/webgpu';
 import { CONFIG } from '../config';
 import { ELICOTTERI, type IdElicottero } from '../vehicles/dati';
 import { Vento, densitaRelativa } from './atmosfera';
+import { inversaMassa } from './carico';
 import { creaRuote, type Ruota } from './carrello';
 import { Controllo, Disco, comandiFermi, type Carattere, type Comandi, type Strumenti } from './controllo';
 import type { MondoFisico } from './mondo';
@@ -52,6 +53,19 @@ export interface Partenza {
   altezza?: number;
 }
 
+/** Cosa pende dall'elicottero in questo momento. */
+export interface Traino {
+  /** Chili appesi, gancio compreso. */
+  massa: number;
+  /** Metri tra il fondo del carico e la superficie, o null se il gancio è vuoto. */
+  altezza: number | null;
+  /** Quanto scende sotto l'elicottero. */
+  sotto: number;
+  /** Oltre il peso massimo: il limitatore non lascia salire. */
+  troppo: boolean;
+  capacita: number;
+}
+
 /** Un elicottero nel mondo fisico: comandi in ingresso, forze reali, eventi in uscita. */
 export class Volo {
   readonly corpo: RAPIER.RigidBody;
@@ -93,6 +107,8 @@ export class Volo {
 
   prima: Posa;
   adesso: Posa;
+  /** Lo scrive la corda a ogni passo. */
+  traino: Traino | null = null;
 
   private readonly rotori: RotoreVivo[];
   private readonly baricentro = new Vector3();
@@ -105,6 +121,10 @@ export class Volo {
   private toccaDa = 0;
   private urto = 0;
   private readonly disturbo = new Vector3();
+  /** Tiri di corde in questo passo: forza e momento, assi del mondo. */
+  private readonly tiro = { forza: new Vector3(), momento: new Vector3() };
+  /** Tiro sentito dal pilota automatico, con il ritardo dei sensori. */
+  private readonly trazione = new Vector3();
   private attesa = new Vector3();
   private passi = 0;
 
@@ -174,6 +194,21 @@ export class Volo {
     this.corpo.setAdditionalMassProperties(m, this.baricentro, { x: ix, y: iy, z: iz }, { x: 0, y: 0, z: 0, w: 1 }, true);
   }
 
+  private centro(): Vector3 {
+    return this.baricentro.clone().applyQuaternion(this.adesso.rotazione).add(this.adesso.posizione);
+  }
+
+  /** Una corda tira in un punto (coordinate del mondo): vale per il prossimo passo. */
+  tira(f: Vector3, p: Vector3): void {
+    this.tiro.forza.add(f);
+    this.tiro.momento.add(p.clone().sub(this.centro()).cross(f));
+  }
+
+  /** Inverso della massa che si oppone a una spinta nel punto `p` lungo `n`: zero se è parcheggiato. */
+  inversa(p: Vector3, n: Vector3): number {
+    return this.parcheggiato ? 0 : inversaMassa(this.massaAttuale, this.carattere.inerzia, this.adesso.rotazione, p.clone().sub(this.centro()), n);
+  }
+
   /** Rimette l'elicottero a posto: fermo a terra con il motore spento, oppure già in volo. */
   riparti(p: Partenza): void {
     const alto = p.altezza ?? 0;
@@ -194,6 +229,9 @@ export class Volo {
     this.urto = this.inAria = this.toccaDa = 0;
     this.spintaCoda = 0;
     this.disturbo.set(0, 0, 0);
+    this.trazione.set(0, 0, 0);
+    this.tiro.forza.set(0, 0, 0);
+    this.tiro.momento.set(0, 0, 0);
     Object.assign(this.comandi, comandiFermi());
     this.eventi.length = 0;
     this.controllo.azzera();
@@ -273,6 +311,8 @@ export class Volo {
       this.motore.passo(dt, 0, true);
       this.gira(dt);
       this.adesso = this.posa();
+      this.tiro.forza.set(0, 0, 0);
+      this.tiro.momento.set(0, 0, 0);
       return;
     }
     const c = this.carattere;
@@ -292,6 +332,9 @@ export class Volo {
       suolo: l.quota - l.altezza, appoggio: l.appoggio, massa: this.massaAttuale, disturbo: this.disturbo,
       albero: this.alberoMedio(l.aria),
       potenza: l.potenza,
+      trazione: this.trazione,
+      sottoCarico: this.traino?.altezza ?? null,
+      pende: this.traino?.sotto ?? 0,
       davanti: (t) => this.mondo.rilievo.altezza(posizione.x + l.velocita.x * t, posizione.z + l.velocita.z * t),
       pronto: !this.distrutto && this.motore.giri > 0.88 && (this.motore.stato === 'acceso' || l.appoggio < 0.2),
     };
@@ -325,7 +368,12 @@ export class Volo {
     if (ordini.spinta === null) for (const r of this.rotori) totale += spinta(ordini.passo, giri, r.massima, r.raggio, c.riferimento, r.flusso);
     const coda = this.dati.volo.coda;
     const vuole = ordini.momento.clone();
+    // limitatore di carico: con un peso oltre il massimo i rotori non danno più di quanto il gancio può reggere
+    if (this.traino?.troppo) totale = Math.min(totale, (this.massaAttuale + this.traino.capacita) * GRAVITA);
     const quote = this.rotori.map(() => totale / this.rotori.length);
+    // il tiro della corda fa ruotare la fusoliera: i comandi lo compensano mentre succede
+    vuole.sub(this.tiro.momento.clone().applyQuaternion(inversa));
+    const protezione = ordini.spinta === null ? 1 : limita(1 - (0.965 - giri) * 3, 0.6, 1);
     if (this.rotori.length === 2) {
       const [a, p] = this.rotori as [RotoreVivo, RotoreVivo];
       const la = this.baricentro.z - a.centro.z;
@@ -333,11 +381,14 @@ export class Volo {
       // l'inclinazione in avanti dei dischi tira giù il muso: la differenza di spinta lo compensa
       const tira = (r: RotoreVivo) => Math.sin(r.albero + inAvanti) * (r.centro.y - this.baricentro.y) + (c.rigidezza * inAvanti) / Math.max(totale, 1);
       const compensa = (totale * (tira(a) + tira(p))) / 2;
-      const davanti = limita((vuole.x + compensa + totale * lp) / (la + lp), 0.12 * totale, 0.88 * totale);
+      const serve = vuole.x + compensa;
+      // a tutta potenza prima viene l'assetto, poi la salita: si toglie spinta finché la differenza tra i rotori ci sta
+      const [ma, mp] = this.rotori.map((r) => spinta(1.06 * protezione, giri, r.massima, r.raggio, c.riferimento, r.flusso)) as [number, number];
+      if (ordini.spinta !== null) totale = Math.max(0.5 * totale, Math.min(totale, ma + Math.max(0, (ma * la - serve) / lp), mp + Math.max(0, (mp * lp + serve) / la)));
+      const davanti = limita((serve + totale * lp) / (la + lp), 0.12 * totale, 0.88 * totale);
       quote[0] = davanti;
       quote[1] = totale - davanti;
     }
-    const protezione = ordini.spinta === null ? 1 : limita(1 - (0.965 - giri) * 3, 0.6, 1);
     let richiesta = 0;
     let vortice = 0;
     this.rotori.forEach((r, i) => {
@@ -437,6 +488,7 @@ export class Volo {
 
     // --- accelerazioni note, che il pilota automatico compensa in anticipo
     const k = 1 - Math.exp(-dt / 0.3);
+    this.trazione.lerp(this.tiro.forza, 1 - Math.exp(-dt / 0.22));
     this.disturbo.lerp(new Vector3(freno.x + (coda ? this.spintaCoda : 0), 0, freno.z).divideScalar(this.massaAttuale), k);
 
     forza.applyQuaternion(rotazione);
@@ -463,6 +515,10 @@ export class Volo {
     l.appoggio = insegui(l.appoggio, peso / (this.massaAttuale * GRAVITA), 0.05, dt);
     l.carico = forza.clone().applyQuaternion(inversa).y / (this.massaAttuale * GRAVITA);
     this.terra(dt, contatto, schianto);
+    forza.add(this.tiro.forza);
+    momento.add(this.tiro.momento);
+    this.tiro.forza.set(0, 0, 0);
+    this.tiro.momento.set(0, 0, 0);
 
     this.corpo.resetForces(false);
     this.corpo.resetTorques(false);

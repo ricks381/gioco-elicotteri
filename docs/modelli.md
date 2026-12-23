@@ -1,15 +1,15 @@
 # I due modelli: cosa è separato e cosa no
 
-Ispezione della Fase 0. I file originali in `modelli/` non si toccano mai. Il gioco usa le copie in `public/modelli/`, create da `npm run modelli`.
+Ispezione della Fase 0, con le aggiunte della Fase 2. I file originali in `modelli/` non si toccano mai. Il gioco usa le copie in `public/modelli/`, create da `npm run modelli`.
 I numeri completi (perni, triangoli per parte) sono in `docs/modelli.json`.
 
 | | SH-60B Seahawk | CH-47 Chinook |
 |---|---|---|
-| Triangoli | 63.968 | 15.386 |
+| Triangoli dell'originale | 63.968 | 15.386 |
 | Pezzi di geometria staccati | 571 | 595 |
 | Materiali | 3 | 8 |
 | Texture | 6: una da 2048, cinque da 1024 | 4: due da 2048 identiche, due da 512 |
-| Peso, originale → gioco | 11,84 → 3,59 MB | 9,55 → 1,53 MB |
+| Peso, originale → gioco | 11,84 → 17,0 MB (con piloti, dettagli e versioni leggere) | 9,55 → 1,53 MB |
 | Scala applicata | 0,0083193 (rotore 16,36 m) | 0,0767489 (rotori 18,3 m) |
 | Verifica della scala | rotore di coda 3,34 m, reale 3,35 | distanza tra i rotori 11,76 m, reale 11,94 |
 
@@ -33,12 +33,13 @@ I nomi dentro i file non dicono nulla: le parti sono state riconosciute dalla po
 | Ruote principali e doppia ruota di coda | separate |
 | Ammortizzatori | separati |
 | Sedili, cruscotto, pedali, panche | presenti e ben fatti |
-| Coda pieghevole | **fusa** con la fusoliera, da tagliare (Fase 2) |
-| Vetri | **mancano**: i finestrini sono buchi (Fase 2) |
-| Cloche e collettivo | **mancano** (Fase 2) |
-| Piloti | **mancano** (Fase 2) |
+| Coda pieghevole | non era fusa: è un pezzo staccato nella geometria. Separata e con cerniera (Fase 2) |
+| Vetri | mancavano: aggiunti seguendo il bordo di ogni finestra (Fase 2) |
+| Cloche | presenti nell'originale, separate (Fase 2) |
+| Collettivi | mancavano: aggiunti (Fase 2) |
+| Piloti | mancavano: aggiunti, con testa, mani e piedi mobili (Fase 2) |
 
-Errore del modello: il **rotore di coda è a sinistra e dritto**. Sul vero SH-60B è a destra e inclinato di 20°. Da correggere nella Fase 2.
+Errore del modello originale: il **rotore di coda è a sinistra e dritto**. Sul vero SH-60B è a destra e inclinato di 20°. Corretto nella copia di gioco (Fase 2).
 La ruota di coda è avanzata sotto la fusoliera: è giusto, è proprio la differenza tra Seahawk e Black Hawk.
 
 ## Chinook

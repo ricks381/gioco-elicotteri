@@ -2,13 +2,13 @@
 
 ## A che punto siamo
 
-**Fase 1 completata, in attesa dell'ok dell'utente.** Dopo l'ok si passa alla Fase 2 (Seahawk).
+**Fase 2 (Seahawk) completata, in attesa dell'ok dell'utente.** Dopo l'ok si passa alla Fase 3 (Chinook).
 
 | Fase | Stato |
 |---|---|
 | 0. Basi | fatta |
-| 1. Volo | fatta, da provare su iPad |
-| 2. Seahawk | da fare |
+| 1. Volo | fatta |
+| 2. Seahawk | fatta, da provare su iPad |
 | 3. Chinook | da fare |
 | 4. Corda e carichi | da fare |
 | 5. Mondo | da fare |
@@ -34,6 +34,17 @@
 - Terreno di prova di 5 km con colline, campi, strade bianche, cipressi e boschi; campo di volo con hangar, manica a vento, serbatoio e due piazzole lontane.
 - Risoluzione che si regola da sola per restare fluidi. La prova automatica ora comprende un volo basso.
 
+## Fase 2: cosa c'è
+
+- Modello del Seahawk completato in Blender (`tools/blender/seahawk.py`): 89.642 triangoli, più due versioni leggere per quando è lontano. Vernice, scritte e due toni dell'originale intatti: confrontati fianco a fianco con l'originale nella stessa luce.
+- Aggiunti: vetri, due piloti, collettivi, giunto della coda pieghevole, luci di posizione, faro orientabile, gancio del verricello, imbracatura di soccorso, finestrino del portellone.
+- Rotore di coda spostato a destra e inclinato di 20°, come sul vero SH-60B.
+- Materiali: vernice opaca con rilievo di pannelli e rivetti, spigoli consumati, olio, fuliggine, polvere; vetri che riflettono il cielo.
+- Strumenti dell'abitacolo con i dati veri del volo. I piloti muovono testa, mani e piedi con i comandi.
+- Pulsanti nuovi in volo: luci di posizione e faro, portellone, ripiegamento di pale e coda (20 s, solo a terra e a rotore fermo; da ripiegato il motore non parte).
+- Ombre più nitide in vetrina e in modalità foto quando si è vicini.
+- Misure con il nuovo modello: al massimo 193 disegni e 385.000 triangoli per fotogramma, 215 MB di memoria grafica stimata, circa 26 MB da scaricare in tutto.
+
 ## Richieste dell'utente da ricordare
 
 - **Fase 3:** il Chinook ha circa 15.000 triangoli contro i 64.000 del Seahawk. Aggiungere dettagli veri dove serve (mozzi, pale, piatti oscillanti, carrelli, rampa, abitacolo) **senza cambiare la livrea**.
@@ -42,8 +53,8 @@
 ## Problemi aperti
 
 - **Prestazioni sull'iPad ancora sconosciute**: servono le schermate di Diagnosi e Prova.
-- Seahawk: rotore di coda dal lato sbagliato (sinistra) e senza i 20° di inclinazione. Fase 2.
-- Seahawk: mancano vetri, cloche, collettivo e piloti; la coda pieghevole è da tagliare. Fase 2.
+- Seahawk: ripiegato è lungo 13,15 m contro i 12,5 veri, perché il modello ha la torretta sul muso. Il tessuto dei sedili è sfocato da meno di mezzo metro.
+- Seahawk: verricello e gancio si vedono ma non lavorano ancora. Fase 4.
 - Chinook: rotori non sfasati di 60°, porta destra solo dipinta, mancano piatti oscillanti e piloti. Fase 3.
 - Terreno, alberi e hangar sono di prova: il mondo vero arriva nella Fase 5. Nuvole ancora semplici: il cielo definitivo arriva nella Fase 6.
 - Il volo è ancora muto, senza polvere sollevata dal rotore e senza vibrazioni: suoni ed effetti arrivano nella Fase 6.
@@ -52,10 +63,12 @@
 ## Decisioni
 
 - **Leva sinistra in verticale**: in *Realistica* è il collettivo e resta dove la si lascia, come chiede `PROMPT.md`. In *Assistita* torna al centro e la quota si mantiene da sola: è più facile con i pollici.
-- **Gancio, luci, portellone e mappa senza pulsanti** finché non fanno qualcosa (niente pulsanti finti).
+- **Gancio e mappa senza pulsanti** finché non fanno qualcosa (niente pulsanti finti).
 
 - **Parti riconosciute da posizione e forma**, non dai nomi: nei file i nomi non sono utili. Le regole stanno in `tools/parti.mjs`.
-- **Texture in WebP**, non KTX2: pesano poco e bastano per due modelli. Si decide nelle Fasi 2 e 3 guardando la memoria sull'iPad, insieme a LOD e forme per gli urti.
+- **Texture in KTX2** per il Seahawk, con tre livelli di dettaglio. Il Chinook resta in WebP fino alla Fase 3.
+- **La mappa di usura e ombre di contatto si calcola in Blender** e si riusa finché la forma non cambia: la preparazione passa da due minuti a 15 secondi.
+- **Finestre cercate solo nella pelle esterna**: la plancia sfiora il parabrezza e veniva scambiata per la cornice.
 - **Curva colori ACES** al posto di AgX: con AgX la scena delle 17:30 era grigia e piatta.
 - **Rapier caricato solo quando serve**: la pagina si apre prima.
 - **Test di fisica di `PROMPT.md` §18**: 1 e 2 con il volo (Fase 1), 6 con il Chinook (Fase 3), 3, 4, 5 e 8 con corda e carichi (Fase 4), 7 con il terreno vero (Fase 5).

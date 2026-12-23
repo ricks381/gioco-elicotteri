@@ -110,6 +110,8 @@ function vernice(m: THREE.MeshStandardMaterial, stato: Stato, dentro: boolean): 
 function vetro(m: THREE.Material): THREE.Material {
   const c = CONFIG.aspetto;
   const v = new THREE.MeshStandardNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  // una lastra sola: disegnare prima il retro e poi il fronte costerebbe il doppio senza cambiare nulla
+  v.forceSinglePass = true;
   v.name = m.name;
   const sbieco = normalView.dot(positionViewDirection).abs().clamp(0, 1).oneMinus();
   const fresnel = sbieco.pow(5);

@@ -67,7 +67,8 @@ export class Elicottero {
         const quale = Math.max(leggero(o), o.parent ? leggero(o.parent) : 0);
         this.livelli[quale]!.push(o);
         o.visible = quale === 0;
-        o.castShadow = !vetro;
+        // pedali e cloche fanno ombra solo dentro la cabina, dove non si vede
+        o.castShadow = !vetro && !/^(pedale|cloche)/.test(o.name);
         o.receiveShadow = !vetro;
         if (m.map) m.map.anisotropy = 8;
       }
@@ -275,7 +276,7 @@ export class Elicottero {
   }
 
   static async carica(id: IdElicottero, renderer: THREE.WebGPURenderer, avanzamento: (byte: number) => void): Promise<Elicottero> {
-    texture ??= new KTX2Loader().setTranscoderPath(`${import.meta.env.BASE_URL}basis/`).detectSupport(renderer);
+    texture ??= new KTX2Loader().detectSupport(renderer);
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(texture);
     const gltf = await scarica(`il modello ${ELICOTTERI[id].nome}`, loader.loadAsync(import.meta.env.BASE_URL + ELICOTTERI[id].file, (e) => avanzamento(e.loaded)));
     return new Elicottero(id, gltf.scene);

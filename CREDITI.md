@@ -6,7 +6,7 @@ Le stesse voci compaiono nel gioco, alla pagina **Crediti** (`src/ui/crediti.ts`
 
 - **SH-60B Seahawk Helicopter** di Muhamad Mirza Arrafi. Licenza [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.it).
   https://sketchfab.com/3d-models/sh-60b-seahawk-helicopter-558373489bc145e292342efbe4b982ed
-  Modificato: scala, orientamento, parti mobili separate, compressione.
+  Modificato: scala, orientamento, parti mobili separate, coda pieghevole, rotore di coda spostato a destra, compressione. Aggiunti vetri, piloti, luci e dettagli.
 - **Boeing CH-47 Chinook Military Transport Aircraft** di Muhamad Mirza Arrafi. Licenza [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.it).
   https://sketchfab.com/3d-models/boeing-ch-47-chinook-military-transport-aircraft-cdac73e931f6482e86960a326fef73bf
   Modificato: scala, orientamento, parti mobili separate, compressione.
@@ -21,3 +21,4 @@ Le stesse voci compaiono nel gioco, alla pagina **Crediti** (`src/ui/crediti.ts`
 
 - **Three.js** di mrdoob e collaboratori. Licenza MIT. https://threejs.org
 - **Rapier** di Dimforge. Licenza Apache 2.0. https://rapier.rs
+- **Basis Universal** di Binomial. Licenza Apache 2.0. https://github.com/BinomialLLC/basis_universal

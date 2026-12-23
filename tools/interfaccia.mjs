@@ -70,7 +70,7 @@ async function provaMenu() {
     await assesta();
     await foto('parti_seahawk');
     const pale = await p.$$eval('.parte', (t) => t.length);
-    verifica('elenco delle parti presente', pale === 9, `${pale} voci`);
+    verifica('elenco delle parti presente', pale === 15, `${pale} voci`);
     const angolo = () => p.evaluate(() => { let q; window.__sim.gioco.elicotteri.get('seahawk').radice.traverse((o) => { if (o.name === 'stabilizzatore') q = o.quaternion.x; }); return q; });
     await tocca('Stabilizzatore');
     await p.evaluate(() => { window.__sim.avanza(290); window.__sim.prepara(); });

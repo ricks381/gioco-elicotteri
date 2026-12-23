@@ -312,7 +312,8 @@ export class Gioco {
     }
     camera.updateMatrixWorld();
     for (const [id, e] of this.elicotteri) e.guardatoDa(camera, this.congelato ? 0 : dt, this.sessione?.attivo === id && this.sessione.telecamere.tipo === 'abitacolo');
-    this.cielo.segui(camera.position, centro, alto);
+    const daVicino = (!this.sessione || this.sessione.telecamere.tipo === 'foto') && [...this.elicotteri.values()].some((e) => e.radice.visible && camera.position.distanceTo(e.radice.position) < CONFIG.ombre.vicino);
+    this.cielo.segui(camera.position, centro, alto, daVicino);
     this.terreno.aggiorna(camera);
     this.campo.aggiorna(camera, vento, ora, centro);
   }

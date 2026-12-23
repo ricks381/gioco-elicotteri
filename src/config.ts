@@ -321,6 +321,9 @@ export const CONFIG = {
     risoluzione: 4096,
     /** Lato dell'area coperta dall'ombra, in metri. */
     area: 190,
+    /** In vetrina e nelle foto, a meno di questi metri da un elicottero si copre un'area più piccola: ombre più nitide. */
+    vicino: 18,
+    areaVicina: 72,
     /** Morbidezza del bordo. */
     raggio: 1.6,
   },

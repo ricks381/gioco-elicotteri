@@ -14,7 +14,7 @@ export const CREDITI: readonly Credito[] = [
     autore: 'Muhamad Mirza Arrafi',
     licenza: 'CC BY 4.0',
     link: 'https://sketchfab.com/3d-models/sh-60b-seahawk-helicopter-558373489bc145e292342efbe4b982ed',
-    nota: 'Modificato: scala, orientamento, parti mobili separate, compressione.',
+    nota: 'Modificato: scala, orientamento, parti mobili separate, coda pieghevole, rotore di coda spostato a destra, compressione. Aggiunti vetri, piloti, luci e dettagli.',
   },
   {
     titolo: 'Boeing CH-47 Chinook Military Transport Aircraft',
@@ -32,6 +32,7 @@ export const CREDITI: readonly Credito[] = [
   },
   { titolo: 'Three.js', autore: 'mrdoob e collaboratori', licenza: 'MIT', link: 'https://threejs.org', nota: 'Grafica 3D.' },
   { titolo: 'Rapier', autore: 'Dimforge', licenza: 'Apache 2.0', link: 'https://rapier.rs', nota: 'Fisica.' },
+  { titolo: 'Basis Universal', autore: 'Binomial', licenza: 'Apache 2.0', link: 'https://github.com/BinomialLLC/basis_universal', nota: 'Compressione delle texture.' },
 ];
 
 const LICENZE: Record<string, string> = {

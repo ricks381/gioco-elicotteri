@@ -36,10 +36,6 @@ export class Cielo {
     this.sole.castShadow = true;
     this.sole.shadow.mapSize.setScalar(o.risoluzione);
     this.sole.shadow.radius = o.raggio;
-    const cam = this.sole.shadow.camera;
-    cam.left = cam.bottom = -o.area / 2;
-    cam.right = cam.top = o.area / 2;
-
     this.gruppo.add(this.cielo, this.sole, this.sole.target);
     scena.add(this.gruppo);
   }
@@ -52,16 +48,18 @@ export class Cielo {
   /**
    * Tiene il cielo attorno alla telecamera e le ombre attorno all'elicottero.
    * `alto` = altezza dal suolo: da lontano l'ombra a terra deve restare dentro la mappa.
+   * `vicino` = si guarda un elicottero da pochi metri: la mappa si stringe e l'ombra diventa più nitida.
    */
-  segui(camera: THREE.Vector3, centro: THREE.Vector3, alto: number): void {
+  segui(camera: THREE.Vector3, centro: THREE.Vector3, alto: number, vicino: boolean): void {
     this.cielo.position.copy(camera);
     const o = CONFIG.ombre;
+    const area = vicino ? o.areaVicina : o.area;
     const cam = this.sole.shadow.camera;
     const lunga = Math.min(1500, Math.max(0, alto) / Math.max(0.12, this.direzione.y));
     // col sole basso il terreno attraversa la mappa in lungo: fuori dalla sua profondità sarebbe tutto in ombra
-    const dietro = Math.min(1100, (o.area * 0.75) / Math.max(0.12, this.direzione.y) + 60);
+    const dietro = Math.min(1100, (area * 0.75) / Math.max(0.12, this.direzione.y) + 60);
     // la mappa si sposta a scatti di un pixel, così i bordi delle ombre non tremano
-    const passo = o.area / o.risoluzione;
+    const passo = area / o.risoluzione;
     const z = this.direzione;
     const x = new THREE.Vector3(0, 1, 0).cross(z).normalize();
     const y = new THREE.Vector3().crossVectors(z, x);
@@ -72,12 +70,14 @@ export class Cielo {
     this.sole.target.position.copy(p);
     this.sole.position.copy(p).addScaledVector(z, dietro);
     const lontano = Math.ceil((dietro * 2 + lunga) / 50) * 50;
-    if (cam.far !== lontano) {
+    if (cam.far !== lontano || cam.right !== area / 2) {
+      cam.left = cam.bottom = -area / 2;
+      cam.right = cam.top = area / 2;
       cam.near = 1;
       cam.far = lontano;
       cam.updateProjectionMatrix();
       this.sole.shadow.bias = -0.09 / lontano;
-      this.sole.shadow.normalBias = 0.05;
+      this.sole.shadow.normalBias = vicino ? 0.03 : 0.05;
     }
   }
 

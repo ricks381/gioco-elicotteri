@@ -139,6 +139,8 @@ export const CONFIG = {
     campoVisivo: 46,
     campoInterno: 62,
     campoGancio: 52,
+    /** Dall'abitacolo, di quanti gradi si guarda in basso all'inizio: abbastanza da leggere gli strumenti. */
+    abbassaInterno: 11.5,
     /** Distanza dalla fusoliera, in metri, ed elevazione in gradi. */
     distanza: { seahawk: 27, ch47: 33 },
     elevazione: 11,
@@ -165,8 +167,72 @@ export const CONFIG = {
     taglio: 0.34,
     /** Gradi di inclinazione dello stabilizzatore del Seahawk da fermo. */
     stabilizzatore: 34,
+    /** Distanza dal centro del rotore alla cerniera di ripiegamento delle pale del Seahawk, in metri. */
+    cerniera: 0.72,
     /** Larghezza delle pale in metri. */
     corda: { seahawk: 0.53, seahawkCoda: 0.25, ch47: 0.81 },
+  },
+
+  /** Portellone, ripiegamento, luci, piloti e strumenti. */
+  impianti: {
+    /** Secondi per aprire il portellone e per ripiegare pale e coda. */
+    portellone: 2.6,
+    ripiega: 20,
+    /** Oltre questa velocità, in km/h, il portellone non si apre. */
+    portelloneMassimo: 180,
+    /** Ripiegamento, in gradi: quanto divergono dalla coda le pale davanti e dietro, quanto si alzano, quanto stanno di taglio. */
+    pale: { destra: { davanti: 4, dietro: -2 }, sinistra: { davanti: 1.5, dietro: -5 }, alzaDavanti: 4, alzaDietro: 0.6, taglio: 74 },
+    coda: 154,
+    semiali: 88,
+    /** Di quanto scorre il portellone per chiudersi, in metri. */
+    corsaPortellone: 1.04,
+  },
+
+  luci: {
+    /** Luminosità delle lampade e degli aloni; 1 = appena visibili di giorno. */
+    lampade: 60,
+    alone: 1,
+    /** Lampeggiante rosso: lampi al minuto e durata di un lampo in secondi. */
+    lampi: 48,
+    lampo: 0.11,
+    /** Faro di atterraggio: forza, apertura in gradi, portata in metri, inclinazione verso il basso in gradi. */
+    faro: { forza: 14_000, apertura: 15, portata: 420, inclinazione: 24, alzaInVolo: 14 },
+    /** Luminosità degli strumenti dell'abitacolo. */
+    strumenti: 1.6,
+  },
+
+  piloti: {
+    /** Gradi di cui girano la testa: nella direzione della virata, e guardandosi attorno da fermi. */
+    virata: 38,
+    curiosi: 26,
+    /** Secondi per girare la testa. */
+    ritardo: 0.32,
+    /** Dall'abitacolo non si disegna il proprio busto, cioè il pilota più vicino di così, in metri. */
+    busto: 0.5,
+  },
+
+  /** Vernice, vetri e sporco degli elicotteri. */
+  aspetto: {
+    /** Quanto la vernice riflette di sbieco (0 = velluto, 1 = plastica) e quanto è scura rispetto al disegno originale. */
+    riflesso: 0.4,
+    tinta: 0.78,
+    /** Lo stesso per plancia, sedili e pannelli dell'abitacolo. */
+    tintaAbitacolo: 0.62,
+    /** Luce del sole che rimbalza dal suolo sulla pancia e sui fianchi in ombra (0 = niente). */
+    rimbalzo: 0.7,
+    /** Forza del rilievo di pannelli e rivetti. */
+    rilievo: 0.75,
+    /** Spigoli consumati e sporco, da 0 a 1. */
+    usura: 0.75,
+    sporco: 0.75,
+    /** Vetri: quanto scuriscono ciò che c'è dietro e quanto riflettono di fronte. */
+    vetroScuro: 0.2,
+    vetroRiflesso: 0.075,
+    /** Quanta luce del cielo arriva nel vano di carico e in cabina di pilotaggio (1 = come all'aperto). */
+    luceCabina: 0.5,
+    luceAbitacolo: 0.8,
+    /** Distanze, in metri, oltre cui si usano i modelli più leggeri. */
+    leggero: [38, 130],
   },
 
   vento: {
@@ -255,6 +321,9 @@ export const CONFIG = {
     risoluzione: 4096,
     /** Lato dell'area coperta dall'ombra, in metri. */
     area: 190,
+    /** In vetrina e nelle foto, a meno di questi metri da un elicottero si copre un'area più piccola: ombre più nitide. */
+    vicino: 18,
+    areaVicina: 72,
     /** Morbidezza del bordo. */
     raggio: 1.6,
   },

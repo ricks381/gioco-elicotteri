@@ -12,7 +12,7 @@ import { icona } from './icone';
 import { mostraImpostazioni } from './impostazioni';
 import { Leve, posto } from './leve';
 import { Strumenti } from './strumenti';
-import { suona } from './suoni';
+import { ronza, suona } from './suoni';
 
 const NOMI: Record<Telecamera, string> = { esterna: 'Esterna', abitacolo: 'Abitacolo', gancio: 'Gancio', portellone: 'Portellone', cinematica: 'Cinematica', foto: 'Foto' };
 
@@ -51,6 +51,7 @@ export class InterfacciaVolo {
   private readonly strumenti = new Strumenti();
   private readonly corpo: HTMLElement;
   private readonly hovering: HTMLButtonElement;
+  private readonly tastoLuci = tastoVolo(icona('luci'), 'Luci', 'piccolo', () => this.apri('luci'));
   private readonly messaggio = el('p', 'messaggio');
   private readonly allarme = el('p', 'messaggio allarme');
   private readonly buio = el('div', 'buio');
@@ -60,6 +61,7 @@ export class InterfacciaVolo {
   private consiglio = this.leggiConsiglio();
   private primaDellaFoto: Telecamera = 'esterna';
   private statoPannello = '';
+  private lavorava = 0;
   private veglia: { release(): Promise<void> } | null = null;
 
   constructor(private readonly gioco: Gioco) {
@@ -81,6 +83,7 @@ export class InterfacciaVolo {
         'div',
         'angolo',
         tastoVolo(icona('pannello'), 'Motore ed elicottero', 'piccolo', () => this.apri('pannello')),
+        this.tastoLuci,
         tastoVolo(icona('telecamera'), 'Telecamera', 'piccolo', () => this.apri('telecamere')),
         tastoVolo(icona('pausa'), 'Pausa', 'piccolo', () => this.mettiInPausa()),
       ),
@@ -145,6 +148,7 @@ export class InterfacciaVolo {
     this.corpo.hidden = true;
     document.body.classList.remove('in-volo');
     this.restaMessaggio = 0;
+    ronza((this.lavorava = 0));
     void this.veglia?.release().catch(() => {});
     this.veglia = null;
   }
@@ -187,6 +191,12 @@ export class InterfacciaVolo {
     const acceso = String(s.volo.comandi.hovering);
     if (this.hovering.getAttribute('aria-pressed') !== acceso) this.hovering.setAttribute('aria-pressed', acceso);
     this.buio.style.opacity = s.buio.toFixed(2);
+    const { portellone, pieghe, luci, faro } = s.elicottero.impianti;
+    const lavora = this.gioco.congelato ? 0 : !pieghe.ferma ? 88 : !portellone.ferma ? 120 : 0;
+    if (lavora !== this.lavorava) ronza((this.lavorava = lavora));
+    const luce = String(luci || faro);
+    if (this.tastoLuci.dataset.acceso !== luce) this.tastoLuci.dataset.acceso = luce;
+    this.tastoLuci.hidden = !s.elicottero.haLuci;
     if (!this.gioco.congelato) {
       this.restaMessaggio -= dt;
       if (this.restaMessaggio <= 0) this.suggerisci(s);
@@ -274,14 +284,14 @@ export class InterfacciaVolo {
     this.menu = null;
   }
 
-  private apri(tipo: 'pannello' | 'telecamere', aggiorna = false): void {
+  private apri(tipo: 'pannello' | 'telecamere' | 'luci', aggiorna = false): void {
     const s = this.gioco.sessione;
     if (!s) return;
     const gia = this.menu?.dataset.tipo;
     this.chiudiMenu();
     if (gia === tipo && !aggiorna) return;
     if (!aggiorna) suona('tocco');
-    this.menu = el('div', 'tendina', ...(tipo === 'pannello' ? this.pannello(s) : this.elencoTelecamere(s)));
+    this.menu = el('div', 'tendina', ...(tipo === 'pannello' ? this.pannello(s) : tipo === 'luci' ? this.elencoLuci(s) : this.elencoTelecamere(s)));
     this.menu.dataset.tipo = tipo;
     this.corpo.append(this.menu);
   }
@@ -298,9 +308,25 @@ export class InterfacciaVolo {
     });
   }
 
+  /** Luci di posizione con lampeggianti, e faro di atterraggio: ognuna si accende e si spegne da sola. */
+  private elencoLuci(s: Sessione): HTMLElement[] {
+    const i = s.elicottero.impianti;
+    const voce = (nome: string, campo: 'luci' | 'faro') => {
+      const b = tastoVolo(nome, nome, '', () => {
+        i[campo] = !i[campo];
+        suona(i[campo] ? 'acceso' : 'spento');
+        b.setAttribute('aria-pressed', String(i[campo]));
+      });
+      b.setAttribute('aria-pressed', String(i[campo]));
+      return b;
+    };
+    return [voce('Luci di posizione', 'luci'), voce('Faro', 'faro')];
+  }
+
   /** Ciò da cui dipendono i pulsanti del pannello: se cambia, il pannello si ridisegna. */
   private descriviPannello(s: Sessione): string {
-    return `${s.attivo} ${s.puoCambiare} ${s.volo.motore.stato} ${s.volo.controllo.posato} ${s.volo.distrutto}`;
+    const { portellone, pieghe } = s.elicottero.impianti;
+    return [s.attivo, s.puoCambiare, s.volo.motore.stato, s.volo.controllo.posato, s.volo.distrutto, s.puoRipiegare, s.puoAprire, portellone.meta, pieghe.meta, pieghe.t === 0].join();
   }
 
   private pannello(s: Sessione): HTMLElement[] {
@@ -314,9 +340,12 @@ export class InterfacciaVolo {
       });
     const voci: HTMLElement[] = [];
     const gira = v.motore.stato === 'acceso' || v.motore.stato === 'avviamento';
-    if (!v.distrutto && !gira) voci.push(fai('Accendi i motori', () => (v.motore.accendi(), this.avvisa({ testo: 'Avvio dei motori…', tono: 'normale', dura: v.motore.durataAvvio }))));
+    const { portellone, pieghe, prontoAlVolo } = s.elicottero.impianti;
+    if (!v.distrutto && !gira && prontoAlVolo) voci.push(fai('Accendi i motori', () => s.accendi()));
     // in volo si spengono solo in modalità realistica, per provare l'autorotazione
-    else if (!v.distrutto && (v.controllo.posato || v.controllo.modalita === 'realistica')) voci.push(fai(v.controllo.posato ? 'Spegni i motori' : 'Spegni i motori in volo', () => v.motore.spegni()));
+    else if (gira && !v.distrutto && (v.controllo.posato || v.controllo.modalita === 'realistica')) voci.push(fai(v.controllo.posato ? 'Spegni i motori' : 'Spegni i motori in volo', () => v.motore.spegni()));
+    if (s.puoAprire) voci.push(fai(portellone.meta ? 'Chiudi il portellone' : 'Apri il portellone', () => (portellone.meta = portellone.meta ? 0 : 1)));
+    if (s.puoRipiegare) voci.push(fai(pieghe.meta ? 'Apri pale e coda' : 'Ripiega pale e coda', () => (pieghe.meta = pieghe.meta ? 0 : 1)));
     if (s.puoCambiare) {
       const altro: IdElicottero = s.attivo === 'ch47' ? 'seahawk' : 'ch47';
       voci.push(
@@ -375,6 +404,7 @@ export class InterfacciaVolo {
     this.leve.lasciaTutto();
     this.pilota.azzera(this.gioco.sessione.volo);
     this.gioco.congelato = true;
+    ronza((this.lavorava = 0));
     const cambiate = () => {
       this.gioco.sessione?.applicaImpostazioni();
       this.disponi();

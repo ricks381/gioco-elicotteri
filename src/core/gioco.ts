@@ -105,7 +105,7 @@ export class Gioco {
         return Campo.crea(rilievo, mappa.alberi);
       }),
       ...ID_ELICOTTERI.map(async (id, i) => {
-        const e = await Elicottero.carica(id, (byte) => {
+        const e = await Elicottero.carica(id, renderer, (byte) => {
           letti[i] = Math.min(byte, pesi[i]!);
           avanzamento((0.9 * letti.reduce((a, b) => a + b, 0)) / totale);
         });
@@ -311,7 +311,9 @@ export class Gioco {
       vento.set(CONFIG.vento.scelte[this.impostazioni.vento], 0, 0);
     }
     camera.updateMatrixWorld();
-    this.cielo.segui(camera.position, centro, alto);
+    for (const [id, e] of this.elicotteri) e.guardatoDa(camera, this.congelato ? 0 : dt, this.sessione?.attivo === id && this.sessione.telecamere.tipo === 'abitacolo');
+    const daVicino = (!this.sessione || this.sessione.telecamere.tipo === 'foto') && [...this.elicotteri.values()].some((e) => e.radice.visible && camera.position.distanceTo(e.radice.position) < CONFIG.ombre.vicino);
+    this.cielo.segui(camera.position, centro, alto, daVicino);
     this.terreno.aggiorna(camera);
     this.campo.aggiorna(camera, vento, ora, centro);
   }

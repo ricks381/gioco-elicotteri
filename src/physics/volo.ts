@@ -149,6 +149,14 @@ export class Volo {
     this.prima = this.posa();
   }
 
+  /** Con la coda ripiegata non c'è più niente da urtare dietro la giunzione. */
+  ripiegato(si: boolean): void {
+    if (si === this.codaVia) return;
+    this.codaVia = si;
+    this.dati.volo.scafo.forEach((s, i) => s.coda && this.scafo[i]!.setEnabled(!si));
+  }
+  private codaVia = false;
+
   /** Massa totale in chilogrammi. */
   get massa(): number {
     return this.dati.reale.pesoVuoto + this.carattere.equipaggio + this.carburante;

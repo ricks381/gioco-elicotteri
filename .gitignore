@@ -3,3 +3,4 @@ dist/
 foto/
 *.log
 .DS_Store
+__pycache__/

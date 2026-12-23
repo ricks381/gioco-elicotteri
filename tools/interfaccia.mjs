@@ -70,7 +70,7 @@ async function provaMenu() {
     await assesta();
     await foto('parti_seahawk');
     const pale = await p.$$eval('.parte', (t) => t.length);
-    verifica('elenco delle parti presente', pale === 9, `${pale} voci`);
+    verifica('elenco delle parti presente', pale === 15, `${pale} voci`);
     const angolo = () => p.evaluate(() => { let q; window.__sim.gioco.elicotteri.get('seahawk').radice.traverse((o) => { if (o.name === 'stabilizzatore') q = o.quaternion.x; }); return q; });
     await tocca('Stabilizzatore');
     await p.evaluate(() => { window.__sim.avanza(290); window.__sim.prepara(); });
@@ -130,7 +130,7 @@ async function provaVolo() {
     await p.waitForFunction(() => window.__sim.stato().volo, null, { timeout: 60_000 });
     await vivi(6);
 
-    const misure = await p.$$eval('.volo .tasto', (t) => t.map((x) => { const r = x.getBoundingClientRect(); return { nome: x.textContent || x.ariaLabel, l: r.width, a: r.height, x: r.left, dx: r.right, su: r.top, giu: r.bottom }; }));
+    const misure = await p.$$eval('.volo .tasto', (t) => t.filter((x) => x.offsetParent).map((x) => { const r = x.getBoundingClientRect(); return { nome: x.textContent || x.ariaLabel, l: r.width, a: r.height, x: r.left, dx: r.right, su: r.top, giu: r.bottom }; }));
     verifica('pulsanti di almeno 56 punti e lontani dai bordi', misure.length === 4 && misure.every((m) => m.l >= 56 && m.a >= 56 && m.x >= 16 && m.dx <= IPAD.width - 16 && m.su >= 16 && m.giu <= IPAD.height - 16), JSON.stringify(misure.map((m) => [m.nome, Math.round(m.l), Math.round(m.a)])));
     // gli strumenti non devono finire sotto i pollici, nemmeno con le leve più grandi
     for (const [grandezza, l, a] of [[1, 1180, 820], [1.4, 1180, 820], [1, 1180, 730], [1, 1366, 1024]]) {
@@ -298,7 +298,71 @@ async function provaScelte() {
   }
 }
 
-const prove = { menu: provaMenu, volo: provaVolo, scelte: provaScelte };
+/** Seahawk: luci, faro, portellone, ripiegamento e blocco dei motori, toccando i pulsanti veri. */
+async function provaImpianti() {
+  const { b, p, verifica, foto, tocca } = await banco('impianti');
+  const vivi = (secondi) => p.evaluate((s) => window.__sim.vivi(s, { fps: 30, disegna: false }), secondi);
+  const stato = () => p.evaluate(() => {
+    const { sessione: s } = window.__sim.gioco;
+    const i = s.elicottero.impianti;
+    return { motore: s.volo.motore.stato, portellone: i.portellone.t, pieghe: i.pieghe.t, luci: i.luci, faro: i.faro };
+  });
+  const voci = () => p.$$eval('.tendina .tasto', (t) => t.map((x) => x.textContent));
+  try {
+    await b.vai('');
+    await p.evaluate(() => window.__sim.imposta({ risoluzione: 0.6 }));
+    await tocca('Vola col Seahawk');
+    await p.waitForFunction(() => window.__sim.stato().volo, null, { timeout: 60_000 });
+    await vivi(9);
+    verifica('si parte con il portellone che si chiude', (await stato()).portellone === 0);
+    const misure = await p.$$eval('.volo .tasto', (t) => t.filter((x) => x.offsetParent).map((x) => { const r = x.getBoundingClientRect(); return [x.textContent || x.ariaLabel, r.width, r.height]; }));
+    verifica('col Seahawk c\'è anche il pulsante delle luci, grande abbastanza', misure.length === 5 && misure.every(([, l, a]) => l >= 56 && a >= 56), JSON.stringify(misure));
+    await tocca('Luci');
+    await tocca('Luci di posizione');
+    await tocca('Faro');
+    await vivi(1.2);
+    const accese = await stato();
+    verifica('luci e faro si accendono', accese.luci && accese.faro);
+    await foto('luci');
+    await tocca('Luci');
+
+    await tocca('Motore ed elicottero');
+    const coiMotori = await voci();
+    verifica('coi motori accesi non si può ripiegare', coiMotori.includes('Apri il portellone') && !coiMotori.some((x) => /pale/.test(x)), coiMotori.join(', '));
+    await tocca('Apri il portellone');
+    await vivi(3);
+    verifica('il portellone si apre', (await stato()).portellone === 1);
+    if (!(await voci()).length) await tocca('Motore ed elicottero');
+    await tocca('Spegni i motori');
+    for (let i = 0; i < 12 && (await stato()).motore !== 'spento'; i++) await vivi(5);
+    await vivi(0.3);
+    if (!(await voci()).length) await tocca('Motore ed elicottero');
+    await foto('pannello');
+    await tocca('Ripiega pale e coda');
+    await vivi(8);
+    if (!(await voci()).length) await tocca('Motore ed elicottero');
+    const intanto = await voci();
+    await p.evaluate(() => window.__sim.gioco.sessione.accendi());
+    await vivi(0.3);
+    verifica('ripiegando, i motori restano bloccati e il messaggio lo dice', !intanto.includes('Accendi i motori') && (await stato()).motore === 'spento' && /pale e coda/.test(await p.locator('.messaggio[role=status]').textContent()), intanto.join(', '));
+    await vivi(13);
+    verifica('in 20 secondi pale e coda sono ripiegate', (await stato()).pieghe === 1);
+    await foto('ripiegato');
+    if (!(await voci()).length) await tocca('Motore ed elicottero');
+    await tocca('Apri pale e coda');
+    await vivi(21);
+    if (!(await voci()).length) await tocca('Motore ed elicottero');
+    verifica('riaperte, si possono riaccendere i motori', (await stato()).pieghe === 0 && (await voci()).includes('Accendi i motori'), (await voci()).join(', '));
+    await tocca('Accendi i motori');
+    await vivi(1);
+    verifica('e i motori partono', (await stato()).motore === 'avviamento');
+    verifica('nessun errore in console', b.errori.length === 0, b.errori.join(' | '));
+  } finally {
+    await b.chiudi();
+  }
+}
+
+const prove = { menu: provaMenu, volo: provaVolo, scelte: provaScelte, impianti: provaImpianti };
 const finite = await Promise.allSettled(Object.entries(prove).filter(([n]) => !solo || n === solo).map(([, f]) => f()));
 for (const f of finite) if (f.status === 'rejected') (esiti.push(false), console.log('NO ', f.reason.message));
 if (esiti.includes(false)) process.exitCode = 1;

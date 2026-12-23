@@ -40,7 +40,7 @@ export interface DatiVolo {
   energia: number;
   ruote: DatiRuota[];
   /** Scatole che rappresentano la fusoliera negli urti. */
-  scafo: { centro: Punto; mezzi: Punto }[];
+  scafo: { centro: Punto; mezzi: Punto; coda?: boolean }[];
   /** Occhi del pilota (posto di destra), gancio baricentrico e telecamera del portellone o della rampa. */
   occhi: Punto;
   gancio: Punto;
@@ -58,6 +58,9 @@ export interface DatiElicottero {
   parti: GruppoParti[];
   /** Parti che nel modello originale mancano o sono fuse: verranno fatte nella fase dell'elicottero. */
   daFare: string[];
+  /** Ha un portellone laterale che si apre, e può ripiegare pale e coda. */
+  portellone: boolean;
+  ripiega: boolean;
   /** Dove guarda la telecamera della vetrina e da che distanza. */
   inquadratura: { altezza: number; distanza: number };
   volo: DatiVolo;
@@ -80,19 +83,27 @@ export const ELICOTTERI: Record<IdElicottero, DatiElicottero> = {
       { nome: 'Rotore principale', colore: 0xff8a1f, nodi: ['mozzo_princ'], sguardo: [[-6, 6.2, -8], [0, 3.6, 0]] },
       { nome: '4 pale', colore: 0xffc53d, nodi: serie('pala', 4), sguardo: [[-9, 7.5, -13], [0, 3, 0]] },
       { nome: 'Piatto oscillante', colore: 0xe0457b, nodi: ['piatto_oscillante'], sguardo: [[-2.7, 4, -3.3], [0, 3.1, 0]] },
-      { nome: 'Rotore di coda', colore: 0x35c2ff, nodi: ['mozzo_coda', ...serie('pala_coda', 4)], sguardo: [[-6, 4.6, 13], [-0.3, 3.5, 9.5]] },
+      { nome: 'Rotore di coda', colore: 0x35c2ff, nodi: ['mozzo_coda', ...serie('pala_coda', 4)], sguardo: [[6, 4.6, 13], [0.3, 3.5, 9.5]] },
+      { nome: 'Coda pieghevole', colore: 0x9d8cff, nodi: ['coda_pieghevole'], sguardo: [[-8, 4.4, 5.5], [-0.3, 2.2, 8.2]] },
       { nome: 'Stabilizzatore', colore: 0x7f7bff, nodi: ['stabilizzatore'], sguardo: [[-5, 3.8, 14], [0, 2, 8.9]] },
+      { nome: 'Semiali dello stabilizzatore', colore: 0x5f9bff, nodi: ['stab_sx', 'stab_dx'], sguardo: [[-4.4, 3.6, 13.4], [0, 1.9, 8.9]] },
       { nome: 'Portellone destro', colore: 0x37d67a, nodi: ['portellone_dx'], sguardo: [[6.8, 2.6, -3.4], [1, 1.6, 0.1]] },
       { nome: 'Verricello', colore: 0xff5a4f, nodi: ['verricello'], sguardo: [[3.9, 3, -2.7], [1.2, 2.3, -0.3]] },
+      { nome: 'Vetri', colore: 0x9fd8ff, nodi: ['vetri'], sguardo: [[-3.4, 2.9, -7], [0, 1.6, -3.3]] },
+      { nome: 'Piloti', colore: 0xe8b27a, nodi: ['testa_1', 'testa_2'], sguardo: [[0, 2.15, -5.4], [0, 1.65, -2.7]] },
+      { nome: 'Cloche, collettivi e pedali', colore: 0xff6fb1, nodi: ['cloche_1', 'cloche_2', 'collettivo_1', 'collettivo_2', 'pedale_1_sx', 'pedale_1_dx', 'pedale_2_sx', 'pedale_2_dx'], sguardo: [[0, 1.95, -2.15], [0.45, 1.05, -3.1]] },
+      { nome: 'Faro', colore: 0xfff0b0, nodi: ['faro'], sguardo: [[-2.1, 0.5, -5.6], [0, 0.6, -3.05]] },
       { nome: 'Ruote', colore: 0xc4f04b, nodi: ['ruota_dx', 'ruota_sx', 'ruota_coda'], sguardo: [[-5.4, 1.3, -5.6], [-0.9, 0.7, -0.6]] },
       { nome: 'Ammortizzatori', colore: 0x23b5a4, nodi: ['ammort_dx', 'ammort_sx', 'ammort_coda'], sguardo: [[-3.7, 0.9, -4.1], [-1.2, 0.6, -1.6]] },
     ],
-    daFare: ['Vetri (nel modello non ci sono)', 'Coda pieghevole (fusa alla fusoliera)', 'Cloche e collettivo', 'Piloti'],
+    daFare: [],
+    portellone: true,
+    ripiega: true,
     inquadratura: { altezza: 1.9, distanza: 25 },
     volo: {
       rotori: [{ mozzo: 'mozzo_princ', centro: [0, 1.997, -0.054], raggio: 8.18, senso: 1, albero: 3 }],
       giri: 258,
-      coda: { mozzo: 'mozzo_coda', centro: [-0.3, 2.005, 9.523], raggio: 1.675, giri: 1190, spinta: 15_500 },
+      coda: { mozzo: 'mozzo_coda', centro: [0.3, 2.005, 9.523], raggio: 1.675, giri: 1190, spinta: 15_500 },
       energia: 3.2e6,
       ruote: [
         { ruota: 'ruota_sx', ammortizzatore: 'ammort_sx', centro: [-1.265, -1.414, -1.22], raggio: 0.298, corsa: 0.16, braccio: 0.73 },
@@ -100,11 +111,18 @@ export const ELICOTTERI: Record<IdElicottero, DatiElicottero> = {
         { ruota: 'ruota_coda', ammortizzatore: 'ammort_coda', centro: [0, -1.502, 3.552], raggio: 0.21, corsa: 0.14 },
       ],
       scafo: [
-        { centro: [0, -0.25, -1.2], mezzi: [1.05, 0.95, 3.6] },
-        { centro: [0, 0.1, 5.4], mezzi: [0.35, 0.4, 3.2] },
-        { centro: [0, 0.9, 8.9], mezzi: [0.2, 1.1, 0.7] },
+        // muso, cabina di pilotaggio, vano, tetto con i motori, attacco della trave, trave, deriva e stabilizzatore
+        { centro: [0, -0.75, -4.0], mezzi: [0.72, 0.38, 0.5] },
+        { centro: [0, -0.4, -2.75], mezzi: [1.05, 0.8, 0.8] },
+        { centro: [0, -0.4, 0.3], mezzi: [1.12, 0.8, 2.3] },
+        { centro: [0, 0.75, 0.4], mezzi: [1.05, 0.42, 1.9] },
+        { centro: [0, -0.3, 3.6], mezzi: [0.6, 0.6, 1.1] },
+        { centro: [0, -0.25, 6], mezzi: [0.26, 0.42, 1.35] },
+        { centro: [0, 0.2, 8], mezzi: [0.16, 0.7, 0.7], coda: true },
+        { centro: [0, 1.6, 9.4], mezzi: [0.16, 0.8, 0.5], coda: true },
+        { centro: [0, 0.07, 9.05], mezzi: [2.1, 0.06, 0.45], coda: true },
       ],
-      occhi: [0.55, 0.1, -2.42],
+      occhi: [0.5, 0.13, -2.64],
       gancio: [0, -1.3, -0.05],
       portellone: { da: [1.75, 0.35, -0.9], verso: [2.6, -3.2, 0.9] },
     },
@@ -129,6 +147,8 @@ export const ELICOTTERI: Record<IdElicottero, DatiElicottero> = {
       { nome: 'Cloche e collettivo', colore: 0xe0457b, nodi: ['cloche_1', 'cloche_2', 'collettivo_1', 'collettivo_2'], sguardo: [[0, 2.75, -5.4], [-0.1, 1.55, -6.9]] },
     ],
     daFare: ['Porta anteriore destra (è solo dipinta)', 'Piatti oscillanti', 'Dettagli veri su mozzi, pale e carrelli', 'Piloti'],
+    portellone: false,
+    ripiega: false,
     inquadratura: { altezza: 2.3, distanza: 31 },
     volo: {
       rotori: [

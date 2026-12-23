@@ -28,7 +28,8 @@ Simulatore di elicotteri per iPad (SH-60B Seahawk e CH-47 Chinook). La specifica
 - Fisica a 120 passi al secondo fissi, con interpolazione nel disegno (`src/core/ciclo.ts`).
 - Origine di ogni elicottero: sotto l'albero del rotore, circa all'altezza del baricentro. `suolo` in `src/vehicles/dati.ts` dice dove stanno le ruote.
 - Nomi di file, variabili e commenti in italiano.
-- Limiti dei modelli: LOD0 al massimo 90.000 triangoli.
+- Limiti dei modelli: LOD0 al massimo 90.000 triangoli. Meno di 200 disegni per fotogramma.
+- Le altezze nelle viste (`sguardo` in `dati.ts`) partono dal suolo, non dall'albero del rotore.
 
 ## Tecnologia
 
@@ -49,14 +50,15 @@ Attenzione, in questa versione di Three.js:
 | `npm run build` | controllo dei tipi e compilazione in `dist/` |
 | `npm run foto -- cartella [scene] [--sequenza=12] [--passi=30] [--parametri="..."]` | foto o sequenze delle scene di controllo |
 | `node tools/confronto.mjs cartella` | WebGPU e WebGL2 devono dare la stessa immagine, da fermi e in volo |
-| `node tools/interfaccia.mjs cartella [menu\|volo\|scelte]` | tocchi, leve, trascinamenti e misure dei pulsanti su schermo da iPad (senza nome: tutte e tre le parti insieme, 40 s) |
+| `node tools/interfaccia.mjs cartella [menu\|volo\|scelte\|impianti]` | tocchi, leve, trascinamenti e misure dei pulsanti su schermo da iPad (senza nome: tutte e quattro le parti insieme, 55 s) |
 | `node tools/prova.mjs cartella [breve]` | prova di 60 s, misure, schermata d'errore |
-| `npm run modelli` | rigenera le copie di gioco dagli originali |
+| `npm run modelli [-- seahawk]` | rigenera le copie di gioco dagli originali (15 s; due minuti se cambia la forma) |
+| `python tools/blender/incastri.py` | controlla che pale e coda non si tocchino mentre si ripiegano |
 | `python tools/blender/fotografa.py file.glb cartella nome` | foto di un modello con Blender |
 
 `foto`, `confronto`, `interfaccia` e `prova` usano `dist/`: prima serve `npm run build`. Vanno lanciati **in parallelo** per risparmiare tempo.
 
-Blender non è nel repository: serve un ambiente Python con `bpy`, `numpy`, `scipy`, `pillow`.
+Blender non è nel repository: serve un ambiente Python con `bpy`, `numpy`, `scipy`, `pillow`, `scikit-image` (percorso in `BLENDER_PYTHON`, altrimenti `/opt/blender-venv`).
 Playwright e Chromium sono già nella macchina cloud: non vanno installati.
 
 ### WebGPU nel cloud
@@ -70,15 +72,16 @@ Letti e controllati, ma **avranno effetto nelle prossime fasi**: `carico`, `cord
 
 ## Interfaccia di prova
 
-`window.__sim`: `stato()`, `imposta({vista, ora, parti, gira, risoluzione, nuvole})`, `pausa(si)`, `avanza(passi)`, `vivi(secondi, {fps, disegna})`, `vola(id, {x, z, altezza, prua})`, `comandi({su, gira, avanti, destra}, modalita)`, `inquadra(telecamera)`, `prepara()`, `finisci()`, `camera(posizione, bersaglio)`, `muovi(id, gruppo, gradi)`, `provaParte(id, gruppo)`, `disegna()`, `foto()`.
+`window.__sim`: `stato()`, `imposta({vista, ora, parti, gira, risoluzione, nuvole})`, `pausa(si)`, `avanza(passi)`, `vivi(secondi, {fps, disegna})`, `vola(id, {x, z, altezza, prua})`, `comandi({su, gira, avanti, destra}, modalita)`, `impianti({portellone, pieghe, luci, faro}, id)`, `inquadra(telecamera)`, `prepara()`, `finisci()`, `camera(posizione, bersaglio)`, `muovi(id, gruppo, gradi)`, `provaParte(id, gruppo)`, `disegna()`, `foto()`.
 
 ## Struttura
 
 - `src/core` motore, ciclo, parametri, statistiche, errori, prova automatica; `sessione.ts` (un volo dall'inizio alla fine), `telecamere.ts`, `comandi.ts` e `leva.ts` (dita, tastiera, gamepad), `risoluzione.ts` (risoluzione automatica), `impostazioni.ts` (scelte salvate)
 - `src/physics` volo, senza grafica e provabile da solo: `volo.ts` mette insieme `rotore.ts`, `turbina.ts`, `carrello.ts`, `controllo.ts` (il pilota automatico), `atmosfera.ts`, `mondo.ts` (terreno e ostacoli)
-- `src/vehicles` dati reali degli elicotteri (`dati.ts`), modello (`elicottero.ts`), pale che girano (`rotori.ts`)
+- `src/vehicles` dati reali degli elicotteri (`dati.ts`), modello (`elicottero.ts`), pale che girano (`rotori.ts`), `materiali.ts` (vernice, vetri, usura), `impianti.ts` (portellone e ripiegamento), `luci.ts`, `piloti.ts`, `cruscotto.ts` (strumenti con dati veri)
 - `src/world` cielo, sole, terreno di prova (`rilievo.ts`, `mappaSuolo.ts`, calcolati fuori dal filo principale da `generatore.ts`), campo di volo, `opaco.ts` (terra che non luccica)
 - `src/fx` particelle
 - `src/ui` menu, volo (`volo.ts`, `leve.ts`, `strumenti.ts`), impostazioni, foto, diagnosi, crediti, prova
-- `tools` preparazione dei modelli e controlli
+- `tools` preparazione dei modelli e controlli; `finitura.mjs` (texture KTX2 e versioni leggere)
+- `tools/blender` completamento del Seahawk: `seahawk.py` (regia), `pilota.py`, `vetri.py`, `pezzi.py`, `forme.py`, `texture.py`. Attenzione al verso dei triangoli: Blender mostra anche le facce rovesciate, il gioco no
 - `docs/modelli.md` cosa è separato e cosa no nei due modelli

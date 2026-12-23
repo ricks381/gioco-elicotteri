@@ -100,6 +100,9 @@ export class Sessione {
     v.controllo.modalita = this.impostazioni.modalita;
     this.applicaImpostazioni();
     this.telecamere.azzera();
+    // si parte con il portellone che si chiude, e già chiuso se si comincia in volo
+    if (dove?.altezza) this.elicottero.impianti.azzera();
+    else this.elicottero.impianti.portellone.meta = 0;
     if (!dove?.altezza) {
       v.motore.accendi();
       this.avvisa({ testo: 'Avvio dei motori…', tono: 'normale', dura: v.motore.durataAvvio });
@@ -120,9 +123,27 @@ export class Sessione {
     v.parcheggia(false);
     v.controllo.modalita = this.impostazioni.modalita;
     v.controllo.azzera();
-    v.motore.accendi();
     this.telecamere.azzera();
-    this.avvisa({ testo: 'Avvio dei motori…', tono: 'normale', dura: v.motore.durataAvvio });
+    this.accendi();
+  }
+
+  /** Avvia i motori, se pale e coda sono al loro posto. */
+  accendi(): void {
+    if (!this.elicottero.impianti.prontoAlVolo) {
+      this.avvisa({ testo: 'Prima apri pale e coda dal pannello', tono: 'attenzione', dura: 4 });
+      return;
+    }
+    this.volo.motore.accendi();
+    this.avvisa({ testo: 'Avvio dei motori…', tono: 'normale', dura: this.volo.motore.durataAvvio });
+  }
+
+  /** Pale e coda si ripiegano solo a terra, a motori spenti e rotore fermo. */
+  get puoRipiegare(): boolean {
+    return this.elicottero.dati.ripiega && this.puoCambiare && this.volo.motore.stato === 'spento' && !this.volo.distrutto;
+  }
+
+  get puoAprire(): boolean {
+    return this.elicottero.dati.portellone && !this.volo.distrutto && this.volo.letture.aria * 3.6 < CONFIG.impianti.portelloneMassimo;
   }
 
   get puoCambiare(): boolean {
@@ -148,7 +169,12 @@ export class Sessione {
   }
 
   passo(dt: number): void {
-    for (const v of this.voli.values()) v.passo(dt);
+    for (const [id, v] of this.voli) {
+      const { impianti } = this.elicotteri.get(id)!;
+      impianti.passo(dt);
+      v.ripiegato(impianti.pieghe.t > 0.6);
+      v.passo(dt);
+    }
     this.mondo.passo();
     for (const v of this.voli.values()) v.dopo(dt);
     const v = this.volo;

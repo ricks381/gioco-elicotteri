@@ -1,11 +1,17 @@
 import * as THREE from 'three/webgpu';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { CONFIG } from '../config';
 import { scarica } from '../core/errori';
 import type { Volo } from '../physics/volo';
 import { gradino, limita } from '../physics/numeri';
+import { Cruscotto, type Lettura } from './cruscotto';
 import { ELICOTTERI, type GruppoParti, type IdElicottero } from './dati';
+import { fase, Impianti } from './impianti';
+import { Luci } from './luci';
+import { materiale, Stato } from './materiali';
+import { Piloti } from './piloti';
 import { RotoreVisivo, type Pala } from './rotori';
 
 interface ParteMobile {
@@ -16,6 +22,11 @@ interface ParteMobile {
   /** Metri di corsa se la parte scorre invece di ruotare. */
   scorre: number | null;
 }
+
+/** Le texture dei modelli restano compresse anche nella memoria della scheda video. */
+let texture: KTX2Loader | null = null;
+
+const TIRA_SU = new THREE.Vector3(0, 0, 1);
 
 /** Un elicottero caricato, con le parti mobili raggiungibili per nome. */
 export class Elicottero {
@@ -28,18 +39,36 @@ export class Elicottero {
   private readonly rotori: RotoreVisivo[] = [];
   private coda: RotoreVisivo | null = null;
   private stabilizzatore = 1;
+  readonly impianti = new Impianti();
+  readonly stato = new Stato();
+  private readonly luci: Luci;
+  private readonly piloti: Piloti;
+  private readonly cruscotto: Cruscotto | null = null;
+  /** Mesh di ogni livello di dettaglio: completo, leggero, minimo. */
+  private readonly livelli: THREE.Object3D[][] = [[], [], []];
+  private livello = 0;
 
   private constructor(readonly id: IdElicottero, modello: THREE.Object3D) {
     this.dati = ELICOTTERI[id];
     modello.position.y = -this.dati.suolo;
     this.radice.name = id;
     this.radice.add(modello);
+    const nuovi = new Map<THREE.Material, THREE.Material>();
+    // un nodo con più materiali diventa un gruppo di mesh: conta il nome del nodo
+    const leggero = (o: THREE.Object3D) => Number(/_lod([12])(_\d+)?$/.exec(o.name)?.[1] ?? 0);
     modello.traverse((o) => {
       if (o instanceof THREE.Mesh) {
+        const vecchio = o.material as THREE.Material;
+        if (!nuovi.has(vecchio)) nuovi.set(vecchio, materiale(vecchio, this.stato));
+        o.material = nuovi.get(vecchio)!;
         this.originali.set(o, o.material);
         const m = o.material as THREE.MeshStandardMaterial;
         const vetro = m.transparent;
-        o.castShadow = !vetro;
+        const quale = Math.max(leggero(o), o.parent ? leggero(o.parent) : 0);
+        this.livelli[quale]!.push(o);
+        o.visible = quale === 0;
+        // pedali e cloche fanno ombra solo dentro la cabina, dove non si vede
+        o.castShadow = !vetro && !/^(pedale|cloche)/.test(o.name);
         o.receiveShadow = !vetro;
         if (m.map) m.map.anisotropy = 8;
       }
@@ -54,7 +83,38 @@ export class Elicottero {
       }
     });
     this.creaRotori();
+    this.luci = new Luci(modello);
+    this.piloti = new Piloti(modello, this.stato);
+    if (modello.getObjectByName('cam_pilota')) {
+      this.cruscotto = new Cruscotto();
+      modello.add(this.cruscotto.mesh);
+    }
+    if (modello.getObjectByName('portellone_dx')) this.impianti.portellone.subito(1);
   }
+
+  /** Sceglie il dettaglio in base a quanto grande appare, e aggiorna ciò che dipende dalla telecamera. */
+  guardatoDa(camera: THREE.PerspectiveCamera, dt: number, inCabina: boolean): void {
+    const lontano = camera.position.distanceTo(this.radice.position) * (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / Math.tan(THREE.MathUtils.degToRad(CONFIG.disegno.campoVisivo / 2)));
+    const [a, b] = CONFIG.aspetto.leggero;
+    // un margine evita di cambiare avanti e indietro stando proprio sul confine
+    const oltre = (soglia: number, gia: boolean) => lontano > soglia * (gia ? 0.94 : 1.06);
+    const nuovo = this.livelli[2]!.length && oltre(b, this.livello === 2) ? 2 : this.livelli[1]!.length && oltre(a, this.livello >= 1) ? 1 : 0;
+    if (nuovo !== this.livello) {
+      this.livello = nuovo;
+      this.livelli.forEach((l, i) => l.forEach((o) => (o.visible = i === nuovo)));
+    }
+    this.piloti.inCabina(inCabina);
+    this.luci.anima(dt, this.impianti, this.veloce, camera.position);
+    if (this.lettura) this.cruscotto?.aggiorna(dt, this.lettura, lontano < 14);
+  }
+
+  get haLuci(): boolean {
+    return this.luci.presenti;
+  }
+
+  /** Da 0 a 1: fermo o veloce. */
+  private veloce = 0;
+  private lettura: Lettura | null = null;
 
   private creaRotori(): void {
     const v = this.dati.volo;
@@ -84,13 +144,14 @@ export class Elicottero {
     this.radice.quaternion.slerpQuaternions(a.rotazione, b.rotazione, k);
     this.radice.position.set(0, this.dati.suolo, 0).applyQuaternion(this.radice.quaternion).add(new THREE.Vector3().lerpVectors(a.posizione, b.posizione, k));
 
+    const piega = this.impianti.pieghe.t;
     // la fase riparte da zero ogni mille giri: in quel passo non si interpola
-    const fase = (x: number, y: number) => (y < x ? y : misto(x, y));
+    const giro = (x: number, y: number) => (y < x ? y : misto(x, y));
     this.rotori.forEach((r, i) => {
       const [da, db] = [a.dischi[i]!, b.dischi[i]!];
-      r.anima(fase(a.fase, b.fase), volo.giri, { avanti: misto(da.avanti, db.avanti), destra: misto(da.destra, db.destra), carico: misto(da.carico, db.carico) });
+      r.anima(giro(a.fase, b.fase), volo.giri, { avanti: misto(da.avanti, db.avanti), destra: misto(da.destra, db.destra), carico: misto(da.carico, db.carico) }, piega);
     });
-    this.coda?.anima(fase(a.faseCoda, b.faseCoda), volo.giri, { avanti: 0, destra: 0, carico: 0 });
+    this.coda?.anima(giro(a.faseCoda, b.faseCoda), volo.giri, { avanti: 0, destra: 0, carico: 0 }, piega);
 
     const ruote = this.dati.volo.ruote;
     ruote.forEach((r, i) => {
@@ -110,14 +171,71 @@ export class Elicottero {
     const d = b.dischi[0]!;
     if (piatto) piatto.nodo.quaternion.copy(piatto.riposo).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-d.avanti, 0, -d.destra)));
     const c = volo.comandi;
+    const l = volo.letture;
+    const cloche = new THREE.Euler(-0.16 * c.avanti, 0, -0.16 * c.destra);
+    const collettivo = new THREE.Euler(0.35 * limita(l.passo, 0, 1), 0, 0);
+    const pedali = limita(c.gira, -1, 1);
     for (const n of [1, 2]) {
-      this.gira(`cloche_${n}`, new THREE.Euler(-0.16 * c.avanti, 0, -0.16 * c.destra));
-      this.gira(`collettivo_${n}`, new THREE.Euler(0.35 * limita(volo.letture.passo, 0, 1), 0, 0));
+      this.gira(`cloche_${n}`, cloche);
+      this.gira(`collettivo_${n}`, collettivo);
+      this.gira(`pedale_${n}_dx`, new THREE.Euler(-0.3 * pedali, 0, 0));
+      this.gira(`pedale_${n}_sx`, new THREE.Euler(0.3 * pedali, 0, 0));
     }
-    // stabilizzatore del Seahawk: giù da fermo, in linea oltre i 70 km/h; il motore elettrico ci mette un momento
-    const meta = volo.motore.stato === 'spento' ? this.stabilizzatore : 1 - gradino(volo.letture.aria * 3.6, 45, 95);
+    this.piloti.anima(dt, {
+      cloche: new THREE.Quaternion().setFromEuler(cloche),
+      collettivo: new THREE.Quaternion().setFromEuler(collettivo),
+      pedali,
+      virata: limita(-l.omega.y * 1.6, -1, 1) * (volo.parcheggiato ? 0 : 1),
+      fermo: l.suolo < 2,
+    });
+    // stabilizzatore del Seahawk: giù da fermo, in linea oltre i 70 km/h e per ripiegarsi; il motore elettrico ci mette un momento
+    const meta = volo.motore.stato === 'spento' ? 1 : 1 - gradino(l.aria * 3.6, 45, 95);
     this.stabilizzatore += limita(meta - this.stabilizzatore, -0.35 * dt, 0.35 * dt);
-    this.gira('stabilizzatore', new THREE.Euler(CONFIG.rotori.stabilizzatore * THREE.MathUtils.DEG2RAD * this.stabilizzatore, 0, 0));
+    this.gira('stabilizzatore', new THREE.Euler(CONFIG.rotori.stabilizzatore * THREE.MathUtils.DEG2RAD * this.stabilizzatore * (1 - fase('stabilizzatore', piega)), 0, 0));
+    this.disponi();
+
+    this.stato.su.value.set(0, 1, 0).applyQuaternion(this.radice.quaternion);
+    this.veloce = gradino(l.aria, 15, 45);
+    if (this.cruscotto) {
+      const assetto = new THREE.Euler().setFromQuaternion(this.radice.quaternion, 'YXZ');
+      this.lettura = {
+        velocita: l.aria * 3.6,
+        quota: l.quota,
+        altezza: Math.max(0, l.altezza),
+        verticale: l.verticale,
+        prua: l.prua,
+        beccheggio: assetto.x,
+        rollio: -assetto.z,
+        giri: volo.giri,
+        coppia: volo.motore.erogata / volo.motore.massima,
+        carburante: volo.carburante,
+        pieno: volo.carattere.carburante,
+        gancio: 0,
+        acceso: volo.motore.stato === 'acceso' || volo.motore.stato === 'avviamento',
+        avaria: volo.motore.salute < 0.99,
+        portellone: this.impianti.portellone.t > 0,
+        luci: this.impianti.luci,
+        faro: this.impianti.faro,
+        ripiegato: !this.impianti.prontoAlVolo,
+        hovering: c.hovering,
+        tempo: volo.tempo,
+      };
+    }
+  }
+
+  /** Portellone, semiali dello stabilizzatore e coda nella posizione decisa dagli impianti. */
+  private disponi(): void {
+    const c = CONFIG.impianti;
+    const { portellone, pieghe } = this.impianti;
+    const porta = this.mobili.get('portellone_dx');
+    // nel modello il portellone è aperto: chiuso sta più avanti
+    if (porta) porta.nodo.position.copy(porta.posizione).setZ(porta.posizione.z - c.corsaPortellone * (1 - portellone.posto));
+    const ali = fase('semiali', pieghe.t) * c.semiali * THREE.MathUtils.DEG2RAD;
+    for (const [nome, verso] of [['stab_sx', -1], ['stab_dx', 1]] as const) {
+      const p = this.mobili.get(nome);
+      if (p) p.nodo.quaternion.copy(p.riposo).multiply(new THREE.Quaternion().setFromAxisAngle(TIRA_SU, ali * verso));
+    }
+    this.gira('coda_pieghevole', new THREE.Euler(0, -fase('coda', pieghe.t) * c.coda * THREE.MathUtils.DEG2RAD, 0));
   }
 
   private gira(nome: string, e: THREE.Euler): void {
@@ -129,6 +247,9 @@ export class Elicottero {
   fermaPale(): void {
     for (const r of this.rotori) r.ferma();
     this.coda?.ferma();
+    this.impianti.azzera();
+    if (this.mobili.has('portellone_dx')) this.impianti.portellone.subito(1);
+    this.disponi();
   }
 
   /** Dopo un urto le pale si staccano dal mozzo. */
@@ -154,8 +275,9 @@ export class Elicottero {
     return copie;
   }
 
-  static async carica(id: IdElicottero, avanzamento: (byte: number) => void): Promise<Elicottero> {
-    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  static async carica(id: IdElicottero, renderer: THREE.WebGPURenderer, avanzamento: (byte: number) => void): Promise<Elicottero> {
+    texture ??= new KTX2Loader().detectSupport(renderer);
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(texture);
     const gltf = await scarica(`il modello ${ELICOTTERI[id].nome}`, loader.loadAsync(import.meta.env.BASE_URL + ELICOTTERI[id].file, (e) => avanzamento(e.loaded)));
     return new Elicottero(id, gltf.scene);
   }

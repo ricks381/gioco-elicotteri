@@ -362,7 +362,47 @@ async function provaImpianti() {
   }
 }
 
-const prove = { menu: provaMenu, volo: provaVolo, scelte: provaScelte, impianti: provaImpianti };
+/** Chinook: rampa e porta anteriore, toccando i pulsanti veri. */
+async function provaRampa() {
+  const { b, p, verifica, foto, tocca } = await banco('rampa');
+  const vivi = (secondi) => p.evaluate((s) => window.__sim.vivi(s, { fps: 30, disegna: false }), secondi);
+  const stato = () => p.evaluate(() => {
+    const i = window.__sim.gioco.sessione.elicottero.impianti;
+    return { rampa: i.portellone.t, porta: i.porta.t };
+  });
+  const comanda = async (nome) => {
+    if (!(await p.$$('.tendina .tasto')).length) await tocca('Motore ed elicottero');
+    await tocca(nome);
+  };
+  try {
+    await b.vai('');
+    await p.evaluate(() => window.__sim.imposta({ risoluzione: 0.6 }));
+    await tocca('Vola col Chinook');
+    await p.waitForFunction(() => window.__sim.stato().volo, null, { timeout: 60_000 });
+    await vivi(9);
+    const prima = await stato();
+    verifica('col Chinook si parte con rampa e porta chiuse', prima.rampa === 0 && prima.porta === 0, JSON.stringify(prima));
+    await comanda('Apri la rampa');
+    await vivi(2);
+    const intanto = (await stato()).rampa;
+    await vivi(6);
+    verifica('la rampa si apre piano, fino in fondo', intanto > 0 && intanto < 0.6 && (await stato()).rampa === 1, `dopo 2 s: ${intanto.toFixed(2)}`);
+    await comanda('Apri la porta');
+    await vivi(4);
+    verifica('la porta anteriore si apre', (await stato()).porta === 1);
+    await foto('aperte');
+    await comanda('Chiudi la rampa');
+    await comanda('Chiudi la porta');
+    await vivi(8);
+    const dopo = await stato();
+    verifica('rampa e porta si richiudono', dopo.rampa === 0 && dopo.porta === 0, JSON.stringify(dopo));
+    verifica('nessun errore in console', b.errori.length === 0, b.errori.join(' | '));
+  } finally {
+    await b.chiudi();
+  }
+}
+
+const prove = { menu: provaMenu, volo: provaVolo, scelte: provaScelte, impianti: provaImpianti, rampa: provaRampa };
 const finite = await Promise.allSettled(Object.entries(prove).filter(([n]) => !solo || n === solo).map(([, f]) => f()));
 for (const f of finite) if (f.status === 'rejected') (esiti.push(false), console.log('NO ', f.reason.message));
 if (esiti.includes(false)) process.exitCode = 1;

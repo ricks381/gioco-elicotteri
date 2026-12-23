@@ -81,6 +81,7 @@ export const MODELLI = {
       cabina: { colore: 'ch47-disegno', rilievo: 'ch47-disegno-dettaglio', maschera: 'ch47-maschera' },
       abitacolo: { colore: 'ch47-disegno', rilievo: 'ch47-disegno-dettaglio', maschera: 'ch47-maschera' },
       fodera: { colore: 'ch47-fodera', rilievo: 'ch47-fodera-dettaglio', maschera: 'ch47-maschera' },
+      plancia: { colore: 'ch47-plancia', rilievo: 'ch47-plancia-dettaglio', maschera: 'ch47-maschera' },
       pale: { colore: 'ch47-pale', rilievo: 'ch47-pale-dettaglio', maschera: 'ch47-maschera' },
       meccanica: { colore: 'ch47-accessori-colore', orm: 'ch47-accessori-orm', maschera: 'ch47-maschera' },
       pilota: { colore: 'pilota-colore', rilievo: 'pilota-normali', orm: 'pilota-orm' },

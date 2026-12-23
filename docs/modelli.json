@@ -319,23 +319,25 @@
     "triangoli": 15386,
     "finale": {
       "triangoli": {
-        "lod0": 88635,
-        "lod1": 37957,
-        "lod2": 10277
+        "lod0": 89566,
+        "lod1": 38397,
+        "lod2": 10370
       },
       "texture": {
         "ch47-disegno": 2.83,
-        "ch47-disegno-dettaglio": 3.57,
-        "ch47-maschera": 0.73,
+        "ch47-disegno-dettaglio": 3.39,
+        "ch47-maschera": 0.72,
         "ch47-fodera": 0.26,
         "ch47-fodera-dettaglio": 1.3,
         "ch47-pale": 0.18,
-        "ch47-pale-dettaglio": 0.58,
+        "ch47-pale-dettaglio": 0.57,
         "pilota-colore": 0.16,
         "pilota-normali": 0.98,
         "pilota-orm": 0.21,
         "ch47-accessori-colore": 0,
-        "ch47-accessori-orm": 0
+        "ch47-accessori-orm": 0,
+        "ch47-plancia": 0.34,
+        "ch47-plancia-dettaglio": 0.63
       }
     },
     "dimensioni": {

@@ -282,12 +282,19 @@ class Officina:
 
     def tavolozza(self, prefisso="accessori"):
         """Colori, ruvidità e metallo dei pezzi meccanici."""
-        px = 16
+        px = 64 if K.SFUMATURE else 16
         tav = np.zeros((px, px * len(K.TINTE), 3), np.uint8)
         orm = np.zeros_like(tav)
         for i, (_, colore, ruv, met) in enumerate(K.TINTE):
             tav[:, i * px:(i + 1) * px] = np.round(np.array(colore) * 255)
             orm[:, i * px:(i + 1) * px] = (255, round(ruv * 255), met * 255)
+        for nome, tappe in K.SFUMATURE.items():
+            i = [t[0] for t in K.TINTE].index(nome)
+            k = np.linspace(0, 1, px)[:, None]
+            dove = [t[0] for t in tappe]
+            for q in (tav, orm):
+                val = [[v * 255 for v in t[1]] if q is tav else [255, t[2] * 255, t[3] * 255] for t in tappe]
+                q[:, i * px:(i + 1) * px] = np.stack([np.interp(k, dove, [v[j] for v in val]) for j in range(3)], -1).round()
         Image.fromarray(tav).save(self.lavoro / f"{prefisso}-colore.png")
         Image.fromarray(orm).save(self.lavoro / f"{prefisso}-orm.png")
 

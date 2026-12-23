@@ -82,11 +82,13 @@ const rilievo = (campione: { rg: THREE.Node<'vec2'> }, forza: number) => {
  */
 function vernice(m: THREE.MeshStandardMaterial, stato: Stato, dentro: boolean): THREE.Material {
   const vano = m.name === 'cabina' || m.name === 'fodera';
+  const plancia = m.name === 'plancia';
+  const abitacolo = m.name === 'abitacolo' || plancia;
   const c = CONFIG.aspetto;
   const v = new MaterialeOpaco();
   v.name = m.name;
   v.side = m.side;
-  v.riflesso = dentro ? 0.6 : c.riflesso;
+  v.riflesso = dentro ? 0.6 : m.name === 'pale' ? 0.12 : c.riflesso;
   trama ??= graffi();
   const maschera = texture(m.aoMap!, uv(1));
   const ombra = maschera.r;
@@ -97,7 +99,7 @@ function vernice(m: THREE.MeshStandardMaterial, stato: Stato, dentro: boolean): 
   const usura = maschera.g.mul(c.usura);
   const sporco = maschera.b.mul(c.sporco);
 
-  let col = base.mul(!dentro ? c.tinta[stato.id] : m.name === 'abitacolo' ? c.tintaAbitacolo : 1).mul(grana.mul(0.09).add(1)).add(segni.r.mul(0.022));
+  let col = base.mul(m.name === 'pale' ? c.tintaPale : !dentro ? c.tinta[stato.id] : plancia ? c.tintaPlancia : abitacolo ? c.tintaAbitacolo : 1).mul(grana.mul(0.09).add(1)).add(segni.r.mul(0.022));
   col = mix(col, color(0x9a9d97), usura.mul(0.6));
   col = mix(col, col.mul(vec3(0.42, 0.38, 0.33)), sporco);
   // le fessure restano scure anche al sole
@@ -113,8 +115,8 @@ function vernice(m: THREE.MeshStandardMaterial, stato: Stato, dentro: boolean): 
   v.metalnessNode = float(0);
   v.normalNode = rilievo(dettaglio, dentro ? 0.8 : c.rilievo);
   // nella cabina la luce del cielo entra solo dalle aperture
-  const rimbalzo = smoothstep(-0.7, 0.45, normalWorld.y).oneMinus().mul(c.rimbalzo).add(1);
-  v.aoNode = ombra.mul(vano ? c.luceCabina : m.name === 'abitacolo' ? c.luceAbitacolo : rimbalzo);
+  const rimbalzo = smoothstep(-0.7, 0.45, normalWorld.y).oneMinus().mul(c.rimbalzo[stato.id]).add(1);
+  v.aoNode = ombra.mul(vano ? c.luceCabina : abitacolo ? c.luceAbitacolo : rimbalzo);
   if (vano && stato.plafoniere) v.emissiveNode = luceVano(stato, col, ombra);
   return v;
 }
@@ -171,7 +173,8 @@ function vetro(m: THREE.Material): THREE.Material {
 
 /** Piloti: mani e piedi seguono i comandi spostando i vertici secondo il loro peso. */
 function pilota(m: THREE.MeshStandardMaterial, stato: Stato): THREE.Material {
-  const v = new THREE.MeshStandardNodeMaterial({ map: m.map, side: THREE.FrontSide });
+  // dal posto di pilotaggio il busto e le maniche sono tagliati: dentro si vede stoffa scura, non il pavimento
+  const v = new THREE.MeshStandardNodeMaterial({ map: m.map, side: THREE.DoubleSide, shadowSide: THREE.BackSide });
   v.name = m.name;
   const p = attribute('_pesi', 'vec4');
   const [a, b, c, d] = stato.arti;
@@ -179,7 +182,7 @@ function pilota(m: THREE.MeshStandardMaterial, stato: Stato): THREE.Material {
   v.positionNode = positionLocal.add(a.mul(p.x).add(b.mul(p.y)).add(c.mul(p.z)).add(d.mul(p.w)).div(modelScale));
   v.maskNode = positionView.length().greaterThan(stato.busto);
   const orm = texture(m.roughnessMap!, uv());
-  v.colorNode = texture(m.map!, uv()).rgb.mul(mix(float(0.55), float(1), orm.r));
+  v.colorNode = texture(m.map!, uv()).rgb.mul(mix(float(0.55), float(1), orm.r)).mul(mix(float(0.06), float(1), smoothstep(-0.1, 0.1, faceDirection)));
   v.roughnessNode = orm.g;
   v.metalnessNode = float(0);
   v.aoNode = orm.r;
@@ -210,7 +213,7 @@ function meccanica(m: THREE.MeshStandardMaterial, stato: Stato): THREE.Material 
   v.colorNode = vec4(col, 1);
   v.roughnessNode = mix(orm.g.add(grana.mul(0.16)).add(segni.r.mul(0.1)).add(sporco.mul(0.18)), float(0.2), stato.bagnato.mul(0.8)).clamp(0.12, 1);
   v.metalnessNode = orm.b.mul(sporco.mul(0.6).oneMinus());
-  v.aoNode = ombra.mul(smoothstep(-0.7, 0.45, normalWorld.y).oneMinus().mul(c.rimbalzo).add(1));
+  v.aoNode = ombra.mul(smoothstep(-0.7, 0.45, normalWorld.y).oneMinus().mul(c.rimbalzo[stato.id]).add(1));
   if (stato.plafoniere) v.emissiveNode = luceVano(stato, col, ombra);
   return v;
 }
@@ -226,6 +229,7 @@ export function materiale(m: THREE.Material, stato: Stato): THREE.Material {
     case 'cabina':
     case 'fodera':
     case 'abitacolo':
+    case 'plancia':
       return vernice(s, stato, true);
     case 'vetro':
       return vetro(m);

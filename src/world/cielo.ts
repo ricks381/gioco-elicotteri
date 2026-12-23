@@ -21,6 +21,9 @@ export class Cielo {
     this.pmrem = new THREE.PMREMGenerator(renderer);
 
     const c = CONFIG.cielo;
+    // una sfera fitta al posto della scatola di serie: le facce enormi, tagliate accanto alla telecamera, da certe angolazioni diventavano di un colore solo
+    this.cielo.geometry.dispose();
+    (this.cielo as THREE.Mesh).geometry = new THREE.IcosahedronGeometry(0.5, 4);
     this.cielo.scale.setScalar(CONFIG.disegno.lontano * 0.9);
     this.cielo.rayleigh.value = c.azzurro;
     this.cielo.mieCoefficient.value = c.foschia;

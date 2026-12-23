@@ -16,17 +16,21 @@ import curve
 import forme as F
 import pezzi as K
 import pilota
+import plancia
 from officina import Officina, albero, tocca
 
 ingresso, lavoro = Path(sys.argv[1]), Path(sys.argv[2])
-MATERIALI = ["vernice", "cabina", "abitacolo", "fodera", "pale", "vetro", "pilota", "meccanica", "lente"]
-VERNICE, CABINA, ABITACOLO, FODERA, PALE, VETRO, PILOTA, MECCANICA, LENTE = range(9)
+MATERIALI = ["vernice", "cabina", "abitacolo", "fodera", "pale", "vetro", "pilota", "meccanica", "lente", "plancia"]
+VERNICE, CABINA, ABITACOLO, FODERA, PALE, VETRO, PILOTA, MECCANICA, LENTE, PLANCIA = range(10)
 # materiali dell'originale: 0 vetri, 1 disegno grande, 2-3-6 fodera imbottita, 4-5-7 metallo dei rotori
-off = Officina(ingresso, lavoro, "ch47", MATERIALI, (VERNICE, CABINA, ABITACOLO, FODERA, PALE, MECCANICA))
+off = Officina(ingresso, lavoro, "ch47", MATERIALI, (VERNICE, CABINA, ABITACOLO, FODERA, PALE, MECCANICA, PLANCIA))
 detto = off.detto
 # colori in più, solo per il Chinook: il verde è quello della sua vernice
-K.aggiungi_tinte([("oliva", (0.262, 0.272, 0.176), 0.74, 0), ("brunito", (0.30, 0.235, 0.18), 0.42, 1), ("paglia", (0.40, 0.335, 0.25), 0.38, 1), ("bluastro", (0.235, 0.195, 0.165), 0.55, 1),
-                  ("fuliggine", (0.075, 0.068, 0.062), 0.8, 0), ("cromo", (0.70, 0.71, 0.72), 0.16, 1), ("tela_scura", (0.115, 0.12, 0.10), 0.92, 0), ("cintura", (0.30, 0.29, 0.22), 0.88, 0)])
+K.aggiungi_tinte([("oliva", (0.262, 0.272, 0.176), 0.74, 0), ("brunito", (0.30, 0.235, 0.18), 0.42, 1), ("calore", (0.30, 0.22, 0.165), 0.45, 1),
+                  ("lavorato", (0.27, 0.27, 0.262), 0.46, 1), ("fuliggine", (0.075, 0.068, 0.062), 0.8, 0), ("cromo", (0.70, 0.71, 0.72), 0.16, 1), ("tela_scura", (0.115, 0.12, 0.10), 0.92, 0), ("cintura", (0.30, 0.29, 0.22), 0.88, 0)])
+
+# metallo scaldato dai gas: chiaro vicino al motore, poi paglia, bruno e nero di fuliggine all'uscita
+K.SFUMATURE["calore"] = [(0, (0.46, 0.44, 0.41), 0.36, 1), (0.22, (0.41, 0.335, 0.24), 0.38, 1), (0.48, (0.30, 0.22, 0.16), 0.44, 1), (0.72, (0.195, 0.155, 0.135), 0.52, 0.9), (1, (0.075, 0.066, 0.06), 0.8, 0.3)]
 
 
 # ------------------------------------------------------------------ attrezzi per lavorare sui pezzi staccati
@@ -231,9 +235,24 @@ CURVA = dict(tolleranza=0.0055, massimo=0.045, giri=3)
 lati_ = np.sort(C.hi - C.lo, axis=1)
 minuti = ((lati_[:, 0] < 0.05) | (lati_[:, 1] < 0.12))[C.isola]
 fuori_tutto = ~dentro & ~porta & ~imbottito
+# cruscotto, visiera, consolle, pannello sul soffitto e pavimento dei piloti: stesse superfici, disegno nuovo e nitido (plancia.py)
+isole_ = [i for i in range(len(C.lo)) for lo, hi in (((-0.953, -0.678, -7.654), (0.933, 0.474, -5.624)), ((-0.963, 0.272, -6.852), (0.943, 0.523, -6.588)), ((-1.192, -0.703, -6.433), (1.171, -0.499, -5.892)), ((-0.348, 1.020, -6.711), (0.331, 1.446, -5.882))) if np.abs(np.r_[C.lo[i] - lo, C.hi[i] - hi]).max() < 0.06]
+if len(isole_) != 4:
+    raise ValueError(f"cruscotto: attesi 4 pezzi, trovati {len(isole_)}")
+cruscotto_ = np.isin(C.isola, isole_)
+fuori_tutto &= ~cruscotto_
+nt = np.cross(*(C.g["P"].reshape(-1, 3, 3)[:, k] - C.g["P"].reshape(-1, 3, 3)[:, 0] for k in (1, 2)))
+nt /= np.linalg.norm(nt, axis=1, keepdims=True) + 1e-12
+nt *= np.sign(np.einsum("ij,ij->i", nt, C.g["N"].reshape(-1, 3, 3).sum(1)))[:, None]
+grande = np.isin(C.isola, [i for i in isole_ if C.lo[i][1] < -0.6 and C.hi[i][1] > 0])
+facce = {"pannello": grande & (nt[:, 2] > 0.9) & (nt[:, 1] > 0.2) & (nt[:, 1] < 0.36) & (centri[:, 2] < -6.55), "consolle": grande & (nt[:, 1] > 0.3) & (np.abs(nt[:, 0]) < 0.1) & (centri[:, 2] > -6.55), "soffitto": cruscotto_ & (centri[:, 1] > 0.6) & (nt[:, 1] < -0.4) & (np.abs(nt[:, 0]) < 0.1), "pavimento": np.isin(C.isola, [i for i in isole_ if C.hi[i][1] < 0])}
+if [int(q_.sum()) for q_ in facce.values()] != [22, 8, 6, 9]:
+    raise ValueError(f"cruscotto: facce inattese {[int(q_.sum()) for q_ in facce.values()]}")
 esterno = unisci([curve.arrotonda(scegli(C.g, fuori_tutto & ~minuti), **CURVA), scegli(C.g, fuori_tutto & minuti), TELAIO])
-interno = {CABINA: unisci([scegli(C.g, dentro & ~cabina & ~imbottito & ~dentro_porta), PARETE]), ABITACOLO: scegli(C.g, cabina & ~imbottito), FODERA: scegli(C.g, imbottito)}
+interno = {CABINA: unisci([scegli(C.g, dentro & ~cabina & ~imbottito & ~dentro_porta), PARETE]), ABITACOLO: scegli(C.g, cabina & ~imbottito & ~cruscotto_), FODERA: scegli(C.g, imbottito)}
 interno[ABITACOLO] = curve.arrotonda(interno[ABITACOLO], tolleranza=0.006, massimo=0.03, giri=2)
+fianchi = curve.arrotonda(scegli(C.g, cruscotto_ & ~np.any(list(facce.values()), axis=0)), tolleranza=0.006, massimo=0.03, giri=2)
+interno[PLANCIA] = unisci([{**g_, "U": plancia.mappa(z_, g_["P"], g_["N"])} for z_, g_ in (*((k, scegli(C.g, q_)) for k, q_ in facce.items()), (None, fianchi))])
 detto("fusoliera:", {k: len(v["P"]) // 3 for k, v in {"esterno": esterno, **interno}.items()})
 
 # ------------------------------------------------------------------ 5. oblò: fori veri, guarnizione di gomma, vetro bombato
@@ -261,8 +280,8 @@ def oblo(nodo, s, z, y, lamiera, foderato, bombato=False):
         prof = float((c - ci) @ n)
     anello = lambda *p, tinta="gomma", lati=26: K.tornito(c, c + n, p, tinta, lati)
     pz = [anello((-0.006, 0.272), (0.007, 0.268), (0.0115, 0.254), (0.007, 0.236), (-0.02, RO - 0.002)),
-          anello((-0.02, RO - 0.002), (-prof, RO + 0.004), tinta="grigio"),
-          K.tornito(c - n * prof, c - n * prof - n, [(0.0, RO + 0.004), (0.008, RO + 0.012), (0.006, 0.272), (-0.004, 0.276)], "grigio", 26)]
+          anello((-0.02, RO - 0.002), (-prof, RO + 0.004), tinta="nero"),
+          K.tornito(c - n * prof, c - n * prof - n, [(0.0, RO + 0.004), (0.008, RO + 0.012), (0.006, 0.272), (-0.004, 0.276)], "nero", 26)]
     x, y_, _ = K._base(n)
     for t in np.arange(12) * np.pi / 6 + 0.26:
         p = c + (np.cos(t) * x + np.sin(t) * y_) * 0.2555 + n * 0.0112
@@ -414,24 +433,24 @@ def braccio_tipo():
     """Tutto ciò che sta tra il mozzo e la pala e si muove con lei: manicotto del passo, braccetto, cerniera verticale con i serbatoi d'olio, smorzatore."""
     s0 = 0.92
     pz = [
-        sca(L_(0.345, 0, 0), (0.052, 0.058, 0.09), "acciaio", 0.012),
+        sca(L_(0.345, 0, 0), (0.052, 0.058, 0.09), "lavorato", 0.012),
         K.tornito(L_(0.40, 0, 0), L_(0.80, 0, 0), [(0, 0.05), (0, 0.108), (0.05, 0.116), (0.16, 0.116), (0.18, 0.096), (0.55, 0.096), (0.60, 0.114), (0.70, 0.114), (0.72, 0.09), (1, 0.082)], "oliva", 16),
         # forcella che abbraccia la cerniera verticale
-        *[sca(L_(0.875, y, 0), (0.078, 0.022, 0.105), "acciaio", 0.012) for y in (0.075, -0.075)],
+        *[sca(L_(0.875, y, 0), (0.078, 0.022, 0.105), "lavorato", 0.012) for y in (0.075, -0.075)],
         K.tornito(L_(s0, -0.205, 0), L_(s0, 0.235, 0), [(0, 0), (0, 0.05), (0.03, 0.062), (0.22, 0.062), (0.24, 0.05), (0.74, 0.05), (0.74, 0.088), (0.755, 0.092), (0.95, 0.092), (0.985, 0.078), (1, 0)], "oliva", 16),
-        cil(L_(s0, 0.235, 0), L_(s0, 0.255, 0), 0.026, "acciaio", 12),
-        K.anello(L_(s0, 0.135, 0), (0, 1, 0), 0.0925, 0.005, "acciaio", passi=16, lati=3),
+        cil(L_(s0, 0.235, 0), L_(s0, 0.255, 0), 0.026, "lavorato", 12),
+        K.anello(L_(s0, 0.135, 0), (0, 1, 0), 0.0925, 0.005, "lavorato", passi=16, lati=3),
         # radice della pala
-        sca(L_(0.965, 0, 0), (0.092, 0.050, 0.085), "acciaio", 0.018),
+        sca(L_(0.965, 0, 0), (0.092, 0.050, 0.085), "lavorato", 0.018),
         K.tornito(L_(1.02, 0, 0), L_(1.16, 0.008, 0), [(0, 0.05), (0, 0.092), (0.25, 0.096), (0.8, 0.096), (1, 0.078)], "nero", 16),
         # braccetto del passo con lo snodo
         K.tubo(K.curva([L_(0.54, 0.0, 0.08), L_(0.50, 0.004, 0.17), L_(ASTA[0], 0.0, ASTA[1])], 3), 0.028, "oliva", 8),
-        cil(L_(ASTA[0], -0.03, ASTA[1]), L_(ASTA[0], 0.032, ASTA[1]), 0.030, "acciaio", 12, 0),
+        cil(L_(ASTA[0], -0.03, ASTA[1]), L_(ASTA[0], 0.032, ASTA[1]), 0.030, "lavorato", 12, 0),
         # smorzatore del ritardo, sul lato del bordo d'uscita
         cil(L_(0.50, 0.012, -0.175), L_(0.86, 0.012, -0.195), 0.040, "oliva", 14),
         cil(L_(0.86, 0.012, -0.195), L_(1.09, 0.012, -0.175), 0.017, "cromo", 10),
-        sca(L_(0.50, 0.012, -0.135), (0.032, 0.026, 0.06), "acciaio", 0),
-        sca(L_(1.10, 0.012, -0.13), (0.026, 0.024, 0.066), "acciaio", 0),
+        sca(L_(0.50, 0.012, -0.135), (0.032, 0.026, 0.06), "lavorato", 0),
+        sca(L_(1.10, 0.012, -0.13), (0.026, 0.024, 0.066), "lavorato", 0),
         # tubicino dell'olio
         K.tubo(K.curva([L_(0.62, 0.10, 0.03), L_(0.68, 0.15, 0.04), L_(0.78, 0.165, 0.05), L_(0.85, 0.15, 0.045)], 2), 0.006, "gomma", 5),
     ]
@@ -444,7 +463,7 @@ def braccio_tipo():
 
 def mozzo_tipo():
     pz = [
-        K.tornito((0, -0.40, 0), (0, 0.13, 0), [(0, 0.085), (0.5, 0.085), (0.52, 0.12), (0.62, 0.155), (0.70, 0.185), (0.90, 0.185), (0.94, 0.165), (0.94, 0.10), (1, 0.095), (1, 0)], "acciaio", 24),
+        K.tornito((0, -0.40, 0), (0, 0.13, 0), [(0, 0.085), (0.5, 0.085), (0.52, 0.12), (0.62, 0.155), (0.70, 0.185), (0.90, 0.185), (0.94, 0.165), (0.94, 0.10), (1, 0.095), (1, 0)], "lavorato", 24),
         K.tornito((0, 0.13, 0), (0, 0.165, 0), [(0, 0.075), (0.7, 0.072), (1, 0.05), (1, 0)], "oliva", 18),
     ]
     for a in np.arange(12) * np.pi / 6:
@@ -452,23 +471,23 @@ def mozzo_tipo():
         pz.append(dado(c, (0, 1, 0), 0.012, 0.022))
     base = K.somma(*pz)
     braccio = K.somma(
-        *[sca(L_(0.225, 0, t), (0.034, 0.062, 0.12), "acciaio", 0.014) for t in (0.128, -0.128)],
+        *[sca(L_(0.225, 0, t), (0.034, 0.062, 0.12), "lavorato", 0.014) for t in (0.128, -0.128)],
         # perno orizzontale con i coperchi
         *[K.tornito(L_(E1, 0, t * 0.09), L_(E1, 0, t * 0.215), [(0, 0.045), (0, 0.075), (0.5, 0.078), (0.55, 0.062), (0.92, 0.058), (1, 0.040), (1, 0)], "oliva", 16) for t in (1, -1)],
-        cil(L_(E1, 0, -0.1), L_(E1, 0, 0.1), 0.040, "acciaio", 16))
+        cil(L_(E1, 0, -0.1), L_(E1, 0, 0.1), 0.040, "lavorato", 16))
     return base, braccio
 
 
 def piatto_tipo():
     """Anello girevole con tre orecchie e le aste che salgono ai braccetti del passo (altezze dal centro del rotore)."""
     y = PIATTO
-    pz = [K.tornito((0, y - 0.022, 0), (0, y + 0.022, 0), [(0, 0.215), (0, 0.300), (0.15, 0.316), (0.85, 0.316), (1, 0.300), (1, 0.215), (0, 0.215)], "acciaio", 30),
+    pz = [K.tornito((0, y - 0.022, 0), (0, y + 0.022, 0), [(0, 0.215), (0, 0.300), (0.15, 0.316), (0.85, 0.316), (1, 0.300), (1, 0.215), (0, 0.215)], "lavorato", 30),
           K.tornito((0, y - 0.030, 0), (0, y + 0.030, 0), [(0, 0.170), (0, 0.205), (1, 0.205), (1, 0.170)], "oliva", 24)]
     orecchia = K.somma(
-        sca((L_(ASTA[0], y, ASTA[1]) * 0.80 * (1, 0, 1)) + (0, y, 0), (0.030, 0.016, 0.085), "acciaio", 0.008, assi=_assi_verso(L_(ASTA[0], 0, ASTA[1]))),
-        cil(L_(ASTA[0], y - 0.028, ASTA[1]), L_(ASTA[0], y + 0.026, ASTA[1]), 0.028, "acciaio", 12, 0),
-        K.tornito(L_(ASTA[0], y + 0.02, ASTA[1]), L_(ASTA[0], -0.028, ASTA[1]), [(0, 0.010), (0.12, 0.012), (0.18, 0.019), (0.82, 0.019), (0.88, 0.012), (1, 0.010)], "alluminio", 10),
-        cil(L_(ASTA[0], y + 0.045, ASTA[1]), L_(ASTA[0], y + 0.060, ASTA[1]), 0.021, "acciaio", 6, 0.002))
+        sca((L_(ASTA[0], y, ASTA[1]) * 0.80 * (1, 0, 1)) + (0, y, 0), (0.030, 0.016, 0.085), "lavorato", 0.008, assi=_assi_verso(L_(ASTA[0], 0, ASTA[1]))),
+        cil(L_(ASTA[0], y - 0.028, ASTA[1]), L_(ASTA[0], y + 0.026, ASTA[1]), 0.028, "lavorato", 12, 0),
+        K.tornito(L_(ASTA[0], y + 0.02, ASTA[1]), L_(ASTA[0], -0.028, ASTA[1]), [(0, 0.010), (0.12, 0.012), (0.18, 0.019), (0.82, 0.019), (0.88, 0.012), (1, 0.010)], "acciaio", 10),
+        cil(L_(ASTA[0], y + 0.045, ASTA[1]), L_(ASTA[0], y + 0.060, ASTA[1]), 0.021, "lavorato", 6, 0.002))
     return K.somma(*pz), orecchia
 
 
@@ -616,8 +635,9 @@ detto("carrelli fatti")
 for s, cx in ((1, 1.222), (-1, -1.214)):
     c = np.array([cx, 1.352, 5.33])
     v = lambda dz: c + (0, 0, dz)
-    fasce = [("oliva", -0.05, 0.283, 0.02, 0.290), ("acciaio", 0.02, 0.290, 0.055, 0.284), ("paglia", 0.055, 0.284, 0.13, 0.280), ("brunito", 0.13, 0.280, 0.24, 0.280), ("bluastro", 0.24, 0.280, 0.33, 0.284), ("brunito", 0.33, 0.284, 0.40, 0.290), ("fuliggine", 0.40, 0.290, 0.432, 0.294)]
-    pz = [K.tornito(v(z0), v(z1), [(0, r0), (1, r1)], t, 24) for t, z0, r0, z1, r1 in fasce]
+    tubo_ = K.tornito(v(0.0), v(0.432), [(z / 0.432, r) for z, r in ((0.02, 0.290), (0.055, 0.284), (0.13, 0.280), (0.24, 0.280), (0.33, 0.284), (0.40, 0.290), (0.432, 0.294))], "calore", 24)
+    tubo_["U"][:, 1] = np.clip((tubo_["P"][:, 2] - c[2] - 0.02) / 0.412, 0.02, 0.98)
+    pz = [K.tornito(v(-0.05), v(0.02), [(0, 0.283), (1, 0.290)], "oliva", 24), tubo_]
     pz += [K.tornito(v(0.432), v(0.0), [(0, 0.294), (0, 0.279), (0.4, 0.266), (1, 0.255)], "fuliggine", 24), K.tornito(v(0.0), v(0.006), [(0, 0.27), (1, 0.05)], "fuliggine", 24),
            K.anello(v(0.06), (0, 0, 1), 0.286, 0.009, "acciaio", passi=24, lati=4), K.anello(v(0.425), (0, 0, 1), 0.291, 0.008, "brunito", passi=24, lati=4),
            K.tornito(v(0.02), v(0.36), [(0, 0.125), (0.25, 0.130), (0.6, 0.10), (1, 0.0)], "brunito", 18)]
@@ -700,8 +720,8 @@ def sedile(x):
           sca(schiena(0, 0.755, -0.008), (0.135, 0.075, 0.040), "tela_scura", 0.024, assi)]
     for s in (1, -1):
         pz += [sca(schiena(s * 0.258, 0.34, -0.055), (0.012, 0.40, 0.085), "nero", 0.008, assi), sca(q(s * 0.258, -0.12, -0.11), (0.012, 0.085, 0.24), "nero", 0.008),
-               K.tubo([schiena(s * 0.17, 0.80, 0.085), (x + s * 0.17, PAVIMENTO, bacino[2] + 0.33)], 0.018, "alluminio", 10), K.tubo([q(s * 0.17, -0.22, -0.30), (x + s * 0.17, PAVIMENTO, bacino[2] - 0.28)], 0.015, "alluminio", 8),
-               sca((x + s * 0.17, PAVIMENTO + 0.012, bacino[2]), (0.022, 0.014, 0.42), "alluminio", 0.004),
+               K.tubo([schiena(s * 0.17, 0.80, 0.085), (x + s * 0.17, PAVIMENTO, bacino[2] + 0.33)], 0.018, "grigio", 10), K.tubo([q(s * 0.17, -0.22, -0.30), (x + s * 0.17, PAVIMENTO, bacino[2] - 0.28)], 0.015, "grigio", 8),
+               sca((x + s * 0.17, PAVIMENTO + 0.012, bacino[2]), (0.022, 0.014, 0.42), "grigio", 0.004),
                sca(schiena(s * 0.085, 0.44, -0.038), (0.022, 0.21, 0.003), "cintura", 0.001, assi)]
     return K.somma(*pz)
 
@@ -738,6 +758,20 @@ for k, x in ((1, SEDILI[0]), (2, SEDILI[1])):
         mec("corpo", cil(pp - (0.055, 0, 0), pp + (0.055, 0, 0), 0.014, "acciaio", 10), sca(((pp[0]), (pp[1] + PAVIMENTO) / 2, pp[2] - 0.004), (0.014, (pp[1] - PAVIMENTO) / 2 + 0.01, 0.022), "nero", 0.004))
     # poggiapiedi inclinato: prima i piedi stavano per aria
     mec("corpo", sca((x, -0.735 + sp[1] - 0.045, -3.16 + sp[2]), (0.20, 0.010, 0.17), "nero", 0.004), *[K.tubo([(x + a * 0.17, -0.78 + sp[1], -3.05 + sp[2] + b * 0.0), (x + a * 0.17, PAVIMENTO, -3.05 + sp[2])], 0.012, "alluminio", 8) for a in (1, -1) for b in (0,)])
+# levette, manopole e leve dei motori in rilievo, dove il disegno le aspetta
+pz = []
+for zona, x_, y_, tipo in plancia.disegna(lavoro / "ch47-plancia.png"):
+    p, n = plancia.nel_mondo(zona, x_, y_)
+    lungo_ = np.cross((1, 0, 0), n) * (-1 if zona == "soffitto" else 1)
+    if tipo == "manopola":
+        pz.append(dado(p, n, 0.0092, 0.015, "nero", 6))
+    elif tipo == "leva":
+        pz += [sca(p + n * 0.030, (0.004, 0.004, 0.032), "alluminio", 0, np.stack([(1, 0, 0), lungo_, n])), dado(p + n * 0.055, n, 0.013, 0.022, "gomma", 6)]
+    else:
+        v = n + lungo_ * (0.45 if tipo == "su" else -0.45)
+        pz.append(K.tornito(p, p + v / np.linalg.norm(v) * 0.021, [(0, 0.0034), (1, 0)], "alluminio", 3))
+mec("corpo", *pz)
+detto("cruscotto disegnato,", len(pz), "comandi in rilievo")
 off.nodo("cam_pilota", perno=(SEDILI[1], OCCHI[1], OCCHI[2]))
 
 # ------------------------------------------------------------------ 13. luci e tergicristalli
@@ -801,7 +835,7 @@ if not BOZZA:
         d = np.hypot(p[:, 0] - c[0], p[:, 2] - c[2])
         olio = olio + np.exp(-(d / 0.62) ** 2) * g(p[:, 1], c[1] - 0.75, c[1] - 0.25) * (0.25 + 0.55 * macchie) * 0.75
     # fuliggine dietro gli scarichi, sui fianchi del pilone
-    fumo = np.exp(-(((np.abs(p[:, 0]) - 0.95) / 0.55) ** 2 + ((p[:, 1] - 1.30) / 0.42) ** 2)) * g(p[:, 2], 5.2, 5.9) * (1 - g(p[:, 2], 6.6, 8.2)) * (0.5 + 0.5 * strisce) * 0.75
+    fumo = np.exp(-(((np.abs(p[:, 0]) - 0.95) / 0.55) ** 2 + ((p[:, 1] - 1.30) / 0.42) ** 2)) * g(p[:, 2], 5.2, 5.9) * (1 - g(p[:, 2], 6.6, 8.2)) * (0.4 + 0.6 * strisce) * 0.5
     pancia = g(-n[:, 1], 0.3, 0.9) * g(-p[:, 1], 0.85, 1.15) * (0.25 + 0.45 * strisce) * 0.6
     bassi = g(-p[:, 1], 0.95, 1.6) * 0.35 * macchie
     # pavimento e rampa: impronte e polvere portate dentro
@@ -850,11 +884,12 @@ def vernice_pale(uscita, n=1024):
 
 vernice_pale(lavoro / "ch47-pale.png")
 if not BOZZA:
-    for nome, forza, ruvido, contrasto in (("disegno", 1.0, 0.76, 0.18), ("fodera", 1.3, 0.86, 0.1), ("pale", 0.45, 0.66, 0.2)):
+    for nome, forza, ruvido, contrasto in (("disegno", 0.7, 0.76, 0.18), ("fodera", 1.3, 0.86, 0.1), ("pale", 0.35, 0.86, 0.1), ("plancia", 0.45, 0.6, 0.15)):
         texture.dettaglio(lavoro / f"ch47-{nome}.png", None, lavoro / f"ch47-{nome}-dettaglio.png", forza, ruvido, contrasto)
         # il rilievo a metà grandezza: la differenza non si vede, e il file pesa un quarto
         rilievo = Image.open(lavoro / f"ch47-{nome}-dettaglio.png")
-        if rilievo.width > 2048:
-            rilievo.resize((2048, 2048), Image.BOX).save(lavoro / f"ch47-{nome}-dettaglio.png")
+        lato_ = 1024 if nome == "plancia" else 2048
+        if rilievo.width > lato_:
+            rilievo.resize((lato_, lato_), Image.BOX).save(lavoro / f"ch47-{nome}-dettaglio.png")
 off.tavolozza("ch47-accessori")
 off.scrivi()

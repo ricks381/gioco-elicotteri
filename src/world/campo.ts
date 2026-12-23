@@ -4,6 +4,7 @@ import { CONFIG } from '../config';
 import { scarica } from '../core/errori';
 import type { Ostacolo } from '../physics/mondo';
 import type { Albero } from './mappaSuolo';
+import { MaterialeOpaco } from './opaco';
 import type { Rilievo } from './rilievo';
 
 type Nodo = ReturnType<typeof float>;
@@ -88,7 +89,8 @@ export class Campo {
     const fuga = smoothstep(p.fuga * 0.5, p.fuga, bordo).oneMinus().mul(lontano.oneMinus());
     const macchie = mx_noise_float(vec3(suolo.mul(0.11), 0)).mul(0.5).add(mx_noise_float(vec3(suolo.mul(0.55), 7)).mul(0.25));
 
-    const m = new THREE.MeshStandardNodeMaterial();
+    const m = new MaterialeOpaco();
+    m.riflesso = 0.35;
     const grana = texture(colore!, uv.add(vec2(caso, caso.mul(3.1)))).rgb;
     const chiaro = grana.mul(color(0xe9f0ff)).mul(float(1.75).add(caso.sub(0.5).mul(0.32)).add(macchie.mul(0.55)));
     const sporco = smoothstep(0, 0.35, bordo).mul(0.14).add(0.86);
@@ -111,7 +113,8 @@ export class Campo {
   /** Piazzola rotonda con la H. */
   private piazzola(): THREE.MeshStandardNodeMaterial {
     const [colore, , ruvidita] = this.mappe;
-    const m = new THREE.MeshStandardNodeMaterial();
+    const m = new MaterialeOpaco();
+    m.riflesso = 0.35;
     const p = positionLocal.xz;
     const r = p.length();
     const uv = p.div(CONFIG.piazzale.texture);

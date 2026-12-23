@@ -104,6 +104,7 @@ async function provaMenu() {
     verifica('sente 5 dita insieme', (await p.locator('.dita').innerText()).includes('massimo 5'), await p.locator('.dita').innerText());
     await dito('touchEnd', []);
     await p.waitForTimeout(1200);
+    await p.evaluate(() => window.__sim.pausa(true));
     await foto('diagnosi');
     const alta = await p.$eval('.diagnosi', (x) => [x.scrollHeight, x.clientHeight]);
     verifica('diagnosi tutta in una schermata', alta[0] <= alta[1] + 1, alta.join(' / '));

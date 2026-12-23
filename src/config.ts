@@ -140,7 +140,7 @@ export const CONFIG = {
     campoInterno: 62,
     campoGancio: 52,
     /** Distanza dalla fusoliera, in metri, ed elevazione in gradi. */
-    distanza: { seahawk: 25, ch47: 31 },
+    distanza: { seahawk: 27, ch47: 33 },
     elevazione: 11,
     /** Secondi di ritardo dietro alla posizione e alla prua. */
     ritardo: 0.045,

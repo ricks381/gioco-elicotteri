@@ -3,6 +3,7 @@ import { attribute, cameraPosition, color, float, ivec2, max, mix, normalize, po
 import { CONFIG } from '../config';
 import { limita } from '../physics/numeri';
 import type { MappaSuolo } from './mappaSuolo';
+import { MaterialeOpaco } from './opaco';
 import type { Rilievo } from './rilievo';
 
 /** Disturbo ripetibile senza giunture: due scale diverse in due canali. */
@@ -152,7 +153,7 @@ export class Terreno {
 
   private materiale(quote: THREE.DataTexture, normali: THREE.DataTexture, dipinto: THREE.DataTexture, colture: THREE.DataTexture, n: number): THREE.MeshStandardNodeMaterial {
     const { lato, passo } = this.rilievo;
-    const m = new THREE.MeshStandardNodeMaterial();
+    const m = new MaterialeOpaco();
     const posto = attribute<'vec2'>('posto', 'vec2');
     const xz = positionLocal.xz.mul(this.lato).add(posto);
     const nodo = ivec2(xz.add(lato / 2).div(passo).add(0.5).clamp(0, n - 0.5));
@@ -198,7 +199,7 @@ export class Terreno {
     const roccia = mix(color(0x6b6558), color(0x8f8776), fine);
     const quotaMondo = positionWorld.y;
     c = mix(c, roccia, max(smoothstep(0.17, 0.27, ripido), smoothstep(420, 760, quotaMondo.add(media.mul(220))).mul(0.8)));
-    c = mix(c, mix(color(0xa39678), color(0xbfb193), fine), smoothstep(0.35, 0.75, v.r.add(fine.sub(0.5).mul(0.35))));
+    c = mix(c, mix(color(0xa39678), color(0xbfb193), fine), smoothstep(0.35, 0.75, v.r.add(fine.sub(0.5).mul(0.2))));
     // grana: da vicino i ciuffi, da lontano solo le macchie
     const dettaglio = minuta.sub(0.5).mul(vicino).mul(0.75).add(fine.sub(0.5).mul(0.38)).add(1);
     m.colorNode = c.mul(dettaglio).mul(v.g.mul(0.62).oneMinus()).mul(0.8);

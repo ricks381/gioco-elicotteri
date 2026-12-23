@@ -10,18 +10,32 @@ const scatta = async (webgpu) => {
   const b = await apri({ webgpu, schermo: { width: 590, height: 410 } });
   try {
     await b.vai('hud=0');
-    await b.pagina.evaluate(() => window.__sim.imposta({ vista: 'entrambi', risoluzione: 1, nuvole: 0 }));
-    const f = `${cartella}/confronto_${webgpu ? 'webgpu' : 'webgl'}.jpg`;
-    await b.foto(f);
+    const nome = webgpu ? 'webgpu' : 'webgl';
+    const immagini = [];
+    for (const scena of ['fermi', 'volo']) {
+      await b.pagina.evaluate(async (scena) => {
+        const s = window.__sim;
+        s.imposta({ vista: 'entrambi', risoluzione: 1, nuvole: 0 });
+        if (scena !== 'volo') return;
+        await s.vola('seahawk', { x: 200, z: 250, altezza: 30, prua: 240 });
+        s.comandi({ avanti: 0.8 });
+        for (let i = 0; i < 90; i++) (s.avanza(6), s.prepara());
+      }, scena);
+      const f = `${cartella}/confronto_${scena}_${nome}.jpg`;
+      await b.foto(f);
+      immagini.push(await sharp(f).removeAlpha().raw().toBuffer());
+    }
     if (b.errori.length) throw new Error(b.errori.join('\n'));
-    return sharp(f).removeAlpha().raw().toBuffer();
+    return immagini;
   } finally {
     await b.chiudi();
   }
 };
 const [a, c] = await Promise.all([scatta(true), scatta(false)]);
-let d = 0;
-for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - c[i]);
-d /= a.length;
-console.log(`Differenza media WebGPU / WebGL2: ${d.toFixed(2)} su 255`);
-if (d > 2.5) process.exit(1);
+for (const [n, scena] of ['elicotteri fermi', 'in volo'].entries()) {
+  let d = 0;
+  for (let i = 0; i < a[n].length; i++) d += Math.abs(a[n][i] - c[n][i]);
+  d /= a[n].length;
+  console.log(`Differenza media WebGPU / WebGL2, ${scena}: ${d.toFixed(2)} su 255`);
+  if (d > 2.5) process.exitCode = 1;
+}

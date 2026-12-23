@@ -318,11 +318,11 @@ export class Gioco {
 
   avvia(): void {
     this.motore.renderer.setAnimationLoop((t: number) => this.fotogramma(t));
-    const interrompi = () => {
+    const interrompi = () => this.alleInterruzioni?.();
+    document.addEventListener('visibilitychange', () => {
       this.pausa(document.hidden);
-      this.alleInterruzioni?.();
-    };
-    document.addEventListener('visibilitychange', interrompi);
+      interrompi();
+    });
     addEventListener('blur', interrompi);
     addEventListener('pagehide', interrompi);
   }

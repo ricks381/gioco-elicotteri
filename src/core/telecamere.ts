@@ -122,7 +122,7 @@ export class Telecamere {
         const alto = c.elevazione * RAD + d.alto;
         const r = e.distanza * d.zoom;
         const bersaglio = e.bersaglio.clone();
-        bersaglio.y += 1.6 + r * 0.06;
+        bersaglio.y += 1.1 + r * 0.03;
         const pos = new THREE.Vector3(-Math.sin(giro) * Math.cos(alto), Math.sin(alto), Math.cos(giro) * Math.cos(alto)).multiplyScalar(r).add(bersaglio);
         // mai dentro il terreno, nemmeno quando sale tra la telecamera e l'elicottero
         let minimo = -Infinity;

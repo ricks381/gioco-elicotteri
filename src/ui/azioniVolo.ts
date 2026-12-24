@@ -27,6 +27,7 @@ export interface Interfaccia {
   inquadra(t: Telecamera): void;
   pausa(): void;
   comandi(): void;
+  mappa(): void;
   cambiate(): void;
   /** L'elicottero ai comandi è cambiato o è ripartito. */
   ricollega(): void;
@@ -202,7 +203,7 @@ export class AzioniVolo {
     },
     comandi: { fai: () => this.ui.comandi() },
     pausa: { fai: () => this.ui.pausa() },
-    mappa: { fai: () => this.dico('{ruota|La ruota delle azioni si apre dal controller|Per la ruota delle azioni tieni premuto @}') },
+    mappa: { fai: () => this.ui.mappa() },
   };
 
   private troppoVeloce(): string {

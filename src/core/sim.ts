@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { IdCarico } from '../loads/dati';
 import type { IdElicottero } from '../vehicles/dati';
 import { ELICOTTERI } from '../vehicles/dati';
-import { BASE } from '../world/luoghi';
+import { BASE, POSTI } from '../world/luoghi';
 import { ultimiErrori } from './errori';
 import type { Gioco, Vista } from './gioco';
 import type { Comandi, Modalita } from '../physics/controllo';
@@ -80,6 +80,8 @@ export function creaSim(gioco: Gioco) {
       if (s.parti !== undefined) gioco.mostraParti(s.parti);
     },
     /** Comincia un volo. Con `altezza` maggiore di zero si parte già in aria. */
+    /** Luoghi con un nome sulla mappa. */
+    luoghi: POSTI,
     vola: async (id: IdElicottero, dove?: { x: number; z: number; altezza?: number; prua?: number; mappa?: boolean }) => {
       await gioco.vola(id, dove && { altezza: 0, prua: 0, ...suMappa(dove) });
     },

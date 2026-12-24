@@ -363,7 +363,7 @@ c = mescola(c, np.where(d_sterrata <= d_strada, 1, 0)[..., None] * np.array([222
 prof = np.clip(-h / 45, 0, 1)[..., None] ** 0.6
 c = np.where(h[..., None] < 0, mescola(np.array([116, 190, 188]), np.array([24, 74, 112]), prof), c)
 im = Image.fromarray(np.clip(c, 0, 255).astype(np.uint8)[:-1, :-1])
-im.resize((1024, 1024), Image.LANCZOS).save(f'{FUORI}/mappa.webp', quality=84)
+im.save(f'{FUORI}/mappa.webp', quality=78, method=6)
 if BOZZA:
     im.save(f'{BOZZA}/mappa.jpg', quality=88)
     np.save(f'{BOZZA}/h.npy', h)

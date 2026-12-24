@@ -75,6 +75,11 @@ export class Soccorso {
     this.vuole = this.attivo = this.avvisato = false;
   }
 
+  /** Dove si vede la persona sulla mappa: a terra o appesa. A bordo non serve. */
+  get dovePersona(): { x: number; z: number } | null {
+    return this.fase === 'terra' || this.fase === 'cavo' ? this.persona.adesso.posizione : null;
+  }
+
   /** Non è più dove aspettava? */
   get spostata(): boolean {
     const { x, z } = this.posto;

@@ -23,6 +23,7 @@ function dita(): HTMLElement[] {
         ['Un dito al centro', 'gira la telecamera'],
         ['Due dita', 'avvicina e allontana'],
         ['Motore ed elicottero', 'motori, porte, verricello, comandi fini, pieno'],
+        ['Mappa', 'tocca un luogo per andarci o partire da lì'],
         ['Nelle foto', 'un dito gira, due spostano e inclinano'],
       ]),
       colonna('Tastiera', 'Le leve a schermo spariscono al primo tasto.', [
@@ -34,7 +35,8 @@ function dita(): HTMLElement[] {
         ['R, F', 'recupera e cala la corda'],
         ['V, O', 'vista dal gancio, portellone'],
         ['L, K', 'luci, faro'],
-        ['C, M', 'telecamera, motore ed elicottero'],
+        ['C, E', 'telecamera, motore ed elicottero'],
+        ['M', 'mappa'],
         ['P o Esc', 'pausa'],
       ]),
     ),
@@ -65,6 +67,13 @@ function controller(ingressi: Ingressi): HTMLElement[] {
         ['LB, RB', 'inclina'],
         ['Croce su e giù', 'zoom'],
         ['X, A, B', 'nascondi le scritte, scatta, esci'],
+      ]),
+      colonna('Mappa', 'A gioco fermo.', [
+        ['Levetta sinistra', 'sposta il cursore'],
+        ['LT, RT', 'zoom'],
+        ['A', 'metti o togli la destinazione'],
+        ['X', 'parti da qui, dai luoghi con la H'],
+        ['B', 'chiudi'],
       ]),
     ),
   ];

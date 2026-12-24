@@ -16,7 +16,7 @@ import { Sagoma } from '../loads/sagoma';
 import type { EventoSoccorso } from '../loads/soccorso';
 import type { Visitatore } from '../world/costruzioni';
 import { FARO } from '../world/faro';
-import { BASE, LUOGHI, postoElicottero } from '../world/luoghi';
+import { BASE, LUOGHI, postoElicottero, type Luogo } from '../world/luoghi';
 import type { Rilievo } from '../world/rilievo';
 import type { Impostazioni } from './impostazioni';
 import type { Motore } from './motore';
@@ -42,6 +42,10 @@ export class Sessione {
   alEvento: (e: Evento | EventoCarico) => void = () => {};
   /** Da 0 a 1: quanto coprire lo schermo durante la ripartenza. */
   buio = 0;
+  /** Dove si vuole andare, scelto sulla mappa. */
+  destinazione: { x: number; z: number; nome: string } | null = null;
+  /** Da dove si è partiti l'ultima volta, se non dal piazzale di casa: lì si torna dopo un incidente. */
+  private partenza: Partenza | null = null;
   private detriti: Detrito[] = [];
   private dopoIncidente: number | null = null;
   private avvisatoLimite = 0;
@@ -144,7 +148,23 @@ export class Sessione {
 
   /** Riporta tutti alla base. */
   allaBase(): void {
+    this.partenza = null;
     this.inizia(this.attivo);
+  }
+
+  /** Comincia da terra in un luogo della mappa. */
+  partiDa(l: Luogo): void {
+    this.partenza = l.parti && l.parti !== 'casa' ? l.parti : null;
+    if (this.partenza) this.operazioni.libera(this.partenza.x, this.partenza.z, 14);
+    this.inizia(this.attivo, this.partenza ?? undefined);
+  }
+
+  private controllaArrivo(): void {
+    const d = this.destinazione;
+    const p = this.volo.adesso.posizione;
+    if (!d || Math.hypot(d.x - p.x, d.z - p.z) > CONFIG.mappa.arrivo) return;
+    this.avvisa({ testo: d.nome === 'Destinazione' ? 'Sei arrivato' : `Sei arrivato: ${d.nome}`, tono: 'bene' });
+    this.destinazione = null;
   }
 
   /** Passa all'altro elicottero: quello lasciato resta dov'è. */
@@ -246,6 +266,7 @@ export class Sessione {
       for (const e of altro.eventi.splice(0)) if (e.tipo === 'incidente') this.avvisa({ testo: `${altro.dati.nome} distrutto. Con Riparti dalla base torna intero`, tono: 'grave', dura: 6 });
     }
     this.confini(dt);
+    this.controllaArrivo();
     if (v.bagnato > 0 && !v.distrutto && v.bagnato - dt <= 0.5 && v.bagnato > 0.5) this.avvisa({ testo: 'Sei in acqua: risali subito, la fusoliera si riempie', tono: 'grave', dura: 5 });
     if (this.dopoIncidente !== null) {
       this.dopoIncidente += dt;
@@ -253,7 +274,7 @@ export class Sessione {
       this.buio = gradino(this.dopoIncidente, attesa, attesa + dissolvenza);
       if (this.buio >= 1) {
         const buio = this.buio;
-        this.allaBase();
+        this.inizia(this.attivo, this.partenza ?? undefined);
         this.buio = buio;
       }
     } else if (this.buio > 0) this.buio = Math.max(0, this.buio - dt / CONFIG.incidente.dissolvenza);

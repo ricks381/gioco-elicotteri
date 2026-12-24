@@ -1,7 +1,7 @@
 import { CONFIG } from '../config';
 import type { Sessione } from '../core/sessione';
 import { limita } from '../physics/numeri';
-import { el, numero } from './dom';
+import { distanza, el, numero } from './dom';
 
 const GRADI = 180 / Math.PI;
 /** Punti per grado sulla bussola e punti per metro sulla scala dell'altezza. */
@@ -37,6 +37,9 @@ export class Strumenti {
   private readonly oscilla = el('span');
   private readonly corda = el('div', 'corda', el('div', '', this.lunghezza, el('span', '', 'm corda')), this.sotto, this.oscilla, this.carico.corpo);
   private readonly mirino = el('div', 'mirino', el('b'));
+  /** Verso e distanza della destinazione scelta sulla mappa. */
+  private readonly meta = el('div', 'meta');
+  private readonly tacca = el('i', 'tacca-meta');
   private daScrivere = 0;
 
   constructor() {
@@ -45,6 +48,8 @@ export class Strumenti {
       t.style.left = `${g * PER_GRADO}px`;
       this.nastro.append(t);
     }
+    this.nastro.append(this.tacca);
+    this.tacca.hidden = this.meta.hidden = true;
     const scala = el('div', 'scala', this.suolo, this.ago);
     for (let m = 0; m <= SCALA; m += 10) {
       const t = el('i', 'tacca');
@@ -55,6 +60,7 @@ export class Strumenti {
       'div',
       'strumenti',
       el('div', 'bussola', this.nastro, this.prua),
+      this.meta,
       el('div', 'velocita', this.velocita, el('span', '', 'km/h')),
       el('div', 'altezza', scala, el('div', '', this.altezza, el('span', '', 'm dal suolo'), this.verticale, this.quota)),
       el('div', 'motore', this.potenza.corpo, this.giri.corpo, this.carburante.corpo, el('div', 'vento', el('span', 'nome', 'Vento'), el('div', '', this.freccia, this.vento))),
@@ -90,11 +96,20 @@ export class Strumenti {
     const tono = vicino && scende > duro ? 'grave' : vicino && scende > perfetto ? 'attento' : '';
     if (this.corpo.dataset.discesa !== tono) this.corpo.dataset.discesa = tono;
 
+    const d = s.destinazione;
+    const p = v.adesso.posizione;
+    const verso = d ? (Math.atan2(d.x - p.x, p.z - d.z) * GRADI + 360) % 360 : 0;
+    // la bussola va da -180 a 540: si usa la copia più vicina alla prua
+    const lato = d ? ((verso - prua + 540) % 360) - 180 : 0;
+    if (this.tacca.hidden === !!d) this.tacca.hidden = this.meta.hidden = !d;
+    if (d) this.tacca.style.left = `${((prua + lato) * PER_GRADO).toFixed(1)}px`;
+
     // le cifre cambiano dodici volte al secondo: di più non si leggono
     this.daScrivere -= dt;
     if (this.daScrivere > 0) return;
     this.daScrivere = 1 / 12;
     scrivi(this.prua, `${String(Math.round(prua) % 360).padStart(3, '0')}°`);
+    if (d) scrivi(this.meta, `${lato < -40 ? '◀ ' : ''}${d.nome} · ${distanza(Math.hypot(d.x - p.x, d.z - p.z))}${lato > 40 ? ' ▶' : ''}`);
     scrivi(this.velocita, numero(l.suolo * 3.6));
     scrivi(this.altezza, numero(alto, alto < 10 ? 1 : 0));
     scrivi(this.quota, `quota ${numero(l.quota)} m`);

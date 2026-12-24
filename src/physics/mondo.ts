@@ -97,6 +97,17 @@ export class MondoFisico {
     return largo === 0 || !this.rapier.castShape(da, { x: 0, y: 0, z: 0, w: 1 }, verso, new RAPIER.Ball(largo), 0, 0.7, true, undefined, SOLO_OGGETTI, undefined, escludi);
   }
 
+  /** Quanta strada è libera da edifici andando da `da` verso `a`, da 0 a 1, con una palla di raggio `largo`. Pali e cavi non contano. */
+  via(da: Vector3, a: Vector3, largo: number): number {
+    const t = this.rapier.castShape(da, { x: 0, y: 0, z: 0, w: 1 }, a.clone().sub(da), new RAPIER.Ball(largo), 0, 1, false, RAPIER.QueryFilterFlags.ONLY_FIXED, SOLO_OGGETTI, undefined, undefined, (c) => {
+      // un elicottero parcheggiato è fermo, ma non è un edificio
+      if (c.parent()) return false;
+      const m = c.halfExtents();
+      return m ? Math.max(Math.min(m.x, m.z), Math.min(m.x, m.y), Math.min(m.y, m.z)) > 0.6 : c.radius() > 0.6;
+    });
+    return t ? t.time_of_impact : 1;
+  }
+
   /** Il disco di un rotore tocca un ostacolo fermo? */
   tocca(centro: Vector3, rotazione: { x: number; y: number; z: number; w: number }, raggio: number, escludi: RAPIER.RigidBody): boolean {
     return this.rapier.intersectionWithShape(centro, rotazione, new RAPIER.Cylinder(0.1, raggio), undefined, undefined, undefined, escludi) !== null;

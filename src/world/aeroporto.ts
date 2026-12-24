@@ -22,11 +22,16 @@ const CIFRE: Record<string, readonly (readonly [number, number, number, number])
   '6': [[0, 0, 0.8, 9], [2.2, 0, 3, 4.95], [0.8, 0, 2.2, 0.9], [0.8, 4.05, 2.2, 4.95], [0.8, 8.1, 3, 9]],
 };
 
+/** Pezzo di suolo visto dall'alto: ovest, nord, est, sud. */
+export type Riquadro = [x0: number, z0: number, x1: number, z1: number];
+
 /** Pista, rullaggi, piazzole, hangar, torre, caserma, carburante, recinzione, mezzi e aerei fermi. */
-export function aeroporto(luci: Luce[]): { terra: Cantiere; muri: Cantiere; maniche: V3[]; radar: V3 } {
+export function aeroporto(luci: Luce[]): { terra: Cantiere; muri: Cantiere; maniche: V3[]; radar: V3; asfalti: Riquadro[] } {
   const terra = new Cantiere();
   const muri = new Cantiere();
   const caso = dado(18);
+  /** Rullaggi e piazzali, per la mappa. */
+  const asfalti: Riquadro[] = [];
   const { pista } = LUOGHI;
   const [z0, z1] = [pista.z - pista.lunga / 2, pista.z + pista.lunga / 2];
   const largo = pista.larga;
@@ -87,7 +92,10 @@ export function aeroporto(luci: Luce[]): { terra: Cantiere; muri: Cantiere; mani
 
     // --- rullaggi e piazzali
     const asfalto = P.asfalto;
-    const rullo = (x0: number, za: number, x1: number, zb: number) => terra.lastra(x0, za, x1, zb, SU - 0.01, asfalto);
+    const rullo = (...r: Riquadro) => {
+      asfalti.push(r);
+      terra.lastra(...r, SU - 0.01, asfalto);
+    };
     const X = 1228;
     for (let z = z0 + 5; z < z1 - 5; z += 95) rullo(X - 9, z, X + 9, Math.min(z + 95, z1 - 5));
     for (const z of [z0 + 15, 1500, BASE.z, 2300, z1 - 15]) {
@@ -106,6 +114,7 @@ export function aeroporto(luci: Luce[]): { terra: Cantiere; muri: Cantiere; mani
 
     const cem = P.cemento;
     const piano = (x0: number, za: number, x1: number, zb: number) => {
+      asfalti.push([x0, za, x1, zb]);
       for (let x = x0; x < x1 - 0.1; x += 12) for (let z = za; z < zb - 0.1; z += 12) {
         const k = 0.93 + caso() * 0.12;
         terra.lastra(x, z, Math.min(x + 12, x1), Math.min(z + 12, zb), SU, { strato: cem.strato, rgb: [cem.rgb[0] * k, cem.rgb[1] * k, cem.rgb[2] * k] });
@@ -113,6 +122,7 @@ export function aeroporto(luci: Luce[]): { terra: Cantiere; muri: Cantiere; mani
     };
     const { lunghezza, larghezza } = CONFIG.piazzale;
     const [est, nord, sud] = [BASE.x + lunghezza / 2, BASE.z - larghezza / 2, BASE.z + larghezza / 2];
+    asfalti.push([BASE.x - lunghezza / 2, nord, est, sud]);
     piano(est, BASE.z - 22, X - 9, BASE.z + 22);
     piano(1050, nord - 13, 1178, nord);
     // sosta degli aerei grandi, a nord degli hangar
@@ -273,7 +283,7 @@ export function aeroporto(luci: Luce[]): { terra: Cantiere; muri: Cantiere; mani
     muri.scatola(0.35, 1.1, 0.35, P.giallo, { x: w, z: 2015.8 });
   });
   const radar: V3 = [1040, Y, 1782];
-  return { terra, muri, maniche: [[BASE.x - 84, Y, BASE.z + 30], [pista.x - 38, Y, 2140], [pista.x - 38, Y, 1080]], radar };
+  return { terra, muri, maniche: [[BASE.x - 84, Y, BASE.z + 30], [pista.x - 38, Y, 2140], [pista.x - 38, Y, 1080]], radar, asfalti };
 }
 
 /** Radar che gira: base ferma nel cantiere, antenna a parte. */

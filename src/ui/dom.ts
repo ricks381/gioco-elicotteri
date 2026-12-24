@@ -27,6 +27,9 @@ export function tabella(righe: [string, string][]): HTMLElement {
 export const numero = (n: number, decimali = 0): string =>
   n.toLocaleString('it-IT', { minimumFractionDigits: decimali, maximumFractionDigits: decimali });
 
+/** Distanza da leggere in un attimo: "850 m", "3,2 km". */
+export const distanza = (m: number): string => (m < 950 ? `${numero(Math.round(m / 10) * 10)} m` : `${numero(m / 1000, 1)} km`);
+
 export function testoVersione(): string {
   const v = __VERSIONE__;
   const data = new Date(v.data).toLocaleString('it-IT', { dateStyle: 'medium', timeStyle: 'short' });

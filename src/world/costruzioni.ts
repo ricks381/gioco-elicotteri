@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { CONFIG } from '../config';
 import type { MondoFisico, Ostacolo } from '../physics/mondo';
 import type { Onde } from '../physics/onde';
-import { aeroporto, antennaRadar } from './aeroporto';
+import { aeroporto, antennaRadar, type Riquadro } from './aeroporto';
 import { Aria } from './aria';
 import { Barche } from './barche';
 import type { Campo } from './campo';
@@ -49,6 +49,8 @@ export class Costruzioni {
   readonly gruppo = new THREE.Group();
   readonly ostacoli: Ostacolo[] = [];
   readonly muratura: Muratura;
+  /** Rullaggi e piazzali dell'aeroporto. */
+  readonly asfalti: readonly Riquadro[];
   private readonly luci: Luci;
   /** Dove non cresce l'erba. */
   readonly pavimenti = new Pavimenti();
@@ -71,6 +73,7 @@ export class Costruzioni {
     this.gruppo.add(this.rocce.gruppo);
     const luci: Luce[] = [];
     const a = aeroporto(luci);
+    this.asfalti = a.asfalti;
     this.zona('aeroporto-terra', a.terra, 9000, true);
     this.zona('aeroporto', a.muri, 6500);
     const i = isolotto(luci, rilievo);

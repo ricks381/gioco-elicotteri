@@ -93,7 +93,9 @@ export const FISSI = {
     LT: { tiene: 'mappaAllontana' },
     RT: { tiene: 'mappaAvvicina' },
     A: { breve: 'mappaDestinazione' },
+    X: { breve: 'mappaParti' },
     B: { breve: 'mappaChiudi' },
+    View: { breve: 'mappaChiudi' },
   }),
 } as const satisfies Record<string, Schema>;
 

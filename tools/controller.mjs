@@ -299,7 +299,7 @@ async function provaClassico() {
       s.volo.comandi.hovering = true;
     });
     await vivi(0.5);
-    await p.evaluate(() => { const s = window.__sim; const q = s.gioco.sessione.volo.adesso.posizione; s.corda({ cala: 9.5 }); s.corda({ metti: { id: 'cassa', x: q.x, z: q.z } }); });
+    await p.evaluate(() => { const s = window.__sim; const q = s.gioco.sessione.volo.adesso.posizione; s.corda({ cala: 9.5 }); s.corda({ metti: { id: 'cassa', x: q.x, z: q.z, mappa: true } }); });
     const vicina = await (async () => {
       await giu('Giu', 1);
       for (let i = 0; i < 30; i++) { await vivi(0.15); if ((await volo()).corda.vicino) return true; }
@@ -330,7 +330,7 @@ async function provaClassico() {
     verifica('B tenuto 0,8 s: sgancio di emergenza, prima no', ancora && !v.corda.carico && v.scelte.riquadro === true);
     await vivi(2);
     await ruota('Rimetti a posto gli oggetti');
-    verifica('ruota: rimette a posto gli oggetti', /posto/.test((await volo()).messaggio), (await volo()).messaggio);
+    verifica('ruota: rimette a posto gli oggetti', /loro posti/.test((await volo()).messaggio), (await volo()).messaggio);
     await premi('Destra');
     verifica('croce destra breve: verricello', (await volo()).verricello, (await volo()).messaggio);
     await vivi(1, 30);
@@ -364,8 +364,28 @@ async function provaClassico() {
     await su('View');
     await destra(0, 0);
     await vivi(0.05);
+    // la mappa: cursore, zoom, destinazione e chiusura
+    const legenda = () => p.$eval('.legenda', (x) => (x.hidden ? '' : x.textContent));
+    const mappa = () => p.$eval('.scheda-mappa b', (x) => x.textContent).catch(() => null);
+    const meta = () => p.evaluate(() => window.__sim.gioco.sessione.destinazione);
     await premi('View');
-    verifica('View breve spiega come aprire la ruota', /tieni premuto/.test((await volo()).messaggio), (await volo()).messaggio);
+    await vivi(0.2);
+    verifica('View breve apre la mappa, e A non serve dove sei già', (await mappa()) === 'Tu, Seahawk' && !/destinazione/.test(await legenda()), `${await mappa()} ${await legenda()}`);
+    await sinistra(-1, 0);
+    await vivi(0.5);
+    await sinistra(0, 0);
+    await vivi(0.1);
+    const mare = await mappa();
+    await premi('A');
+    const messa = await meta();
+    await foto('mappa');
+    verifica('mappa: la levetta muove il cursore e A mette la destinazione', mare === 'Punto sulla mappa' && messa?.x < 0 && /Togli la destinazione/.test(await legenda()), `${mare} ${JSON.stringify(messa)} ${await legenda()}`);
+    await premi('A');
+    await premi('RT', 0.5);
+    await premi('LT', 0.5);
+    await premi('B');
+    await vivi(0.1);
+    verifica('mappa: A la toglie, B chiude e il gioco riprende', (await mappa()) === null && !(await meta()) && !(await volo()).pausa && !(await p.evaluate(() => window.__sim.gioco.congelato)));
     await ruota('Assistita / Realistica');
     v = await volo();
     verifica('ruota: Realistica, con la leva del collettivo a schermo', v.scelte.modalita === 'realistica' && (v.collettivoHud || v.comandi.hovering));
@@ -434,7 +454,7 @@ async function provaSimulatore() {
     await p.addInitScript(() => { if (!localStorage.getItem('elicotteri.controller')) localStorage.setItem('elicotteri.controller', JSON.stringify({ schema: 'simulatore' })); });
     await k.b.vai('heli=ch47&pos=1170,1960&alt=25');
     await p.evaluate(() => window.__sim.imposta({ risoluzione: 0.6 }));
-    await premi('View', 0.05);
+    await premi('Su', 0.05);
     await sinistra(0, 0.7);
     await vivi(0.6);
     let v = await volo();
@@ -728,7 +748,7 @@ async function provaMezzi() {
     await dito('touchMove', [[1030, 580]]);
     await vivi(0.2);
     const colDito = (await volo()).comandi.avanti;
-    await premi('View');
+    await premi('Su');
     await p.waitForTimeout(400);
     let v = await volo();
     verifica('appena uso il controller le leve svaniscono, e il dito rimasto non comanda più', colDito > 0.05 && v.comandi.avanti === 0 && !(await visibile('.volo .hovering')) && !(await visibile('.angolo')), `${colDito} ${v.comandi.avanti}`);
@@ -899,17 +919,23 @@ async function provaMezzi() {
     const ordine = ['A', 'B', 'X', 'Y', 'LSx', 'LSy', 'RSx', 'RSy', 'LB', 'RB', 'LT', 'RT', 'Su', 'Giu', 'Sinistra', 'Destra', 'View', 'Menu', 'L3', 'R3'];
     if (PASSI) verifica('le domande sono quelle attese', PASSI.map((x) => x.voce).join() === ordine.join());
     const assi = { LSx: [3, 1], LSy: [2, 1], RSx: [1, 1], RSy: [0, 1] };
-    await p.evaluate(() => { window.__sim.gioco.inPausa = false; window.__sim.gioco.pausa(false); });
+    // il tempo lo fa andare la prova: col mondo intero, senza scheda video, un fotogramma vero dura secondi
+    const aspetta = async (cosa, i) => {
+      for (let t = 0; t < 80; t++) {
+        if (await p.evaluate(cosa, i)) return;
+        await vivi(0.05);
+      }
+      throw new Error(`mezzi: la procedura guidata è ferma a "${await p.$eval('.cattura', (x) => x.innerText).catch(() => 'niente')}"`);
+    };
     for (const voce of ordine) {
       const n = ordine.indexOf(voce);
-      await p.waitForFunction((i) => document.querySelector('.cattura[data-pronta=true] .nota')?.textContent.startsWith(`${i + 1} di`), n, { timeout: 8000 });
+      await aspetta((i) => document.querySelector('.cattura[data-pronta=true] .nota')?.textContent.startsWith(`${i + 1} di`), n);
       const cosa = assi[voce] ? { assi: { [assi[voce][0]]: assi[voce][1] } } : { tasti: { [15 - TASTI.indexOf(voce)]: 1 } };
       await k.metti(cosa);
-      await p.waitForFunction((i) => document.querySelector('.cattura progress')?.value !== i, n, { timeout: 4000 });
+      await aspetta((i) => document.querySelector('.cattura progress')?.value !== i, n);
       await k.metti(assi[voce] ? { assi: { [assi[voce][0]]: 0 } } : { tasti: { [15 - TASTI.indexOf(voce)]: 0 } });
     }
-    await p.waitForTimeout(150);
-    await p.evaluate(() => window.__sim.pausa(true));
+    await vivi(0.15);
     // B di questo controller (posto 14) chiude la pausa; poi la sua levetta sinistra in su inclina avanti
     await k.metti({ tasti: { 14: 1 } });
     await vivi(0.05);
@@ -961,6 +987,12 @@ async function provaPannelli() {
     const mira = await p.evaluate(() => ({ ...window.__sim.gioco.sessione.elicottero.impianti.mira }));
     verifica('anche con un dito si orienta il faro', mira.giro > 2 && mira.alto < -0.5, JSON.stringify(mira));
     await tocca('Fatto');
+    await tocca('Mappa');
+    // il porto, a ovest dell'aeroporto
+    await k.dito('touchStart', [[452, 296]]);
+    await k.dito('touchEnd', []);
+    await raccogli();
+    await tocca('Chiudi');
     await tocca('Telecamera');
     await raccogli();
     await tocca('Foto');

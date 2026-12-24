@@ -224,6 +224,20 @@ export const CONFIG = {
       'barile-rifugio': ['barile', 2722, -2603, 0],
     },
   },
+  /** Mappa a schermo intero. Le grandezze sono in punti dello schermo per metro di terreno. */
+  mappa: {
+    /** Appena aperta, attorno all'elicottero; e il massimo ingrandimento. */
+    apertura: 0.13,
+    massimo: 0.9,
+    /** Da quale ingrandimento si vedono gli oggetti da sollevare, e i loro nomi. */
+    oggetti: 0.1,
+    nomi: 0.4,
+    /** Col controller: velocità del cursore in punti al secondo, e dello zoom. */
+    cursore: 620,
+    zoom: 1.5,
+    /** Entro questi metri la destinazione è raggiunta. */
+    arrivo: 60,
+  },
   /** Leve a schermo e tastiera. */
   comandi: {
     /** Parte centrale della leva che non fa nulla (0,04 = 4% della corsa). */
@@ -313,6 +327,8 @@ export const CONFIG = {
     verricello: [0.75, 0.05, -0.15] as [number, number, number],
     /** Con la corda calata l'esterna si allontana: metri in più per ogni metro appeso, e quanto guarda più in basso. */
     allarga: 1.1,
+    /** Se un edificio copre l'elicottero la telecamera esterna si avvicina, ma mai a meno di questi metri. */
+    vicinissima: 9,
     segueCarico: 0.5,
     /** Secondi di ritardo dietro alla posizione e alla prua. */
     ritardo: 0.045,

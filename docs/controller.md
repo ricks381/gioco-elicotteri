@@ -108,6 +108,7 @@ Fatto il 24 dicembre 2026, tra la Fase 4 e la Fase 5.
 |---|---|
 | `src/input/azioni.ts` | `AZIONI`, l'elenco unico, e `TOCCO`, il comando con le dita di ognuna |
 | `src/input/schemi.ts` | quale tasto fa cosa: Classico, Simulatore, menu, foto, mappa, contenuto della ruota; riassegnazione con scambio |
+| `src/ui/mappa.ts` | la mappa: cursore, zoom, destinazione, partenze |
 | `src/input/lettore.ts` | legge `navigator.getGamepads()` e ignora ciò che era già premuto finché non viene rilasciato |
 | `src/input/curve.ts` | zona morta, curva progressiva, rampe di rotazione e corda |
 | `src/input/pressioni.ts` | tocco breve e "tieni premuto" sullo stesso tasto |
@@ -123,7 +124,7 @@ Fatto il 24 dicembre 2026, tra la Fase 4 e la Fase 5.
 
 ## Aggiungere una funzione nuova
 
-1. Una riga in `AZIONI`. Se l'azione era già prenotata (mappa, ora e meteo) basta togliere `futura`.
+1. Una riga in `AZIONI`. Se l'azione era già prenotata (ora e meteo) basta togliere `futura`.
 2. Il suo comando sul controller in `schemi.ts`: un tasto, oppure una voce di `RUOTA`.
 3. Il suo comando con le dita in `TOCCO`. Se è un pulsante deve avere `data-azione` con il nome dell'azione.
 4. Cosa fa, in `src/ui/azioniVolo.ts`; se a volte non si può, anche il perché.
@@ -134,7 +135,8 @@ Fatto il 24 dicembre 2026, tra la Fase 4 e la Fase 5.
 
 ## Scelte fatte dove il testo lasciava spazio
 
-- **View, tocco breve**: la mappa arriva nella Fase 7. Fino ad allora il tasto spiega come aprire la ruota.
+- **View, tocco breve**: apre la mappa, arrivata con la Fase 5 insieme al mondo di 10 km (senza, i luoghi non si trovano). View o B la chiudono.
+- **Mappa**: oltre ai comandi chiesti c'è X = "Parti da qui", che comincia un volo da terra in uno dei luoghi segnati con la H. A toglie la destinazione se il cursore è già lì sopra. La legenda in basso mostra solo ciò che si può fare in quel punto.
 - **A sgancia subito** anche in volo, come richiesto. Con le dita resta "tieni premuto mezzo secondo", perché un dito può sfiorare lo schermo per sbaglio.
 - **X tenuto, cambia elicottero**: funziona fermo a terra, come il pulsante che c'era già. Se non si può, dice perché.
 - **Croce destra tenuta** funziona anche per riaprire pale e coda.
@@ -152,7 +154,7 @@ Segnalato dall'utente il 24 dicembre 2026, prima con RT e LT, poi (con uno scree
 
 - **Certo, visto sull'iPad**: sul suo iPad ogni pulsante del controller toglie il focus alla pagina. Arriva `blur`, e `window.focus()` ripetuto per mezzo secondo non lo restituisce. Da iPadOS 26 il sistema usa il controller anche per i propri pulsanti.
 - **Certo, dal codice**: il gioco si fermava a ogni `blur`, come per una notifica.
-- **Ancora da scoprire**: se dopo il `blur` Safari passa ancora i dati del controller. Il codice pubblico di WebKit fa pensare di no (`UIGamepadProviderIOS.mm`: servono solo alla vista che ha il focus), ma lo screenshot diceva "RT 1,00", quindi forse sì.
+- **Confermato dall'utente il 24 dicembre 2026** ("va tutto bene", dopo la correzione): dopo il `blur` Safari continua a passare i dati del controller, anche se il codice pubblico di WebKit fa pensare di no (`UIGamepadProviderIOS.mm`).
 - **La regola** (`src/input/fuoco.ts`): il focus non conta, conta se il controller parla. All'istante del `blur` si fotografa lo stato del controller. Se poi cambia qualcosa, il controller parla e da lì in avanti i `blur` si ignorano. Se per un secondo (`CONFIG.controller.silenzio`) non cambia nulla è muto: pausa, spiegazione e consiglio di aprire il gioco dalla schermata Home. Se si fa risentire la pausa si toglie da sola.
 - **Con un dito sullo schermo** un `blur` resta un'interruzione immediata. L'app in secondo piano passa sempre da `visibilitychange`.
 - **Se il controller risultasse muto**: dalla pagina non c'è rimedio noto. Resta la schermata Home, dove non ci sono i pulsanti di Safari a prendersi il focus. Da provare.
@@ -161,4 +163,4 @@ Segnalato dall'utente il 24 dicembre 2026, prima con RT e LT, poi (con uno scree
 
 ## Cosa si può sapere solo sull'iPad vero
 
-Nel cloud non c'è Safari né un controller. Sono da confermare: nome e disposizione del controller Xbox, audio senza toccare lo schermo, schermo che resta acceso, B e croce senza effetti di Safari, se il controller parla ancora quando Safari perde il focus, sensazione delle curve.
+Nel cloud non c'è Safari né un controller. L'utente ha provato il suo controller Xbox e ha approvato: il gioco si comanda e non va più in pausa da solo. Non ha detto nulla di preciso su audio senza toccare lo schermo e schermo che resta acceso.

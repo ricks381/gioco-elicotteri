@@ -20,7 +20,7 @@ interface Voce {
 const volo = (nome: string, tipo: Tipo, fase: number, futura?: true): Voce => ({ nome, tipo, contesto: 'volo', fase, futura });
 const menu = (nome: string, tipo: Tipo): Voce => ({ nome, tipo, contesto: 'menu', fase: 0 });
 const foto = (nome: string, tipo: Tipo): Voce => ({ nome, tipo, contesto: 'foto', fase: 1 });
-const mappa = (nome: string, tipo: Tipo): Voce => ({ nome, tipo, contesto: 'mappa', fase: 7, futura: true });
+const mappa = (nome: string, tipo: Tipo): Voce => ({ nome, tipo, contesto: 'mappa', fase: 5 });
 
 const ELENCO = {
   // --- pilotare
@@ -70,7 +70,7 @@ const ELENCO = {
   comandi: volo('Elenco dei comandi', 'pressione', 1),
   ruota: volo('Ruota delle azioni', 'tieni', 1),
   pausa: volo('Pausa', 'pressione', 1),
-  mappa: volo('Mappa', 'pressione', 7, true),
+  mappa: volo('Mappa', 'pressione', 5),
   oraMeteo: volo('Ora e meteo', 'pressione', 6, true),
 
   // --- menu e ogni altra schermata
@@ -102,11 +102,12 @@ const ELENCO = {
   fotoScatta: foto('Scatta', 'pressione'),
   fotoEsci: foto('Esci dalle foto', 'pressione'),
 
-  // --- mappa (tasti riservati)
+  // --- mappa
   mappaCursore: mappa('Muovi il cursore', 'asse'),
   mappaAvvicina: mappa('Avvicina', 'asse'),
   mappaAllontana: mappa('Allontana', 'asse'),
   mappaDestinazione: mappa('Metti la destinazione', 'pressione'),
+  mappaParti: mappa('Parti da qui', 'pressione'),
   mappaChiudi: mappa('Chiudi la mappa', 'pressione'),
 } satisfies Record<string, Voce>;
 
@@ -162,6 +163,7 @@ export const TOCCO: Readonly<Partial<Record<IdAzione, { pulsante: string } | { g
   comandi: { pulsante: 'pausa, Comandi' },
   ruota: { pulsante: 'Motore ed elicottero' },
   pausa: { pulsante: 'Pausa' },
+  mappa: { pulsante: 'Mappa' },
 
   menuSu: { gesto: 'tocca la voce' },
   menuGiu: { gesto: 'tocca la voce' },
@@ -189,4 +191,11 @@ export const TOCCO: Readonly<Partial<Record<IdAzione, { pulsante: string } | { g
   fotoNascondi: { pulsante: 'Nascondi' },
   fotoScatta: { pulsante: 'Scatta' },
   fotoEsci: { pulsante: 'Esci' },
+
+  mappaCursore: { gesto: 'tocca un punto, trascina per spostarti' },
+  mappaAvvicina: { gesto: 'allarga due dita' },
+  mappaAllontana: { gesto: 'stringi due dita' },
+  mappaDestinazione: { pulsante: 'Metti la destinazione' },
+  mappaParti: { pulsante: 'Parti da qui' },
+  mappaChiudi: { pulsante: 'Chiudi' },
 };

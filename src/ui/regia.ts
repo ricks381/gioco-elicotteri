@@ -36,6 +36,7 @@ export class Regia {
       const { contesto } = AZIONI[a];
       if (contesto === 'menu') this.navigazione.fai(a);
       else if (contesto === 'foto') this.volo?.scattaFoto(a);
+      else if (contesto === 'mappa') this.volo?.scattaMappa(a);
       else this.volo?.scatta(a, da);
     };
     ingressi.alCollegamento = () => this.volo?.controllerTrovato();

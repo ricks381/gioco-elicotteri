@@ -12,7 +12,6 @@ import { Cinghie, type DatiImbraco } from './cinghie';
 import type { Cortile, Pezzo } from './cortile';
 import type { IdCarico } from './dati';
 import { vistoDa, type Imbraco } from './imbraco';
-import { postoIniziale } from './posti';
 import { Soccorso, type EventoSoccorso } from './soccorso';
 import { Squadra } from './squadra';
 
@@ -71,7 +70,9 @@ export class Operazioni {
   }
 
   private posa(p: Pezzo, c: Carico): void {
-    c.metti(p.posto.posizione, p.posto.posizione.y, p.posto.rotazione);
+    const { posizione, rotazione } = p.posto;
+    // al posto di partenza si appoggia a ciò che c'è davvero lì sotto: molo, strada o prato
+    c.metti(posizione, p.posto === p.inizio ? undefined : posizione.y, rotazione);
   }
 
   /** Aggiunge verricello, addetto e persona da soccorrere. */
@@ -181,7 +182,7 @@ export class Operazioni {
 
   /** Appende subito un oggetto, per cominciare già in volo con il carico. */
   appendiSubito(id: IdCarico, metri: number): void {
-    const o = this.oggetti.find((x) => x.pezzo.id === id)!;
+    const o = this.oggetti.find((x) => x.pezzo.cosa === id)!;
     this.corda.cala(Math.max(metri, CONFIG.corda.minima));
     o.carico.appendi(this.corda);
     this.attrezzo.stendi();
@@ -211,7 +212,7 @@ export class Operazioni {
 
   /** Qualche oggetto non è più dove stava all'inizio? */
   get inDisordine(): boolean {
-    return !this.corda.carico && !this.corda.presa && (this.soccorso?.spostata || this.oggetti.some((o) => o.carico.salute < 1 || o.carico.adesso.posizione.distanceTo(postoIniziale(o.pezzo.id).posizione) > 0.5));
+    return !this.corda.carico && !this.corda.presa && (this.soccorso?.spostata || this.oggetti.some((o) => o.carico.salute < 1 || o.carico.adesso.posizione.distanceTo(o.pezzo.inizio.posizione) > 0.6));
   }
 
   /** Oggetto a portata del gancio, con il punto in cui scrivere il suo nome. */

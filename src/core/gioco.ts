@@ -6,7 +6,7 @@ import { ELICOTTERI, ID_ELICOTTERI, type GruppoParti, type IdElicottero } from '
 import { Elicottero } from '../vehicles/elicottero';
 import { Cortile } from '../loads/cortile';
 import { Funi } from '../loads/funi';
-import { FILE_CARICHI, Modelli } from '../loads/modelli';
+import { Modelli } from '../loads/modelli';
 import { Campo } from '../world/campo';
 import { Cielo } from '../world/cielo';
 import { Costruzioni } from '../world/costruzioni';
@@ -85,7 +85,9 @@ export class Gioco {
   costruzioni!: Costruzioni;
   private vegetazione!: Vegetazione;
   private erba!: Erba;
-  cortile!: Cortile;
+  /** Gli oggetti da sollevare: arrivano subito dopo l'avvio, per non far aspettare la prima immagine. */
+  cortile: Cortile | null = null;
+  private inArrivo: Promise<Cortile> | null = null;
   private tempo = 0;
   private disegnato = 0;
   /** Vista dal gancio in un angolo. */
@@ -120,7 +122,7 @@ export class Gioco {
 
   async carica(avanzamento: (frazione: number) => void): Promise<void> {
     const { renderer, scena, camera } = this.motore;
-    const file = [...Object.values(ELICOTTERI).map((d) => d.file), FILE_CARICHI, ...FILE_MONDO, ...FILE_SUPERFICI.terreno, ...FILE_SUPERFICI.edifici, ...FILE_PIANTE];
+    const file = [...Object.values(ELICOTTERI).map((d) => d.file), ...FILE_MONDO, ...FILE_SUPERFICI.terreno, ...FILE_SUPERFICI.edifici, ...FILE_PIANTE];
     const pesi = file.map((f) => __PESI__[f]!);
     const letti = pesi.map(() => 0);
     const totale = pesi.reduce((a, b) => a + b, 0);
@@ -149,13 +151,12 @@ export class Gioco {
       ...ID_ELICOTTERI.map(async (id) => {
         this.elicotteri.set(id, await Elicottero.carica(id, renderer, letto(ELICOTTERI[id].file)));
       }),
-      Modelli.carica(renderer, letto(FILE_CARICHI)).then((m) => (this.cortile = new Cortile(m))),
     ]);
     this.campo = campo;
     this.costruzioni = new Costruzioni(muri, terra, campo, this.rilievo);
     campo.ostacoli.forEach((o) => this.costruzioni.pavimenti.ostacolo(o));
     this.erba = new Erba((await piante).rami, this.rilievo, terraVera, this.costruzioni.pavimenti);
-    scena.add(this.erba.mesh, this.terreno.gruppo, this.mare.mesh, campo.gruppo, this.costruzioni.gruppo, this.vegetazione.gruppo, this.cortile.gruppo);
+    scena.add(this.erba.mesh, this.terreno.gruppo, this.mare.mesh, campo.gruppo, this.costruzioni.gruppo, this.vegetazione.gruppo);
     for (const id of ID_ELICOTTERI) scena.add(this.elicotteri.get(id)!.radice);
     this.alPosto();
     this.cielo.ora(this.parametri.ora);
@@ -175,10 +176,27 @@ export class Gioco {
     }
   }
 
+  /** Scarica gli oggetti da sollevare e li mette al loro posto. Senza rete si riprova alla richiesta seguente. */
+  oggetti(): Promise<Cortile> {
+    const { renderer, scena, camera } = this.motore;
+    this.inArrivo ??= Modelli.carica(renderer, this.costruzioni.muratura.materiale)
+      .then(async (m) => {
+        const c = new Cortile(m, this.rilievo);
+        await renderer.compileAsync(c.gruppo, camera, scena);
+        scena.add(c.gruppo);
+        return (this.cortile = c);
+      })
+      .catch((e: unknown) => {
+        this.inArrivo = null;
+        throw e;
+      });
+    return this.inArrivo;
+  }
+
   /** Scarica e prepara la fisica. Si può chiamare in anticipo, così il volo parte subito. */
   prepara(): Promise<Sessione> {
-    this.preparata ??= scarica('il motore fisico', import('./sessione'))
-      .then(({ Sessione }) => Sessione.crea(this.motore, this.elicotteri, this.rilievo, [...this.campo.ostacoli, ...this.costruzioni.ostacoli], this.cortile, this.impostazioni, this.parametri.seed, this.onde))
+    this.preparata ??= Promise.all([scarica('il motore fisico', import('./sessione')), this.oggetti()])
+      .then(([{ Sessione }, cortile]) => Sessione.crea(this.motore, this.elicotteri, this.rilievo, [...this.campo.ostacoli, ...this.costruzioni.ostacoli], cortile, this.impostazioni, this.parametri.seed, this.onde))
       .then((s) => {
         void this.arruola(s);
         return s;
@@ -407,7 +425,7 @@ export class Gioco {
     this.erba.aggiorna(camera.position, vento, ora, this.cielo.sole, this.cielo.direzione, this.risoluzioneAutomatica && this.adatta.valore <= CONFIG.disegno.risoluzioneMinima ? 0.5 : 1);
     if (this.sessione) this.vegetazione.solide(this.sessione.visitatore.mondo, centro);
     Funi.guarda(camera, this.motore.renderer.domElement.height);
-    this.cortile.aggiorna(camera);
+    this.cortile?.aggiorna(camera);
     this.sessione?.operazioni.squadra?.guardataDa(camera);
   }
 

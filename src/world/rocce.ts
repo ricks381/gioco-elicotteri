@@ -53,12 +53,25 @@ function pietra(seme: number, dettaglio: number): THREE.BufferGeometry {
   return g;
 }
 
-/** Massi e scogli di roccia vera, a istanze: un disegno per luogo, più leggeri da lontano. */
+/** Fin dove arriva ogni dettaglio, in metri: pietra intera, media, semplice. */
+const FASCE = [38, 150, 3500] as const;
+
+interface Luogo {
+  livelli: { mesh: THREE.Mesh; g: THREE.InstancedBufferGeometry; posto: THREE.InstancedBufferAttribute; forma: THREE.InstancedBufferAttribute }[];
+  posto: Float32Array;
+  forma: Float32Array;
+  centro: THREE.Vector3;
+  raggio: number;
+  /** Da dove si guardava quando le pietre sono state divise. */
+  da: THREE.Vector3;
+}
+
+/** Massi e scogli di roccia vera, a istanze: ogni pietra è dettagliata solo se è vicina. */
 export class Rocce {
   readonly gruppo = new THREE.Group();
   private readonly materiale: THREE.MeshStandardNodeMaterial;
-  private readonly forme = [pietra(5, 3), pietra(5, 1)] as const;
-  private readonly luoghi: { vicino: THREE.Mesh; lontano: THREE.Mesh; centro: THREE.Vector3; raggio: number }[] = [];
+  private readonly forme = [pietra(5, 3), pietra(5, 2), pietra(5, 1)] as const;
+  private readonly luoghi: Luogo[] = [];
 
   constructor({ colore }: Superfici) {
     const m = new THREE.MeshStandardNodeMaterial({ name: 'rocce', roughness: 0.92 });
@@ -107,29 +120,50 @@ export class Rocce {
     });
     const sfera = scatola.getBoundingSphere(new THREE.Sphere());
     sfera.radius += 4;
-    const [p, f] = [new THREE.InstancedBufferAttribute(posto, 4), new THREE.InstancedBufferAttribute(forma, 4)];
-    const crea = (forma_: THREE.BufferGeometry) => {
+    const livelli = this.forme.map((pezzo) => {
       const g = new THREE.InstancedBufferGeometry();
-      g.setAttribute('position', forma_.getAttribute('position'));
-      g.setAttribute('normal', forma_.getAttribute('normal'));
+      const [p, f] = [new THREE.InstancedBufferAttribute(posto.slice(), 4), new THREE.InstancedBufferAttribute(forma.slice(), 4)];
+      g.setAttribute('position', pezzo.getAttribute('position'));
+      g.setAttribute('normal', pezzo.getAttribute('normal'));
       g.setAttribute('posto', p);
       g.setAttribute('forma', f);
       g.instanceCount = massi.length;
       g.boundingSphere = sfera;
-      const o = new THREE.Mesh(g, this.materiale);
-      o.name = `rocce-${nome}`;
-      o.receiveShadow = true;
-      this.gruppo.add(o);
-      return o;
-    };
-    this.luoghi.push({ vicino: crea(this.forme[0]), lontano: crea(this.forme[1]), centro: sfera.center, raggio: sfera.radius });
+      const mesh = new THREE.Mesh(g, this.materiale);
+      mesh.name = `rocce-${nome}`;
+      mesh.receiveShadow = true;
+      this.gruppo.add(mesh);
+      return { mesh, g, posto: p, forma: f };
+    });
+    this.luoghi.push({ livelli, posto, forma, centro: sfera.center, raggio: sfera.radius, da: new THREE.Vector3(Infinity, 0, 0) });
   }
 
   aggiorna(camera: THREE.Vector3): void {
     for (const l of this.luoghi) {
-      const d = camera.distanceTo(l.centro) - l.raggio;
-      l.vicino.visible = d < 110;
-      l.lontano.visible = !l.vicino.visible && d < 3500;
+      const via = camera.distanceTo(l.centro) - l.raggio;
+      if (via > FASCE[2]) {
+        for (const { mesh } of l.livelli) mesh.visible = false;
+        continue;
+      }
+      // da lontano basta guardare ogni tanto; da vicino ogni pochi metri
+      if (camera.distanceTo(l.da) < Math.max(4, via * 0.2)) continue;
+      l.da.copy(camera);
+      const quante = [0, 0, 0];
+      for (let i = 0; i < l.posto.length; i += 4) {
+        const d = Math.hypot(l.posto[i]! - camera.x, l.posto[i + 1]! - camera.y, l.posto[i + 2]! - camera.z);
+        const k = d < FASCE[0] ? 0 : d < FASCE[1] ? 1 : 2;
+        const v = l.livelli[k]!;
+        const n = quante[k]!++ * 4;
+        for (let j = 0; j < 4; j++) {
+          v.posto.array[n + j] = l.posto[i + j]!;
+          v.forma.array[n + j] = l.forma[i + j]!;
+        }
+      }
+      l.livelli.forEach((v, k) => {
+        v.g.instanceCount = quante[k]!;
+        v.mesh.visible = quante[k]! > 0;
+        if (v.mesh.visible) v.posto.needsUpdate = v.forma.needsUpdate = true;
+      });
     }
   }
 }

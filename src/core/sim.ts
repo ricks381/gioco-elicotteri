@@ -101,7 +101,7 @@ export function creaSim(gioco: Gioco) {
       if (faro !== undefined) e.impianti.faro = faro;
     },
     /** Corda e carichi del volo in corso: `verricello` = portellone aperto e addetto già alla soglia; `cala` metri subito, `muovi` tiene premuto (1 cala, -1 recupera), `appendi` un oggetto già in volo, `metti` un oggetto in un punto. */
-    corda: (c: { verricello?: boolean; cala?: number; muovi?: number; aggancia?: boolean; sgancia?: boolean; appendi?: IdCarico; metti?: { id: IdCarico; x: number; z: number; prua?: number; mappa?: boolean } }) => {
+    corda: (c: { verricello?: boolean; cala?: number; muovi?: number; aggancia?: boolean; sgancia?: boolean; appendi?: IdCarico; metti?: { id: string; x: number; z: number; prua?: number; mappa?: boolean } }) => {
       const o = gioco.sessione!.operazioni;
       if (c.metti) o.oggetti.find((k) => k.pezzo.id === c.metti!.id)!.carico.metti(suMappa(c.metti), undefined, c.metti.prua ?? 0);
       if (c.verricello) {

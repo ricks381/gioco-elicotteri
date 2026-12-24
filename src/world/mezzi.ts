@@ -58,6 +58,12 @@ export function utilitaria(c: Cantiere, col: Pasta): void {
   fanali(c, 0.55, 0.62, -1.75, 1.78, 0.26, 0.16);
 }
 
+/** Targa bianca, davanti o dietro. */
+function targa(c: Cantiere, y: number, z: number): void {
+  c.scatola(0.5, 0.11, 0.02, P.bianco, { y, z, senza: '' });
+  c.scatola(0.36, 0.055, 0.026, P.scuro, { y: y + 0.028, z, senza: '' });
+}
+
 export function furgone(c: Cantiere, col: Pasta): void {
   guscio(c, [[-2.65, 0.4, 0.8, 0.86, 0.8], [-2.55, 0.3, 1.02, 0.97, 0.9], [-1.85, 0.26, 1.28, 1, 0.94], [-1.15, 0.26, 2.2, 1, 0.86], [-0.8, 0.26, 2.42, 1, 0.88], [2.5, 0.26, 2.45, 1, 0.88], [2.64, 0.34, 2.36, 0.97, 0.84]], (i, t) => (i === 2 && t > 0.09 && t < 0.41 ? P.vetro : col), 0.3);
   for (const k of [-1, 1]) {
@@ -70,6 +76,26 @@ export function furgone(c: Cantiere, col: Pasta): void {
   fanali(c, 0.72, 0.78, -2.6, 2.63, 0.3, 0.2);
   c.scatola(1.9, 0.2, 0.12, P.scuro, { y: 0.36, z: -2.62, senza: '' });
   c.scatola(1.9, 0.18, 0.1, P.scuro, { y: 0.36, z: 2.66, senza: '' });
+  // muso: mascherina, tergicristalli, targa
+  c.storto([0, 0.74, -2.645], [-0.05, 0, 0], () => {
+    for (let i = 0; i < 4; i++) c.scatola(1, 0.045, 0.03, P.scuro, { y: i * 0.075 - 0.12, senza: '' });
+  });
+  targa(c, 0.43, -2.685);
+  // porte posteriori: finestrini, fessure, cerniere, maniglia, luci alte
+  for (const k of [-1, 1]) {
+    c.scatola(0.62, 0.55, 0.03, P.vetro, { x: k * 0.42, y: 1.48, z: 2.635, senza: '' });
+    c.scatola(0.02, 1.72, 0.02, P.scuro, { x: k * 0.86, y: 0.5, z: 2.625, senza: '' });
+    for (const y of [0.75, 1.35, 1.95]) c.scatola(0.09, 0.07, 0.04, P.scuro, { x: k * 0.88, y, z: 2.62, senza: '' });
+    c.scatola(0.05, 0.16, 0.05, P.scuro, { x: k * 0.98, y: 1.02, z: -0.5, senza: '' });
+    c.scatola(0.05, 0.06, 0.18, P.scuro, { x: k * 0.985, y: 1.02, z: -0.2, senza: '' });
+    c.scatola(0.03, 0.12, 4.4, P.scuro, { x: k * 1, y: 0.62, z: 0.05, senza: '' });
+  }
+  c.scatola(0.02, 1.86, 0.02, P.scuro, { y: 0.46, z: 2.635, senza: '' });
+  c.scatola(0.16, 0.05, 0.05, P.scuro, { x: 0.13, y: 1.14, z: 2.645, senza: '' });
+  c.scatola(0.4, 0.05, 0.03, STOP, { y: 2.3, z: 2.62, senza: '' });
+  targa(c, 0.72, 2.65);
+  // nervature del tetto
+  for (let i = 0; i < 6; i++) c.scatola(1.3, 0.02, 0.09, col, { y: 2.435, z: -0.35 + i * 0.5 });
 }
 
 export function autobus(c: Cantiere, col: Pasta, fascia: Pasta): void {
@@ -83,6 +109,18 @@ export function autobus(c: Cantiere, col: Pasta, fascia: Pasta): void {
   c.scatola(1.7, 0.28, 0.04, P.scuro, { y: 2.74, z: -5.97, senza: '' });
   c.scatola(1.9, 0.9, 0.04, P.vetro, { y: 1.65, z: 5.95, senza: '' });
   c.scatola(1.8, 0.22, 2.4, P.grigio, { y: 3.08, z: 0.6 });
+  // ante delle porte, paraurti, griglia del motore, tergicristalli, luci laterali
+  for (const z of [-5.25, 0.4]) {
+    c.scatola(0.045, 2.1, 0.04, P.scuro, { x: 1.255, y: 0.45, z, senza: '' });
+    c.scatola(0.046, 0.06, 1.12, fascia, { x: 1.25, y: 2.55, z, senza: '' });
+  }
+  c.scatola(2.46, 0.26, 0.14, P.scuro, { y: 0.36, z: -5.98, senza: '' });
+  c.scatola(2.46, 0.26, 0.14, P.scuro, { y: 0.38, z: 5.95, senza: '' });
+  for (let i = 0; i < 6; i++) c.scatola(1.3, 0.05, 0.03, P.scuro, { y: 0.92 + i * 0.09, z: 5.965, senza: '' });
+  for (const x of [-0.55, 0.45]) c.storto([x, 1.42, -6.03], [0, 0, 0.9], () => c.scatola(0.025, 0.72, 0.02, P.scuro, { senza: '' }));
+  for (const k of [-1, 1]) for (const z of [-2.4, 0, 4.4]) c.scatola(0.03, 0.06, 0.14, pasta('luce', '#8a4a08'), { x: k * 1.262, y: 0.78, z, senza: '' });
+  targa(c, 0.6, -6.055);
+  targa(c, 0.66, 6.03);
   ruote(c, 0.48, 0.3, coppie(1.1, -3.5, 2.9));
   fanali(c, 0.92, 0.72, -6.0, 5.97, 0.34, 0.2);
 }
@@ -280,22 +318,55 @@ export function vela(c: Cantiere, col: Pasta): void {
 }
 
 /** Gommone da soccorso: tubolare a ferro di cavallo, console e motori. */
+/** Gommone a chiglia rigida, da soccorso: tubolare grande, posto di guida al centro, due motori. */
 export function gommone(c: Cantiere, col: Pasta): void {
-  const [l, w, r] = [3.4, 1.12, 0.3];
-  const punti: V3[] = [];
-  for (let i = 0; i <= 5; i++) punti.push([w, 0.42, l - (i / 5) * (l * 1.35)]);
-  for (let i = 1; i < 10; i++) {
-    const t = (i / 10) * Math.PI;
-    punti.push([Math.cos(t) * w, 0.42 + Math.sin(t) * 0.22, -l * 0.35 - Math.sin(t) * (l * 0.62)]);
+  const w = 1.12;
+  // il tubolare gira da poppa a prua e torna, si alza davanti e finisce a cono dietro
+  const giro: V3[] = [[w, 0.5, 3.42], [w, 0.48, 3.1], [w, 0.46, 2.3], [w, 0.46, 1.2], [w, 0.47, 0.1], [w, 0.5, -0.8]];
+  for (let i = 1; i < 14; i++) {
+    const t = (i / 14) * Math.PI;
+    giro.push([Math.cos(t) * w, 0.5 + Math.sin(t) * 0.24, -0.8 - Math.sin(t) * 2.2]);
   }
-  for (let i = 5; i >= 0; i--) punti.push([-w, 0.42, l - (i / 5) * (l * 1.35)]);
-  for (let i = 0; i < punti.length - 1; i++) c.tubo(punti[i]!, punti[i + 1]!, r, i % 6 === 5 ? P.scuro : col, 12, r, i === 0 || i === punti.length - 2);
-  guscio(c, [[-3.05, 0.4, 0.5, 0.08, 0.1], [-2.2, 0.12, 0.42, 0.55, 0.8], [-0.8, 0.02, 0.36, 0.82, 0.98], [3.25, 0, 0.36, 0.85, 0.98]], P.grigio, 0.6, 12);
-  c.scatola(0.8, 0.95, 0.65, P.bianco, { y: 0.35, z: 0.4 });
-  c.storto([0, 1.3, 0.15], [-0.4, 0, 0], () => c.scatola(0.7, 0.4, 0.03, P.vetro, { senza: '' }));
-  c.scatola(0.75, 0.45, 1, P.scuro, { y: 0.35, z: 1.5 });
-  for (const x of [-0.42, 0.42]) c.in({ x }, () => guscio(c, [[3.25, 0.75, 1.3, 0.16, 0.16], [3.4, 0.68, 1.42, 0.2, 0.2], [3.9, 0.7, 1.4, 0.19, 0.17], [4, 0.85, 1.25, 0.12, 0.12]], P.scuro, 0.5, 10));
-  c.tubo([-0.75, 0.7, 2.6], [-0.75, 1.95, 2.8], 0.03, P.acciaio, 6);
-  c.tubo([0.75, 0.7, 2.6], [0.75, 1.95, 2.8], 0.03, P.acciaio, 6);
-  c.tubo([-0.75, 1.95, 2.8], [0.75, 1.95, 2.8], 0.03, P.acciaio, 6);
+  for (let i = 5; i >= 0; i--) giro.push([-w, giro[i]![1], giro[i]![2]]);
+  const ultimo = giro.length - 1;
+  c.condotto(giro, (i) => (i === 0 || i === ultimo ? 0.1 : 0.29), (i) => (i === 0 || i === ultimo - 1 || i === 9 || i === ultimo - 10 ? P.scuro : col), 14);
+  // bottaccio e cima di salvataggio lungo il fianco
+  const fuori = (r: number, y: number) => giro.slice(1, -1).map(([x, q, z]): V3 => {
+    const avanti = Math.min(0, z + 0.8);
+    const l = Math.hypot(x, avanti) || 1;
+    return [x + (x / l) * r, q + y, z + (avanti / l) * r];
+  });
+  c.condotto(fuori(0.3, -0.03), 0.035, P.scuro, 6);
+  c.condotto(fuori(0.262, 0.17).flatMap((p, i, tutti): V3[] => {
+    const q = tutti[i + 1];
+    return q ? [p, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2 - 0.02, (p[2] + q[2]) / 2]] : [p];
+  }), 0.011, P.bianco, 5);
+  guscio(c, [[-2.75, 0.42, 0.52, 0.06, 0.1], [-2.1, 0.16, 0.42, 0.4, 0.8], [-0.8, 0.03, 0.34, 0.5, 0.98], [3.15, 0, 0.34, 0.55, 0.98]], (_, t) => (inAlto(t) ? P.gomma : P.grigio), 0.6, 16);
+  // posto di guida: consolle, parabrezza, volante, sedile
+  guscio(c, [[-0.02, 0.32, 0.92, 0.34, 0.3], [0.12, 0.32, 1.16, 0.38, 0.34], [0.5, 0.32, 1.2, 0.39, 0.36], [0.66, 0.32, 1.02, 0.39, 0.36]], P.bianco, 0.3);
+  c.storto([0, 1.16, 0.2], [0.42, 0, 0], () => {
+    c.scatola(0.66, 0.36, 0.015, P.vetro, { senza: '' });
+    for (const x of [-0.34, 0.34]) c.scatola(0.025, 0.38, 0.03, P.acciaio, { x, senza: '' });
+  });
+  c.storto([0, 1.08, 0.74], [-0.5, 0, 0], () => {
+    const ruota = Array.from({ length: 15 }, (_, i): V3 => [Math.cos((i / 14) * 2 * Math.PI) * 0.17, Math.sin((i / 14) * 2 * Math.PI) * 0.17, 0]);
+    c.condotto(ruota, 0.014, P.scuro, 6);
+    c.scatola(0.32, 0.03, 0.02, P.scuro, { y: -0.015 });
+  });
+  c.scatola(0.62, 0.02, 0.3, P.scuro, { y: 1.19, z: 0.38 });
+  guscio(c, [[1.3, 0.32, 0.78, 0.33, 0.33], [1.36, 0.32, 0.86, 0.36, 0.36], [2.02, 0.32, 0.86, 0.36, 0.36], [2.08, 0.32, 0.8, 0.33, 0.33]], (_, t) => (inAlto(t) ? P.scuro : P.bianco), 0.35);
+  guscio(c, [[2.0, 0.84, 1.24, 0.34, 0.32], [2.1, 0.84, 1.28, 0.35, 0.32]], P.scuro, 0.4);
+  // specchio di poppa e motori con piede ed elica
+  c.scatola(1.62, 0.62, 0.09, P.bianco, { y: 0.12, z: 3.16, senza: '' });
+  for (const x of [-0.42, 0.42]) c.in({ x }, () => {
+    guscio(c, [[3.24, 0.82, 1.22, 0.13, 0.12], [3.32, 0.72, 1.36, 0.18, 0.16], [3.7, 0.7, 1.4, 0.19, 0.17], [3.86, 0.76, 1.3, 0.15, 0.13]], (_, t) => (t < 0.05 || t > 0.95 || (t > 0.45 && t < 0.55) ? P.grigio : P.scuro), 0.5, 12);
+    guscio(c, [[3.34, 0.12, 0.74, 0.03, 0.08], [3.44, 0.02, 0.74, 0.05, 0.1], [3.66, 0.02, 0.74, 0.05, 0.1], [3.76, 0.14, 0.74, 0.02, 0.07]], P.scuro, 0.7, 10);
+    c.tubo([0, 0.14, 3.36], [0, 0.14, 3.8], 0.05, P.scuro, 8, 0.035, true);
+    for (let i = 0; i < 3; i++) c.storto([0, 0.14, 3.79], [0, 0.5, (i * 2 * Math.PI) / 3], () => c.scatola(0.06, 0.13, 0.012, P.acciaio, { senza: '' }));
+  });
+  // roll-bar con fanale e antenna
+  const arco = (x: number, dy = 0): V3 => [x, 1.95 + dy, 2.86];
+  c.condotto([[-0.82, 0.62, 2.62], [-0.8, 1.72, 2.82], [-0.72, 1.9, 2.85], arco(-0.55), arco(0.55), [0.72, 1.9, 2.85], [0.8, 1.72, 2.82], [0.82, 0.62, 2.62]], 0.032, P.acciaio, 8);
+  c.tubo([0, 1.95, 2.86], [0, 2.12, 2.86], 0.05, P.lampada, 8, 0.045, true);
+  c.tubo([0.4, 1.95, 2.86], [0.46, 3.1, 3], 0.009, P.bianco, 4, 0.004);
 }

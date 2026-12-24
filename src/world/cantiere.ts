@@ -198,6 +198,28 @@ export class Cantiere {
     }
   }
 
+  /** Tubo che segue una linea curva, senza spacchi nelle pieghe. `r` = raggio in ogni punto, da solo o uguale per tutti. */
+  condotto(punti: readonly V3[], r: number | ((i: number) => number), c: Pasta | ((tratto: number, punto: number) => Pasta), spicchi = 10): void {
+    const v = punti.map((p) => new THREE.Vector3(...p));
+    const raggio = typeof r === 'number' ? () => r : r;
+    const u = new THREE.Vector3();
+    const anelli = v.map((p, i) => {
+      const asse = v[Math.min(i + 1, v.length - 1)]!.clone().sub(v[Math.max(i - 1, 0)]!).normalize();
+      // il verso di partenza si porta dietro da un anello all'altro: il tubo non si attorciglia
+      if (!i) u.set(0, 1, 0).cross(asse).normalize();
+      u.addScaledVector(asse, -u.dot(asse)).normalize();
+      const w = asse.clone().cross(u);
+      return Array.from({ length: spicchi }, (_, j): V3 => {
+        const t = (j / spicchi) * 2 * Math.PI;
+        return p.clone().addScaledVector(u, Math.cos(t) * raggio(i)).addScaledVector(w, Math.sin(t) * raggio(i)).toArray() as unknown as V3;
+      });
+    });
+    this.loft(anelli, c);
+    const colore = typeof c === 'function' ? c : () => c;
+    this.faccia([...anelli[0]!].reverse(), colore(0, 0));
+    this.faccia(anelli.at(-1)!, colore(v.length - 2, 0));
+  }
+
   /** Tetto a due falde con il colmo lungo x; `sporge` = gronda. Chiude anche i due timpani. */
   capanna(l: number, p: number, alto: number, sporge: number, tetto: Pasta, muro: Pasta, spesso = 0.18): void {
     const [x, z] = [l / 2 + sporge, p / 2 + sporge];

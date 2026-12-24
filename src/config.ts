@@ -185,12 +185,15 @@ export const CONFIG = {
     /** Entro quanti metri si usa il modello completo; più lontano, quello leggero; oltre la seconda distanza, quello minimo. */
     dettaglio: 26,
     lontano: 240,
-    /** Dove si trovano all'inizio, sul lato est del piazzale: metri a est, metri a sud, prua in gradi. */
+    /** Oltre questi metri non si disegnano proprio. */
+    invisibili: 1400,
+    /** Quelli sul lato est del piazzale di casa: metri a est e a sud del suo centro, prua in gradi. */
     posti: {
       barile: [33, 24, 0],
       cassa: [33, 15, 12],
       rete: [33, 5, 0],
       tronchi: [34, -7, 74],
+      aereo: [37, -26, 250],
       auto: [45, 23, 200],
       fuoristrada: [46, 11, 188],
       masso: [45, -1, 40],
@@ -198,6 +201,27 @@ export const CONFIG = {
       camion: [60, 20, 182],
       containerPieno: [62, 2, 4],
       caccia: [62, -24, 236],
+    },
+    /** Quelli sparsi per la mappa: cosa, x, z (metri dal centro della mappa) e prua. Il nome serve a ritrovarli nei salvataggi. */
+    sparsi: {
+      'gommone-porto': ['gommone', -531, 986, 24],
+      'rete-porto': ['rete', -521, 1001, 0],
+      'barile-porto': ['barile', -517, 996, 0],
+      'container-porto': ['container', -526, 936, 0],
+      'containerPieno-porto': ['containerPieno', -517, 936, 0],
+      'cassa-faro': ['cassa', -2808, -377, 15],
+      'barile-faro': ['barile', -2812, -373, 0],
+      'gommone-faro': ['gommone', -2806, -428, 75],
+      'autobus-paese': ['autobus', 308, -719, 90],
+      'furgone-paese': ['furgone', 319, -690, 200],
+      'auto-paese': ['auto', 312, -688, 185],
+      'tronchi-bosco': ['tronchi', 1680, -640, 78],
+      'tronchi-segheria': ['tronchi', 1690, -630, 96],
+      'fuoristrada-deserto': ['fuoristrada', 3526, 3226, 130],
+      'camion-deserto': ['camion', 3444, 3240, 62],
+      'barile-deserto': ['barile', 3551, 3243, 0],
+      'masso-montagna': ['masso', 2737, -2594, 20],
+      'barile-rifugio': ['barile', 2722, -2603, 0],
     },
   },
   /** Leve a schermo e tastiera. */

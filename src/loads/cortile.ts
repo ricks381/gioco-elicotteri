@@ -1,10 +1,11 @@
 import * as THREE from 'three/webgpu';
 import { CONFIG } from '../config';
 import { Cinghie } from './cinghie';
-import { CARICHI, ID_CARICHI, type IdCarico } from './dati';
+import type { Rilievo } from '../world/rilievo';
+import { CARICHI, type IdCarico } from './dati';
 import { Funi } from './funi';
 import { Insieme, type Modelli } from './modelli';
-import { caricaPosti, postoIniziale, salvaPosti, type Posto } from './posti';
+import { caricaPosti, OGGETTI, postoIniziale, salvaPosti, type Oggetto, type Posto } from './posti';
 
 /** Un oggetto del piazzale: dove sta, le sue cinghie e come si disegna. */
 export class Pezzo extends Cinghie {
@@ -14,17 +15,23 @@ export class Pezzo extends Cinghie {
   private readonly livelli: THREE.Mesh[];
   private contorno: THREE.Mesh | null = null;
 
-  constructor(readonly id: IdCarico, private readonly modelli: Modelli, posto: Posto) {
-    super(CARICHI[id], posto);
-    this.livelli = [modelli.mesh(id, 0), modelli.mesh(id, 1)];
+  readonly id: string;
+  readonly cosa: IdCarico;
+
+  /** `inizio` = dove sta all'inizio e dove torna riordinando. */
+  constructor(dati: Oggetto, private readonly modelli: Modelli, readonly inizio: Posto, posto: Posto | null) {
+    super(CARICHI[dati.cosa], posto ?? inizio);
+    this.id = dati.id;
+    this.cosa = dati.cosa;
+    this.livelli = [modelli.mesh(dati.cosa, 0), modelli.mesh(dati.cosa, 1)];
     this.gruppo.add(...this.livelli);
-    this.gruppo.name = id;
+    this.gruppo.name = dati.id;
     this.disponi(0);
   }
 
   /** Accende il contorno giallo. */
   segnala(si: boolean): void {
-    if (si && !this.contorno) this.gruppo.add((this.contorno = this.modelli.contorno(this.modelli.geometria(this.id, 1))));
+    if (si && !this.contorno) this.gruppo.add((this.contorno = this.modelli.contorno(this.modelli.geometria(this.cosa, 1))));
     if (this.contorno) this.contorno.visible = si;
   }
 
@@ -38,29 +45,34 @@ export class Pezzo extends Cinghie {
 export class Cortile {
   readonly gruppo = new THREE.Group();
   readonly pezzi: readonly Pezzo[];
-  private readonly insiemi: [Insieme, Insieme];
-  private readonly ferme = new Funi(24_000);
+  /** Per ogni materiale: i pezzi, e i loro disegni d'insieme leggero e minimo. */
+  private readonly insiemi: { pezzi: Pezzo[]; livelli: [Insieme, Insieme] }[];
+  private readonly ferme = new Funi(32_000);
+  private readonly conCinghie = new Set<Pezzo>();
   private daRifare = true;
   private readonly vicini = new Set<Pezzo>();
 
-  constructor(readonly modelli: Modelli) {
+  constructor(readonly modelli: Modelli, rilievo: Rilievo) {
     const posti = caricaPosti();
-    this.pezzi = ID_CARICHI.map((id) => new Pezzo(id, modelli, posti.get(id)!));
-    this.insiemi = [new Insieme(modelli, ID_CARICHI, 1), new Insieme(modelli, ID_CARICHI, 2)];
-    this.gruppo.add(this.ferme.mesh, ...this.insiemi.map((i) => i.mesh), ...this.pezzi.map((p) => p.gruppo));
+    this.pezzi = OGGETTI.map((o) => new Pezzo(o, modelli, postoIniziale(o, rilievo), posti.get(o.id)!));
+    const materiali = [...new Set(this.pezzi.map((p) => modelli.materialeDi(p.cosa)))];
+    this.insiemi = materiali.map((m) => {
+      const pezzi = this.pezzi.filter((p) => modelli.materialeDi(p.cosa) === m);
+      const nomi = pezzi.map((p) => p.cosa);
+      return { pezzi, livelli: [new Insieme(modelli, nomi, 1), new Insieme(modelli, nomi, 2)] };
+    });
+    this.gruppo.add(this.ferme.mesh, ...this.insiemi.flatMap((i) => i.livelli.map((l) => l.mesh)), ...this.pezzi.map((p) => p.gruppo));
     this.pezzi.forEach((p) => this.posato(p));
-  }
-
-  pezzo(id: IdCarico): Pezzo {
-    return this.pezzi.find((p) => p.id === id)!;
   }
 
   /** L'oggetto si è fermato qui: entra nel disegno d'insieme. */
   posato(p: Pezzo): void {
     p.vivo = false;
     const m = p.matrice();
-    const i = this.pezzi.indexOf(p);
-    for (const s of this.insiemi) s.poni(i, m);
+    for (const { pezzi, livelli } of this.insiemi) {
+      const i = pezzi.indexOf(p);
+      if (i >= 0) for (const l of livelli) l.poni(i, m);
+    }
     this.daRifare = true;
   }
 
@@ -71,7 +83,7 @@ export class Cortile {
   }
 
   aCasa(p: Pezzo): void {
-    p.posto = postoIniziale(p.id);
+    p.posto = p.inizio;
     p.imbraco.posa();
     this.posato(p);
   }
@@ -90,25 +102,32 @@ export class Cortile {
   aggiorna(camera: THREE.PerspectiveCamera): void {
     const zoom = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / Math.tan(THREE.MathUtils.degToRad(CONFIG.disegno.campoVisivo / 2));
     const c = CONFIG.carichi;
-    let vicinissimo = Infinity;
-    this.pezzi.forEach((p, i) => {
-      const d = camera.position.distanceTo(p.posto.posizione) * zoom;
-      const vicino = d < c.dettaglio * (this.vicini.has(p) ? 1.08 : 1);
-      if (vicino) this.vicini.add(p);
-      else this.vicini.delete(p);
-      p.gruppo.position.copy(p.posto.posizione);
-      p.gruppo.quaternion.copy(p.posto.rotazione);
-      p.disponi(vicino ? 0 : p.vivo ? 1 : 2);
-      const insieme = !vicino && !p.vivo;
-      for (const s of this.insiemi) s.mostra(i, insieme);
-      if (insieme) vicinissimo = Math.min(vicinissimo, d);
-    });
-    this.insiemi[0].mesh.visible = vicinissimo < c.lontano;
-    this.insiemi[1].mesh.visible = !this.insiemi[0].mesh.visible && vicinissimo < Infinity;
+    for (const { pezzi, livelli } of this.insiemi) {
+      pezzi.forEach((p, i) => {
+        const d = camera.position.distanceTo(p.posto.posizione) * zoom;
+        // chi è appena entrato in una fascia ci resta un po' più a lungo: niente andirivieni sul confine
+        const vicino = d < c.dettaglio * (this.vicini.has(p) ? 1.08 : 1);
+        if (vicino) this.vicini.add(p);
+        else this.vicini.delete(p);
+        const cinghie = d < c.lontano * (this.conCinghie.has(p) ? 1.1 : 1);
+        if (cinghie !== this.conCinghie.has(p)) {
+          if (cinghie) this.conCinghie.add(p);
+          else this.conCinghie.delete(p);
+          this.daRifare = true;
+        }
+        p.gruppo.visible = d < c.invisibili;
+        p.gruppo.position.copy(p.posto.posizione);
+        p.gruppo.quaternion.copy(p.posto.rotazione);
+        p.disponi(vicino ? 0 : p.vivo ? 1 : 2);
+        const insieme = !vicino && !p.vivo;
+        livelli[0].mostra(i, insieme && cinghie);
+        livelli[1].mostra(i, insieme && !cinghie && d < c.invisibili);
+      });
+    }
     if (this.daRifare) {
       this.daRifare = false;
       this.ferme.inizia();
-      for (const p of this.pezzi) if (!p.vivo) for (const l of p.linee(1)) this.ferme.stendi(l);
+      for (const p of this.conCinghie) if (!p.vivo) for (const l of p.linee(1)) this.ferme.stendi(l);
       this.ferme.finisci();
     }
   }

@@ -143,7 +143,7 @@ export class AzioniVolo {
       perche: (s) => (s.operazioni.corda.carico || s.operazioni.corda.presa ? 'Prima sgancia il carico' : s.operazioni.inDisordine ? null : 'È già tutto al suo posto'),
       fai: (s) => {
         s.operazioni.riordina();
-        this.dico('Gli oggetti sono tornati al loro posto, a est del piazzale', 'bene');
+        this.dico('Gli oggetti sono tornati ai loro posti', 'bene');
       },
     },
 

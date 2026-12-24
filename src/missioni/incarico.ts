@@ -20,6 +20,9 @@ interface Punto {
 
 export type EventoIncarico = EventoMissione | { tipo: 'ripresa' } | { tipo: 'esito'; voto: Voto; primato: { stelle: boolean; tempo: boolean } };
 
+/** Manca qualcosa che si scarica: si resta dove si è, e si può riprovare. */
+export class SenzaRete extends Error {}
+
 /** Si guarda come va la missione tante volte al secondo: di più non serve. */
 const OGNI = 1 / 30;
 
@@ -56,7 +59,7 @@ export class Incarico implements Incaricato {
     const s = await gioco.prepara();
     if (missione.naufraghi) {
       await gioco.arruola(s);
-      if (!s.operazioni.soccorso) throw new Error('Non riesco a scaricare le persone da soccorrere. Controlla la rete e riprova.');
+      if (!s.operazioni.soccorso) throw new SenzaRete('Non riesco a scaricare le persone da soccorrere: controlla la rete e riprova');
     }
     gioco.incarico?.chiudi();
     const i = new Incarico(gioco, s, missione);
@@ -128,6 +131,8 @@ export class Incarico implements Incaricato {
   }
 
   ripresa(): void {
+    // un colpo dopo l'arrivo non cancella ciò che si è fatto
+    if (this.partita.finita) return this.voto ? undefined : this.esito();
     this.riprendi();
   }
 
@@ -161,6 +166,7 @@ export class Incarico implements Incaricato {
   }
 
   private esito(): void {
+    this.respiro = 0;
     const { partita, missione: m } = this;
     this.voto = vota(m, partita.misure);
     const primato = segna(m.id, m.lezione ? 3 : this.voto.stelle, partita.misure.tempo);

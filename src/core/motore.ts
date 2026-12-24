@@ -13,7 +13,7 @@ export interface Motore {
   inquadra(): void;
   risoluzione(fattore: number): void;
   /** Sposta verso destra il centro dell'immagine, in punti: lascia posto alla scheda a sinistra. */
-  spostaCentro(punti: number): void;
+  spostaCentro(destra: number, su?: number): void;
   /** Solo per i test: immagine in cui si disegna al posto dello schermo. */
   fuoriSchermo: THREE.RenderTarget | null;
 }
@@ -45,12 +45,12 @@ export async function creaMotore(tela: HTMLCanvasElement, { forzaWebGL = false, 
   const immagine = fuoriSchermo ? new THREE.RenderTarget(1, 1, { samples: 4 }) : null;
   if (immagine) renderer.setOutputRenderTarget(immagine);
 
-  let centro = 0;
+  let centro = { destra: 0, su: 0 };
   const misure = () => [tela.clientWidth || innerWidth, tela.clientHeight || innerHeight] as const;
   const inquadra = () => {
     const [l, a] = misure();
     camera.aspect = l / a;
-    if (centro) camera.setViewOffset(l, a, -centro, 0, l, a);
+    if (centro.destra || centro.su) camera.setViewOffset(l, a, -centro.destra, centro.su, l, a);
     else camera.clearViewOffset();
     camera.updateProjectionMatrix();
   };
@@ -74,8 +74,8 @@ export async function creaMotore(tela: HTMLCanvasElement, { forzaWebGL = false, 
     misura,
     inquadra,
     risoluzione,
-    spostaCentro: (punti) => {
-      centro = punti;
+    spostaCentro: (destra, su = 0) => {
+      centro = { destra, su };
       inquadra();
     },
     fuoriSchermo: immagine,

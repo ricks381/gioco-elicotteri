@@ -29,7 +29,8 @@ export interface Incaricato {
   ripresa(): void;
 }
 
-export type Avviso = { testo: string; tono: 'normale' | 'bene' | 'attenzione' | 'grave'; dura?: number };
+/** `guida` = dice cosa fare dopo: in missione non serve, lo dice già l'obiettivo. */
+export type Avviso = { testo: string; tono: 'normale' | 'bene' | 'attenzione' | 'grave'; dura?: number; guida?: true };
 
 interface Detrito {
   corpo: RAPIER.RigidBody;
@@ -348,17 +349,17 @@ export class Sessione {
   }
 
   private soccorso(e: EventoSoccorso): void {
-    if (e.tipo === 'pronto') this.avvisa({ testo: 'Verricello pronto: vai sopra la persona e {gancio|tocca Cala cavo}', tono: 'bene', dura: 6 });
+    if (e.tipo === 'pronto') this.avvisa({ testo: 'Verricello pronto: vai sopra la persona e {gancio|tocca Cala cavo}', tono: 'bene', dura: 6, guida: true });
     else if (e.tipo === 'aBordo') this.avvisa({ testo: e.restano ? `A bordo! ${e.restano === 1 ? 'Ne resta una' : `Ne restano ${e.restano}`}` : this.incarico ? 'Sono tutti a bordo' : 'Persona a bordo. Atterra per farla scendere', tono: 'bene', dura: 6 });
     else this.avvisa({ testo: e.salva ? 'La persona è in salvo' : 'La persona è scesa', tono: 'bene', dura: 6 });
   }
 
   private agganciato(chi: Agganciabile): void {
     const { corda } = this.operazioni;
-    if (chi.persona) return this.avvisa({ testo: 'Persona agganciata: {gancio|tocca Porta a bordo} e resta fermo', tono: 'bene', dura: 6 });
+    if (chi.persona) return this.avvisa({ testo: 'Persona agganciata: {gancio|tocca Porta a bordo} e resta fermo', tono: 'bene', dura: 6, guida: true });
     const t = (kg: number) => Math.round(kg).toLocaleString('it-IT');
     if (corda.troppo) this.avvisa({ testo: `${chi.nome}: ${t(chi.massa)} kg, troppo pesante. Il gancio regge ${t(corda.capacita)} kg`, tono: 'grave', dura: 6 });
-    else this.avvisa({ testo: `Aggancio riuscito: ${chi.nome}, ${t(chi.massa)} kg. Sali piano per tendere la corda`, tono: 'bene', dura: 5 });
+    else this.avvisa({ testo: `Aggancio riuscito: ${chi.nome}, ${t(chi.massa)} kg. Sali piano per tendere la corda`, tono: 'bene', dura: 5, guida: true });
   }
 
   /** Le pale si staccano e volano via con la velocità che avevano. */

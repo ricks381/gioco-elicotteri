@@ -75,7 +75,7 @@ export class Segnale {
       const r = this.raggio;
       const parete = vec3(p.x.mul(r), suolo.add(p.y.mul(this.parete)), p.z.mul(r));
       // la riga per terra resta larga abbastanza da vedersi anche dall'alto
-      const spessa = max(float(0.32), centro.distance(cameraPosition).mul(0.003));
+      const spessa = max(float(0.45), centro.distance(cameraPosition).mul(0.005));
       const riga = vec3(p.x, 0, p.z).mul(r.sub(p.y.mul(spessa))).add(vec3(0, suolo.add(0.14), 0));
       const verso = cameraPosition.sub(centro).mul(vec3(1, 0, 1));
       const lontano = verso.length();

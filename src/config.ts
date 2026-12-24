@@ -173,6 +173,8 @@ export const CONFIG = {
     /** Entro quanti metri si usa il modello completo; più lontano, quello leggero; oltre la seconda distanza, quello minimo. */
     dettaglio: 16,
     lontano: 60,
+    /** Oltre questi metri una persona è meno di un puntino: non si disegna. */
+    sparisce: 800,
   },
   /** Il Seahawk ripiegato appeso al Chinook: le cinghie si legano alla testa del rotore, come nei recuperi veri, e si riuniscono sul gancio a `apice` metri. Rispetto all'elicottero. */
   trasporto: {
@@ -192,8 +194,6 @@ export const CONFIG = {
     /** Entro quanti metri si usa il modello completo; più lontano, quello leggero; oltre la seconda distanza, quello minimo. */
     dettaglio: 26,
     lontano: 240,
-    /** Oltre questi metri una persona è meno di un puntino: non si disegna. */
-    sparisce: 800,
     /** Oltre questi metri non si disegnano proprio. */
     invisibili: 1400,
     /** Metri (e radianti) entro cui un oggetto posato si sta solo assestando: le sue cinghie restano ferme e non si ricalcolano. */

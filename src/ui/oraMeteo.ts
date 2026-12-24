@@ -31,8 +31,8 @@ export const testoOra = (h: number): string => {
   return `${Math.floor(minuti / 60)}:${String(minuti % 60).padStart(2, '0')}`;
 };
 
-/** Pannello in basso: sopra si vede il cielo che cambia mentre si sceglie. */
-export function mostraOraMeteo(gioco: Gioco, allaChiusura: () => void = () => {}): SchermoTempo {
+/** Il cursore dell'ora, e i momenti della giornata da scegliere con un tocco. */
+export function sceltaOra(gioco: Gioco): { ore: HTMLElement; momenti: HTMLElement } {
   const ore = rigaCursore('Ora', [0, 24], 0.25, () => gioco.oraGiorno, (v) => gioco.ora(v), testoOra);
   const cursore = ore.querySelector('input')!;
   const momenti = el('div', 'momenti', ...MOMENTI.map(([nome, ora]) => tasto(nome, '', () => {
@@ -40,6 +40,15 @@ export function mostraOraMeteo(gioco: Gioco, allaChiusura: () => void = () => {}
     cursore.dispatchEvent(new Event('input'));
     suona('tocco');
   })));
+  return { ore, momenti };
+}
+
+export const sceltaMeteo = (gioco: Gioco): HTMLElement =>
+  rigaScelta('Meteo', METEO.map((m) => [m, NOMI_METEO[m]] as [IdMeteo, string]), () => gioco.meteo.quale, (m) => gioco.cambiaMeteo(m), (m) => SPIEGA[m]);
+
+/** Pannello in basso: sopra si vede il cielo che cambia mentre si sceglie. */
+export function mostraOraMeteo(gioco: Gioco, allaChiusura: () => void = () => {}): SchermoTempo {
+  const { ore, momenti } = sceltaOra(gioco);
   const chiudi = () => {
     if (!pagina.isConnected) return;
     pagina.remove();
@@ -51,7 +60,7 @@ export function mostraOraMeteo(gioco: Gioco, allaChiusura: () => void = () => {}
     'pagina tempo',
     el('header', '', el('h1', '', 'Ora e meteo'), momenti, tastoChiudi(chiudi, 'Fatto')),
     ore,
-    rigaScelta('Meteo', METEO.map((m) => [m, NOMI_METEO[m]] as [IdMeteo, string]), () => gioco.meteo.quale, (m) => gioco.cambiaMeteo(m), (m) => SPIEGA[m]),
+    sceltaMeteo(gioco),
     rigaScelta('Il tempo scorre', [[CONFIG.cielo.scorre.fermo, 'Fermo'], [CONFIG.cielo.scorre.lento, 'Lento'], [CONFIG.cielo.scorre.veloce, 'Veloce']], () => gioco.scorre, (v) => (gioco.scorre = v), (v) => SCORRE[(Object.keys(SCORRE) as (keyof typeof SCORRE)[]).find((k) => CONFIG.cielo.scorre[k] === v)!]),
   );
   gioco.sceglieTempo = true;

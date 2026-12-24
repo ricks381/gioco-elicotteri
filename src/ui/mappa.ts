@@ -76,6 +76,11 @@ export function mostraMappa(gioco: Gioco, s: Sessione, ingressi: Ingressi, parti
   ];
   for (const { x, z } of s.operazioni.soccorso?.dove ?? []) segni.push({ nome: 'Persona da soccorrere', tipo: 'persona', x, z });
 
+  /** In missione si va dove dice l'obiettivo, e da lì non si riparte altrove. */
+  const meta = s.obiettivo ?? null;
+  const inMissione = !!s.incarico;
+  const verso = () => meta ?? s.destinazione;
+
   // --- vista: centro in metri e punti dello schermo per metro
   const mezzo = LUOGHI.lato / 2;
   let [largo, alto] = [1, 1];
@@ -139,13 +144,14 @@ export function mostraMappa(gioco: Gioco, s: Sessione, ingressi: Ingressi, parti
     scheda.hidden = false;
     const g = scelto?.segno;
     nome.textContent = scelto ? (g?.nome ?? 'Punto sulla mappa') : 'Mappa';
-    nota.textContent = !scelto ? 'Tocca un luogo per andarci o per partire da lì' : g?.tipo === 'mio' ? 'Sei qui' : `a ${distanza(Math.hypot(scelto.p.x - io.x, scelto.p.z - io.z))} da te`;
-    metti.hidden = !scelto || g?.tipo === 'mio';
+    if (!scelto && meta) nome.textContent = meta.nome;
+    nota.textContent = !scelto ? (meta ? `a ${distanza(Math.hypot(meta.x - io.x, meta.z - io.z))} da te` : inMissione ? 'Tocca un luogo per sapere quanto dista' : 'Tocca un luogo per andarci o per partire da lì') : g?.tipo === 'mio' ? 'Sei qui' : `a ${distanza(Math.hypot(scelto.p.x - io.x, scelto.p.z - io.z))} da te`;
+    metti.hidden = inMissione || !scelto || g?.tipo === 'mio';
     metti.textContent = stessa() ? 'Togli la destinazione' : 'Metti la destinazione';
-    inizia.hidden = !g?.luogo?.parti;
+    inizia.hidden = inMissione || !g?.luogo?.parti;
   }
   function destinazione(): void {
-    if (!scelto || scelto.segno?.tipo === 'mio') return suona('attenzione');
+    if (inMissione || !scelto || scelto.segno?.tipo === 'mio') return suona('attenzione');
     s.destinazione = stessa() ? null : { ...scelto.p, nome: scelto.segno?.nome ?? 'Destinazione' };
     suona('tocco');
     scrivi();
@@ -153,7 +159,7 @@ export function mostraMappa(gioco: Gioco, s: Sessione, ingressi: Ingressi, parti
   }
   function partenza(): void {
     const l = scelto?.segno?.luogo;
-    if (!l?.parti) return suona('attenzione');
+    if (inMissione || !l?.parti) return suona('attenzione');
     chiudi();
     parti(l);
   }
@@ -227,8 +233,9 @@ export function mostraMappa(gioco: Gioco, s: Sessione, ingressi: Ingressi, parti
     c.fillRect(o.x, o.y, LUOGHI.lato * scala, LUOGHI.lato * scala);
     if (foto) c.drawImage(foto, o.x, o.y, LUOGHI.lato * scala, LUOGHI.lato * scala);
     costruito(c);
-    if (s.destinazione) {
-      const [a, b] = [suSchermo(io), suSchermo(s.destinazione)];
+    const la = verso();
+    if (la) {
+      const [a, b] = [suSchermo(io), suSchermo(la)];
       c.setLineDash([10, 8]);
       for (const [colore, w] of [[NOTTE, 5], [GIALLO, 2.5]] as const) {
         c.strokeStyle = colore;
@@ -243,7 +250,17 @@ export function mostraMappa(gioco: Gioco, s: Sessione, ingressi: Ingressi, parti
     const occupato: [number, number, number, number][] = [];
     // chi conta di più si disegna per ultimo e scrive il suo nome per primo
     for (const g of [...segni].reverse()) if (siVede(g)) simbolo(c, g);
-    if (s.destinazione) spillo(c, suSchermo(s.destinazione));
+    if (meta && meta.raggio * scala > 6) {
+      const q = suSchermo(meta);
+      c.fillStyle = 'rgb(255 181 46 / 0.25)';
+      c.strokeStyle = GIALLO;
+      c.lineWidth = 2.5;
+      c.beginPath();
+      c.arc(q.x, q.y, meta.raggio * scala, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+    }
+    if (la) spillo(c, suSchermo(la));
     for (const g of segni) if (siVede(g) && (g.tipo !== 'oggetto' || scala > CONFIG.mappa.nomi)) scritta(c, g, occupato);
     if (scelto) {
       const q = suSchermo(scelto.p);

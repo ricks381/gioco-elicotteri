@@ -21,19 +21,26 @@ import { AzioniVolo } from './azioniVolo';
 import { mostraComandi } from './comandi';
 import { el, tasto } from './dom';
 import { mostraFoto, type SchermoFoto } from './foto';
+import { avviso } from './avviso';
 import { ComandiGancio } from './gancio';
 import { glifo } from './glifi';
 import { icona } from './icone';
 import { mostraImpostazioni } from './impostazioni';
 import { Leve, posto } from './leve';
 import { mostraMappa, type SchermoMappa } from './mappa';
+import { accendiStelle, cartaEsito, cartaIntro, Compito, numeroDi } from './missione';
 import { mostraOraMeteo, type SchermoTempo } from './oraMeteo';
 import { Radio } from './radio';
 import { Ruota } from './ruota';
 import { Scritta } from './scritte';
 import { Segnali } from './segnali';
 import { Strumenti } from './strumenti';
+import { type EventoIncarico, Incarico, SenzaRete } from '../missioni/incarico';
+import type { Missione } from '../missioni/tipi';
+import { minuti } from '../missioni/voto';
+import type { Partenza } from '../physics/volo';
 import type { IdElicottero } from '../vehicles/dati';
+import type { Luogo } from '../world/luoghi';
 
 const NOMI: Record<Telecamera, string> = { esterna: 'Esterna', abitacolo: 'Abitacolo', gancio: 'Gancio', portellone: 'Portellone', cinematica: 'Cinematica', foto: 'Foto' };
 
@@ -97,6 +104,11 @@ export class InterfacciaVolo {
   private readonly messaggio: Scritta;
   private readonly allarme: Scritta;
   private readonly buio = el('div', 'buio');
+  /** L'obiettivo della missione, e la carta con l'introduzione o il voto. */
+  private readonly compito: Compito;
+  private carta: HTMLElement | null = null;
+  /** Avvisa il menu quando si torna, e da quale missione. */
+  allUscita: ((m: Missione | null) => void) | null = null;
   private menu: HTMLElement | null = null;
   private pausa: HTMLElement | null = null;
   /** La pausa è nata perché il controller taceva: se si fa risentire non serve più. */
@@ -118,6 +130,7 @@ export class InterfacciaVolo {
     this.radio = new Radio(this.ascolto);
     this.messaggio = new Scritta(el('p', 'messaggio'), ingressi);
     this.allarme = new Scritta(el('p', 'messaggio allarme'), ingressi);
+    this.compito = new Compito(ingressi);
     this.pilota = new Pilota(i, ingressi);
     this.leve = new Leve(this.pilota, ingressi, i);
     this.leve.alTocco = () => this.chiudiMenu();
@@ -138,6 +151,7 @@ export class InterfacciaVolo {
       ricollega: () => this.ricollega(),
       orientaFaro: () => this.orientaFaro(),
       oraMeteo: () => this.apriTempo(),
+      riprova: () => this.riprova(),
     });
     this.messaggio.corpo.setAttribute('role', 'status');
     this.allarme.corpo.setAttribute('role', 'alert');
@@ -147,7 +161,7 @@ export class InterfacciaVolo {
       'volo',
       this.leve.superficie,
       this.strumenti.corpo,
-      el('div', 'messaggi', this.allarme.corpo, this.messaggio.corpo, this.radio.corpo),
+      el('div', 'messaggi', this.compito.corpo, this.allarme.corpo, this.messaggio.corpo, this.radio.corpo),
       this.hovering,
       ...this.gancio.corpi,
       ...this.segnali.corpi,
@@ -179,8 +193,27 @@ export class InterfacciaVolo {
     this.disponi();
   }
 
-  /** Decolla: carica la fisica se serve e passa dalla vetrina al volo. */
-  async vola(id: IdElicottero, dove?: { x: number; z: number; altezza: number; prua: number }): Promise<void> {
+  /** Volo libero: dal posto sul piazzale, da un punto preciso, o a terra in un luogo della mappa. */
+  vola(id: IdElicottero, dove?: Partenza, da?: Luogo): Promise<void> {
+    return this.entra(async () => {
+      const s = await this.gioco.vola(id, dove);
+      if (da && da.parti !== 'casa') s.partiDa(da);
+    });
+  }
+
+  /** Comincia una missione o una lezione. */
+  comincia(m: Missione, presenta = true): Promise<void> {
+    return this.entra(async () => {
+      const i = await Incarico.comincia(this.gioco, m);
+      i.alEvento = (e) => this.succede(i, e);
+      this.compito.azzera();
+      if (presenta) this.mostraCarta(cartaIntro(m, () => this.chiudiCarta()));
+      else this.chiudiCarta();
+    });
+  }
+
+  /** Carica la fisica se serve e passa dalla vetrina al volo. */
+  private async entra(parti: () => Promise<void>): Promise<void> {
     if (document.body.classList.contains('in-partenza')) return;
     document.body.classList.add('in-partenza');
     try {
@@ -203,8 +236,8 @@ export class InterfacciaVolo {
           this.segnali.bagliore('grave');
         }
       };
+      await parti();
       this.togliPausa();
-      await this.gioco.vola(id, dove);
       this.leve.collega(s.volo, s.telecamere);
       this.pilota.fini = false;
       this.allarmi.azzera();
@@ -217,7 +250,8 @@ export class InterfacciaVolo {
       this.aggiorna(0);
       if (this.verticale()) this.interrotto(IN_VERTICALE);
     } catch (e) {
-      erroreGrave('Il volo non può cominciare', e);
+      if (e instanceof SenzaRete) avviso([e.message], 6);
+      else erroreGrave('Il volo non può cominciare', e);
     } finally {
       document.body.classList.remove('in-partenza');
     }
@@ -225,6 +259,8 @@ export class InterfacciaVolo {
 
   /** Torna alla vetrina. */
   esci(): void {
+    const missione = this.gioco.incarico?.missione ?? null;
+    this.chiudiCarta();
     this.mappa?.chiudi();
     this.tempo?.chiudi();
     this.togliPausa();
@@ -240,6 +276,74 @@ export class InterfacciaVolo {
     this.restaMessaggio = 0;
     this.radio.zitta();
     this.veglia.lascia();
+    this.allUscita?.(missione);
+  }
+
+  // --- missioni
+
+  private succede(i: Incarico, e: EventoIncarico): void {
+    const s = this.gioco.sessione;
+    if (!s || this.gioco.incarico !== i) return;
+    if (e.tipo === 'passo') {
+      this.compito.fatto(i.obiettivo.frase);
+      this.segnali.bagliore('bene');
+      if (!i.partita.finita) suona('acceso');
+    } else if (e.tipo === 'finita') suona('compiuta');
+    else if (e.tipo === 'perso') {
+      this.avvisa({ testo: `${e.perche}: si riprova`, tono: 'grave', dura: 4 });
+      suona('grave');
+    } else if (e.tipo === 'ripresa') {
+      this.riparte();
+      this.avvisa({ testo: i.haPunto ? 'Ripartito dal punto di controllo' : 'Si ricomincia da capo', tono: 'normale' });
+    } else if (e.tipo === 'esito') {
+      const carta = cartaEsito(i.missione, e.voto, e.primato, i.partita.misure.tempo, {
+        avanti: (m) => void this.comincia(m),
+        riprova: () => this.riprova(),
+        esci: () => this.esci(),
+      });
+      this.mostraCarta(carta);
+      accendiStelle(carta);
+    }
+  }
+
+  /** Comandi a zero e leve che ripartono da come sta l'elicottero adesso. */
+  private riparte(): void {
+    this.compito.azzera();
+    this.leve.lasciaTutto();
+    this.pilota.azzera();
+    this.pilota.fini = false;
+    this.ricollega();
+  }
+
+  /** Tutto da capo, subito e senza rileggere l'introduzione. */
+  private riprova(): void {
+    const { incarico, sessione: s } = this.gioco;
+    if (!incarico || !s) return;
+    incarico.daCapo();
+    this.riparte();
+    this.restaMessaggio = 0;
+    this.chiudiCarta();
+    this.togliPausa();
+    suona('tocco');
+  }
+
+  /** Introduzione o voto: il mondo resta fermo dietro. */
+  private mostraCarta(carta: HTMLElement): void {
+    const s = this.gioco.sessione!;
+    this.carta?.remove();
+    this.fermaTutto(s);
+    this.gioco.congelato = true;
+    this.carta = carta;
+    document.body.append(carta);
+    document.body.classList.add('ferma');
+  }
+
+  private chiudiCarta(): void {
+    if (!this.carta) return;
+    this.carta.remove();
+    this.carta = null;
+    document.body.classList.toggle('ferma', !!this.pausa);
+    this.gioco.congelato = this.fermo;
   }
 
   private verticale(): boolean {
@@ -321,7 +425,7 @@ export class InterfacciaVolo {
     if (vuole && !this.ruota.aperta) {
       this.chiudiMenu();
       this.finisciFaro();
-      this.ruota.apri(RUOTA.filter((a) => esiste(a) && this.azioni.esiste(a, s)).map((id) => ({ id, nome: AZIONI[id].nome, stato: this.azioni.stato(id, s), perche: this.azioni.perche(id, s) })));
+      this.ruota.apri(RUOTA.filter((a) => esiste(a) && this.azioni.esiste(a, s)).map((id) => ({ id, nome: (id === 'riparti' && this.azioni.nome(id, s)) || AZIONI[id].nome, stato: this.azioni.stato(id, s), perche: this.azioni.perche(id, s) })));
       suona('tocco');
       this.gioco.rallenta = CONFIG.controller.ruota.rallenta;
       c.blocca({ levette: ['destra'] });
@@ -390,6 +494,7 @@ export class InterfacciaVolo {
     this.leve.aggiorna();
     this.strumenti.aggiorna(dt, s);
     this.gancio.aggiorna(s);
+    this.compito.aggiorna(dt, s, this.gioco.incarico);
     this.segnali.aggiorna(s, this.gancio.invito(s), this.inFaro);
     const acceso = String(s.volo.comandi.hovering);
     if (this.hovering.getAttribute('aria-pressed') !== acceso) this.hovering.setAttribute('aria-pressed', acceso);
@@ -407,7 +512,8 @@ export class InterfacciaVolo {
     if (this.menu?.dataset.tipo === 'pannello' && this.statoPannello !== this.descriviPannello(s)) this.apri('pannello', true);
   }
 
-  private avvisa({ testo, tono, dura = 2.8 }: Avviso): void {
+  private avvisa({ testo, tono, dura = 2.8, guida }: Avviso): void {
+    if (guida && this.gioco.incarico) return;
     this.messaggio.scrivi(testo);
     this.messaggio.corpo.dataset.tono = tono;
     this.restaMessaggio = dura;
@@ -435,7 +541,7 @@ export class InterfacciaVolo {
   }
 
   private suggerisci(s: Sessione): void {
-    const c = CONSIGLI[this.consiglio];
+    const c = this.gioco.incarico ? undefined : CONSIGLI[this.consiglio];
     let testo = '';
     if (c && !s.volo.distrutto && s.volo.motore.stato === 'acceso' && (c.quando?.(s) ?? true) && !s.operazioni.alVerricello) {
       if (c.fatto(s)) {
@@ -528,7 +634,7 @@ export class InterfacciaVolo {
     this.statoPannello = this.descriviPannello(s);
     const v = s.volo;
     const voci: HTMLElement[] = this.vociPannello(s).map((a) => this.voce(this.azioni.nome(a, s) ?? AZIONI[a].nome, a));
-    if (!s.puoCambiare && !v.distrutto) voci.push(el('p', 'nota', `Per cambiare elicottero${v.controllo.modalita === 'assistita' ? ' o spegnere i motori' : ''}, atterra.`));
+    if (!s.puoCambiare && !v.distrutto && !s.incarico) voci.push(el('p', 'nota', `Per cambiare elicottero${v.controllo.modalita === 'assistita' ? ' o spegnere i motori' : ''}, atterra.`));
     return voci;
   }
 
@@ -566,7 +672,7 @@ export class InterfacciaVolo {
   /** Scollegato o scarico in volo: tutto fermo e comandi a zero, finché non torna o non si tocca lo schermo. */
   controllerPerso(): void {
     const s = this.gioco.sessione;
-    if (!s || this.pausa || this.scollegato) return;
+    if (!s || this.pausa || this.carta || this.scollegato) return;
     this.fermaTutto(s);
     const testo = el('p', '', 'Controller scollegato. Ricollegalo o tocca lo schermo');
     const continua = tasto('Continua', 'primario', () => this.riprendi());
@@ -633,9 +739,9 @@ export class InterfacciaVolo {
     });
   }
 
-  /** Il tempo di gioco sta fermo: pausa, mappa, ora e meteo o telecamera delle foto. */
+  /** Il tempo di gioco sta fermo: pausa, introduzione o voto, mappa, ora e meteo o telecamera delle foto. */
   private get fermo(): boolean {
-    return !!this.pausa || !!this.mappa || !!this.tempo || this.gioco.sessione?.telecamere.tipo === 'foto';
+    return !!this.pausa || !!this.carta || !!this.mappa || !!this.tempo || this.gioco.sessione?.telecamere.tipo === 'foto';
   }
 
   // --- pausa
@@ -664,9 +770,10 @@ export class InterfacciaVolo {
   /** `motivo` = perché, se non è stato un dito sul pulsante: si legge in fondo, così uno screenshot basta a capire una pausa inattesa. */
   private mettiInPausa(motivo: Motivo | null = null, silenzio = false): void {
     const s = this.gioco.sessione;
-    if (this.pausa || !s) return;
+    if (this.pausa || this.carta || !s) return;
     if (!silenzio) suona('tocco');
     const { premuti } = this.ingressi;
+    const { incarico } = this.gioco;
     this.fermaTutto(s);
     this.gioco.congelato = true;
     const riprendi = tasto('Riprendi', 'primario', () => this.togliPausa());
@@ -687,16 +794,27 @@ export class InterfacciaVolo {
         'div',
         '',
         el('h1', '', 'In pausa'),
+        ...(incarico ? [el('p', 'nota', `${numeroDi(incarico.missione)}: ${incarico.missione.titolo}${incarico.missione.lezione ? '' : `, ${minuti(incarico.partita.misure.tempo)}`}`)] : []),
         ...spiega.map((t) => el('p', 'nota', t)),
         riprendi,
-        tasto('Riparti dalla base', '', () => {
-          this.togliPausa();
-          this.azioni.fai('riparti');
-        }),
+        ...(incarico
+          ? [
+              ...(incarico.haPunto
+                ? [tasto('Dal punto di controllo', '', () => {
+                    incarico.riprendi();
+                    this.togliPausa();
+                  })]
+                : []),
+              tasto('Riprova da capo', '', () => this.riprova()),
+            ]
+          : [tasto('Riparti dalla base', '', () => {
+              this.togliPausa();
+              this.azioni.fai('riparti');
+            })]),
         tasto('Impostazioni', '', () => mostraImpostazioni(this.gioco, this, this.ingressi, () => this.cambiate())),
         comandi,
         foto,
-        tasto('Torna al menu', '', () => this.esci()),
+        tasto(!incarico ? 'Torna al menu' : incarico.missione.lezione ? 'Esci dalla lezione' : 'Esci dalla missione', '', () => this.esci()),
         ...(motivo ? [el('p', 'motivo', `Fermato da: ${motivo.testo}${premuti && !motivo.muto ? ` · premuti ${premuti}` : ''} · ${daHome() ? 'dalla Home' : 'dal browser'}`)] : []),
       ),
     );

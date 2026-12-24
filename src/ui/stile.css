@@ -85,7 +85,9 @@ a { color: inherit; }
   position: absolute;
   top: max(24px, env(safe-area-inset-top));
   left: var(--margine);
-  width: 330px;
+  width: 350px;
+  max-height: calc(100% - var(--fondo) - 130px);
+  overflow-y: auto;
   padding: 18px 20px 20px;
   border-radius: 16px;
   background: var(--pannello);
@@ -94,8 +96,8 @@ a { color: inherit; }
 .scheda p { margin-top: 6px; color: var(--tenue); }
 .scheda h2 { margin-top: 16px; }
 
-.elenco-parti { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-.parte { min-height: 56px; padding: 0 14px; border-color: var(--colore); border-left-width: 10px; font-size: 15px; }
+.elenco-parti { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+.parte { min-height: 56px; padding: 0 8px; line-height: 1.2; text-align: left; border-color: var(--colore); border-left-width: 10px; font-size: 15px; }
 
 /* --- pagine a tutto schermo --- */
 .pagina {
@@ -409,8 +411,10 @@ a.scelto { border-radius: 6px; }
 .maniglia.scelto { position: absolute; border-style: solid; background: rgb(255 181 46 / 0.16); }
 
 .legenda { position: fixed; z-index: 4; right: var(--margine); bottom: calc(var(--fondo) - 12px); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 20px; padding: 7px 14px; border-radius: 12px; background: rgb(18 24 29 / 0.78); font-size: 15px; font-weight: 600; pointer-events: none; }
+.legenda:empty { display: none; }
 .legenda span { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
 .legenda .glifo { height: 26px; }
+.pagina ~ .legenda, .legenda[data-dove='pagina'] { background: #26313a; }
 .legenda[data-dove='vetrina'] { padding: 3px 12px; bottom: calc(var(--fondo) - 14px); }
 .legenda[data-dove='foto'] { right: 50%; translate: 50% 0; width: max-content; max-width: calc(100vw - 40px); justify-content: center; bottom: calc(var(--fondo) + 4px); }
 .con-controller .pagina { padding-bottom: calc(var(--fondo) + 56px); }
@@ -432,7 +436,7 @@ a.scelto { border-radius: 6px; }
 .cerchio .glifo { height: 46px; vertical-align: top; }
 .cerchio > b { padding: 6px 16px; border-radius: 12px; background: rgb(18 24 29 / 0.82); font-size: 18px; white-space: nowrap; }
 
-.stati { position: absolute; left: 50%; bottom: calc(var(--fondo) + 84px); translate: -50% 0; display: flex; gap: 10px; pointer-events: none; }
+.stati { position: absolute; right: var(--margine); bottom: calc(var(--fondo) + 10px); display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; }
 .stati span:not(.glifo) { display: flex; align-items: center; gap: 8px; padding: 7px 16px; border-radius: 12px; background: rgb(18 24 29 / 0.78); font-size: 17px; font-weight: 650; white-space: nowrap; }
 .stati .acceso { box-shadow: inset 0 0 0 2px var(--segnale); }
 .stati .glifo { height: 28px; }
@@ -454,14 +458,17 @@ a.scelto { border-radius: 6px; }
 .ruota-azioni { position: absolute; inset: 0; background: rgb(18 24 29 / 0.55); --rx: min(390px, 36vw); --ry: min(280px, 36vh); pointer-events: none; }
 .spicchio { position: absolute; translate: -50% -50%; width: 196px; min-height: 58px; display: grid; place-content: center; padding: 8px 12px; border: 1.5px solid rgb(255 255 255 / 0.55); border-radius: 16px; background: rgb(18 24 29 / 0.9); font-size: 17px; font-weight: 650; line-height: 1.2; text-align: center; }
 .spicchio[aria-disabled='true'] { border-color: rgb(255 255 255 / 0.18); background: rgb(18 24 29 / 0.72); color: #8b959b; }
-.spicchio.scelto { position: absolute; background: var(--segnale); border-color: var(--segnale); color: #1c1503; }
-.spicchio.scelto[aria-disabled='true'] { background: #57626a; border-color: #57626a; color: #fff; box-shadow: 0 0 0 5px rgb(255 255 255 / 0.25); }
+.spicchio.puntato { box-shadow: 0 0 0 5px rgb(255 181 46 / 0.4); transform: scale(1.05); background: var(--segnale); border-color: var(--segnale); color: #1c1503; }
+.spicchio.puntato[aria-disabled='true'] { background: #57626a; border-color: #57626a; color: #fff; box-shadow: 0 0 0 5px rgb(255 255 255 / 0.25); }
 .mozzo { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 330px; height: 172px; display: grid; align-content: center; justify-items: center; gap: 6px; padding: 0 22px; border-radius: 86px; background: rgb(18 24 29 / 0.92); text-align: center; }
 .mozzo b { font-size: 22px; line-height: 1.2; }
 .mozzo > span { font-size: 16px; color: var(--tenue); text-wrap: balance; }
 .mozzo > span.no { color: var(--segnale); }
 .mozzo .lancetta { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
 .mozzo .lancetta::before { content: ''; position: absolute; left: -9px; top: -104px; border: 9px solid transparent; border-bottom: 13px solid var(--segnale); border-top: 0; }
+
+/* dietro la ruota resta solo il mondo */
+.volo:has(> .ruota-azioni:not([hidden])) > :not(.ruota-azioni, .tocco) { opacity: 0; }
 
 /* --- controller scollegato, domande a tutto schermo --- */
 .scollegato, .cattura { position: fixed; inset: 0; z-index: 6; display: grid; place-content: center; background: rgb(18 24 29 / 0.66); }

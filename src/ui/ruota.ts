@@ -66,7 +66,7 @@ export class Ruota {
   private mostra(): void {
     const v = this.scelta;
     this.ago.hidden = !v;
-    this.tasti.forEach((t, i) => t.classList.toggle('scelto', this.voci[i] === v));
+    this.tasti.forEach((t, i) => t.classList.toggle('puntato', this.voci[i] === v));
     this.titolo.textContent = v?.nome ?? 'Scegli';
     this.nota.replaceChildren(...componi(v ? (v.perche ?? v.stato ?? 'Rilascia per confermare') : 'con la levetta destra. B annulla', this.ingressi));
     this.nota.classList.toggle('no', !!v?.perche);

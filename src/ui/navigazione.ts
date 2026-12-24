@@ -146,8 +146,10 @@ export class Navigazione {
     const ora = tasti.findIndex((b) => b.getAttribute('aria-pressed') === 'true');
     const nuova = tasti[ora + passo];
     if (!nuova) return;
+    const dalleSchede = !!this.scelto?.closest('[data-schede]');
     suona('tocco');
     nuova.click();
+    if (dalleSchede && this.viva(nuova)) this.seleziona(nuova);
   }
 
   private viva(e: HTMLElement): boolean {

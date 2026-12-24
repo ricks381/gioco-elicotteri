@@ -12,7 +12,7 @@ import { mostraProvaController } from './provaController';
 import type { InterfacciaVolo } from './volo';
 
 /** Spazio occupato a sinistra dalla scheda (stile.css), in punti. */
-const LARGHEZZA_SCHEDA = 330;
+const LARGHEZZA_SCHEDA = 350;
 
 const VISTE: [Vista, string][] = [['seahawk', 'Seahawk'], ['entrambi', 'Entrambi'], ['ch47', 'Chinook']];
 
@@ -60,7 +60,7 @@ export function creaMenu(gioco: Gioco, volo: InterfacciaVolo, ingressi: Ingressi
       );
       return;
     }
-    scheda.append(el('p', '', 'Tocca una parte: la telecamera ci va e la mostra.'));
+    scheda.append(el('p', '', 'Scegli una parte: la telecamera ci va e la mostra.'));
     scheda.append(
       el('div', 'elenco-parti', ...d.parti.map((g) => {
         const b = tasto(g.nome, 'parte', () => gioco.provaParte(id, g));

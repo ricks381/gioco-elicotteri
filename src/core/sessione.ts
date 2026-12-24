@@ -264,7 +264,7 @@ export class Sessione {
     if (chi.persona) return this.avvisa({ testo: 'Persona agganciata: {gancio|tocca Porta a bordo} e resta fermo', tono: 'bene', dura: 6 });
     const t = (kg: number) => Math.round(kg).toLocaleString('it-IT');
     if (corda.troppo) this.avvisa({ testo: `${chi.nome}: ${t(chi.massa)} kg, troppo pesante. Il gancio regge ${t(corda.capacita)} kg`, tono: 'grave', dura: 6 });
-    else this.avvisa({ testo: `${chi.nome} agganciato: ${t(chi.massa)} kg. Sali piano per tendere la corda`, tono: 'bene', dura: 5 });
+    else this.avvisa({ testo: `Aggancio riuscito: ${chi.nome}, ${t(chi.massa)} kg. Sali piano per tendere la corda`, tono: 'bene', dura: 5 });
   }
 
   /** Le pale si staccano e volano via con la velocità che avevano. */

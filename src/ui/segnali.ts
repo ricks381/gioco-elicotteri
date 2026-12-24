@@ -62,13 +62,14 @@ export class Segnali {
     const voci: [string, IdAzione | null, string][] = [];
     if (this.ingressi.fonte !== 'dita' && s.volo.comandi.hovering) voci.push(['Hovering', 'hovering', 'acceso']);
     if (this.pilota.fine) voci.push(['Comandi fini', col && !this.pilota.fini ? 'finiTenuti' : 'fini', 'acceso']);
-    if (inFaro) voci.push([col ? 'Orienta il faro con la levetta: A per finire' : 'Trascina per orientare il faro', null, 'acceso']);
+    if (inFaro) voci.push(['Trascina per orientare il faro', null, 'acceso']);
     if (col && invito) voci.push([invito, 'gancio', 'invito']);
     const descritto = voci.map((v) => v.join()).join('|') + (col ? this.ingressi.schema.tasti.A.breve : '');
     if (descritto !== this.disegnato) {
       this.disegnato = descritto;
       this.stati.replaceChildren(
         ...voci.map(([testo, a, tipo]) => {
+          if (inFaro && !a && col) return el('span', tipo, glifo('RS'), 'Orienta il faro', glifo('A'), 'Fatto');
           const g = col && a ? gestiOvunque(this.ingressi.schema, a)[0] : undefined;
           return el('span', tipo, ...(g ? [glifo(g.pezzo)] : []), testo);
         }),

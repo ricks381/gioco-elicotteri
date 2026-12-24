@@ -80,7 +80,7 @@ export function mostraFoto(gioco: Gioco, ingressi: Ingressi, uscita: () => void)
       document.body.append(lampo);
       setTimeout(() => lampo.remove(), 400);
       suona('bene');
-      avviso(['Foto salvata. La trovi in Altro, Le mie foto: per condividerla basta un tocco'], 3.5);
+      avviso(['Foto salvata. La ritrovi in “Le mie foto”, dal menu o dalla pausa: da lì la condividi con un tocco'], 3.5);
     } catch (e) {
       registraErrore(e);
       avviso(['Lo scatto non è riuscito: riprova']);

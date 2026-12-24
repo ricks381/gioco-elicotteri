@@ -15,6 +15,7 @@ export class Regia {
   private volo: InterfacciaVolo | null = null;
   private readonly navigazione: Navigazione;
   private readonly dita = new Set<number>();
+  /** Ultima volta che il gioco ha chiesto i comandi. */
   private ultimo = 0;
   private visto = false;
   /** Avviso dell'audio: quanto si è aspettato, e come toglierlo. */
@@ -84,12 +85,14 @@ export class Regia {
   collega(gioco: Gioco, volo: InterfacciaVolo): void {
     this.gioco = gioco;
     this.volo = volo;
-    gioco.leggiIngressi = (dt) => this.passo(dt);
+    gioco.leggiIngressi = (dt) => {
+      this.ultimo = performance.now();
+      this.passo(dt);
+    };
   }
 
   private passo(dt: number): void {
     const c = this.ingressi;
-    this.ultimo = performance.now();
     c.passo(dt);
     this.navigazione.passo(dt);
     this.volo?.segui(dt);

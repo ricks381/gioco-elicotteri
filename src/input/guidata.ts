@@ -46,6 +46,11 @@ export class Guidata {
     return this.indice >= PASSI.length;
   }
 
+  /** Tutto è stato rilasciato: la prossima pressione vale come risposta. */
+  get pronta(): boolean {
+    return !this.aspetta;
+  }
+
   get chiede(): string {
     return PASSI[this.indice]?.chiede ?? '';
   }

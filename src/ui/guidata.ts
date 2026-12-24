@@ -57,7 +57,8 @@ export function avviaGuidata(ingressi: Ingressi, id: string, rinuncia: () => voi
     if (domanda.textContent !== g.chiede) domanda.textContent = g.chiede;
     pista.value = g.indice;
     const resta = Math.ceil(Math.min(ATTESA, g.resta));
-    conto.textContent = `${g.indice + 1} di ${PASSI.length}. Se non c’è, aspetta: passo alla prossima tra ${resta} s`;
+    strato.dataset.pronta = String(g.pronta);
+    conto.textContent = !g.pronta && p.pulsanti.some((x) => x > 0.3) ? 'Rilascia tutto…' : `${g.indice + 1} di ${PASSI.length}. Se non c’è, aspetta: passo alla prossima tra ${resta} s`;
     requestAnimationFrame(gira);
   };
   requestAnimationFrame(gira);

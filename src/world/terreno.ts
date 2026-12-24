@@ -344,7 +344,7 @@ export class Terreno {
       If(segno.greaterThan(0.01), () => {
         // pulita a chiazze: dove il vento ha tolto lo strato di sopra la sabbia è più scura e compatta
         const chiazze = texture(this.grana, p.xz.div(9)).g.mul(0.65).add(texture(this.grana, p.xz.div(2.6)).r.mul(0.35)).toVar();
-        tinta.mulAssign(mix(float(1), mix(float(0.72), float(1.1), smoothstep(0.36, 0.62, chiazze)), segno.mul(0.85)));
+        tinta.mulAssign(mix(float(1), mix(float(0.8), float(1.07), smoothstep(0.32, 0.66, chiazze)), segno.mul(0.85)));
       });
       const v = raso(p.xz as Coppia).length().toVar();
       // il prato si piega a onde che corrono verso fuori: si schiarisce dove l'erba mostra il rovescio
@@ -360,9 +360,9 @@ export class Terreno {
         const lungo = q.length().toVar();
         const giro = q.y.atan(q.x).div(Math.PI * 2).toVar();
         const striscia = (n: number, passo: number, corre: number) => texture(this.grana, vec2(giro.mul(n), lungo.div(passo).sub(scia.tempo.mul(corre / passo)))).level(float(1)).g;
-        const veli = smoothstep(0.44, 0.66, striscia(5, 34, 13).mul(0.6).add(striscia(11, 17, 19).mul(0.4))).mul(smoothstep(5, 17, v)).mul(sciolta).toVar();
+        const veli = smoothstep(0.36, 0.74, striscia(5, 34, 13).mul(0.5).add(striscia(11, 17, 19).mul(0.3)).add(striscia(23, 9, 24).mul(0.2))).mul(smoothstep(5, 17, v)).mul(sciolta).toVar();
         const chiara = mix(vec3(...FONDI.sabbia.tinta), vec3(...FONDI.neve.tinta), strati.neve!.clamp()).mul(0.8);
-        tinta.assign(mix(tinta, chiara, veli.mul(0.62)));
+        tinta.assign(mix(tinta, chiara, veli.mul(0.42)));
       });
     });
   }

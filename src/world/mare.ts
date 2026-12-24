@@ -235,7 +235,9 @@ export class Mare {
       const bianco = float(0).toVar();
       const soffio = soffiaRaso(p.xz as Coppia).length().toVar();
       const orma = leggiImpronta(p.xz as Coppia).y.toVar();
-      If(soffio.greaterThan(1.5).or(orma.greaterThan(0.3)), () => {
+      // proprio al centro l'aria è ferma, ma l'acqua è schiacciata lo stesso
+      const sotto = dalCentro(p.xz as Coppia).length().lessThan(scia.misure.x.mul(1.2)).and(scia.misure.y.greaterThan(4));
+      If(soffio.greaterThan(1.5).or(orma.greaterThan(0.3)).or(sotto), () => {
         const { cerchi, centro, corona } = CONFIG.mare.rotore;
         const via = dalCentro(p.xz as Coppia).toVar();
         const lungo = via.length().max(0.01).toVar();

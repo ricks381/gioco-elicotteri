@@ -521,13 +521,16 @@ export const CONFIG = {
     foschia: 8.5,
     grumi: 44,
     /** Quanto splende sotto il sole e quanto sotto il cielo. */
-    luceSole: 0.62,
-    luceCielo: 0.5,
+    luceSole: 0.47,
+    luceCielo: 0.37,
     /** Quanto si accende nel fascio del faro, e quanta luce del cielo resta di notte: meno luce diffusa = fascio più netto. */
     luceFaro: 0.8,
     notte: 0.4,
+    /** Grumi nella foschia: differenza tra dove è fitta e dove è rada (0-1), e quanto si stacca il lato in luce da quello in ombra. */
+    contrasto: 0.7,
+    rilievo: 2.6,
     /** Quanta luce lascia passare di lato: più alto = lato in ombra più scuro. */
-    ombra: 0.9,
+    ombra: 1.4,
     /** Turbolenza che rimescola le nuvole, rispetto alla velocità dell'aria lì attorno. */
     turbina: 0.2,
     /** Quanto resta sospesa: metri al secondo verso l'alto fuori dalla scia. */
@@ -539,7 +542,7 @@ export const CONFIG = {
      * `alta` = quanto sale rispetto alla sabbia; `colore` = tinta della polvere (sRGB); `grani` = che cosa vola via rasoterra e quanto.
      */
     superfici: {
-      sabbia: { quanta: 1, soglia: 5, alta: 1, colore: 0xd8b887, grani: 'sabbia', quanti: 1 },
+      sabbia: { quanta: 1, soglia: 5, alta: 1, colore: 0xd8b887, grani: 'sabbia', quanti: 0.75 },
       terra: { quanta: 0.55, soglia: 6, alta: 0.7, colore: 0xb0906a, grani: 'sassolini', quanti: 0.35 },
       secca: { quanta: 0.24, soglia: 7, alta: 0.55, colore: 0xb9a37a, grani: 'fili', quanti: 0.45 },
       erba: { quanta: 0.05, soglia: 9, alta: 0.5, colore: 0xa39a78, grani: 'fili', quanti: 0.3 },
@@ -550,7 +553,7 @@ export const CONFIG = {
       fango: { quanta: 0.05, soglia: 10, alta: 0.4, colore: 0x8a7558, grani: 'sassolini', quanti: 0.12 },
       asfalto: { quanta: 0.05, soglia: 8, alta: 0.35, colore: 0xb5ab9a, grani: 'carta', quanti: 0.004 },
       cemento: { quanta: 0.05, soglia: 8, alta: 0.35, colore: 0xb8b0a2, grani: 'carta', quanti: 0.004 },
-      acqua: { quanta: 0.3, soglia: 8, alta: 0.55, colore: 0xf2f6f8, grani: 'gocce', quanti: 0.9 },
+      acqua: { quanta: 0.22, soglia: 8, alta: 0.55, colore: 0xf2f6f8, grani: 'gocce', quanti: 0.9 },
     },
   },
 
@@ -691,6 +694,8 @@ export const CONFIG = {
     crepuscolo: 1.5,
     /** Di notte la luce diffusa conta tante volte di più: è l'occhio che si abitua al buio. */
     occhioNotte: 4.5,
+    /** Luce diffusa che non manca mai quando il sole è basso o appena tramontato. */
+    luceMinima: 3.6,
     /** Lo stesso all'alba e al tramonto, per sole e cielo; a mezzogiorno invece si stringe, altrimenti tutto è slavato. */
     occhioSera: 1.9,
     occhioMezzogiorno: 0.72,

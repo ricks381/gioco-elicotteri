@@ -8,10 +8,14 @@ import { luce } from '../world/luce';
 import type { Fondo as Profondita } from './composizione';
 import { CAMPO, GRIGLIA, IMPRONTA, presenza, type Polvere } from './polvere';
 import type { Coppia, Numero, Quaterna, Terna } from './tipi';
+import { vortici } from './vortici';
 
 const { nx, ny, nz, largo, alto } = GRIGLIA;
 /** La fittezza sta in un byte: si scrive la sua radice, così anche la foschia più leggera non fa gradini. */
 const PIENA = 0.7;
+/** Larghezza in metri del cubo di grumi, e metri che percorrono prima di ricominciare. */
+const LARGO_GRUMI = 15;
+const CORRE = 6.5;
 
 /** Faro di atterraggio che illumina la polvere: posizione, direzione, colore già con la sua forza. */
 export interface FaroAcceso {
@@ -57,6 +61,10 @@ export class Nuvola {
   private readonly alta = uniform(new THREE.Vector3());
   private readonly tinta = uniform(new THREE.Vector3(1, 1, 1));
   private readonly tempo = uniform(0);
+  private readonly grumi = vortici();
+  /** Strada fatta dai grumi, in giri di `GIRO` metri: corre quando il rotore spinge. */
+  private readonly corsa = uniform(0);
+  private prima = 0;
   private readonly umida = uniform(0);
   /** Quanto splende la polvere: sotto il sole e sotto il cielo. */
   private readonly rende = uniform(new THREE.Vector2(1, 1));
@@ -100,6 +108,24 @@ export class Nuvola {
     const uvw = p.sub(this.origine).div(vec3(nx * largo, ny * alto, nz * largo));
     const v = texture3D(this.griglia, uvw).level(float(0) as never);
     return vec3(v.r.mul(v.r).mul(PIENA), v.g, v.b) as unknown as Terna;
+  }
+
+  /** Grumi portati verso l'esterno: quanto è più o meno fitto qui (media 1) e quanta luce del sole prende questo lato. */
+  private grumo(p: Terna): Coppia {
+    return Fn(() => {
+      const via = p.xz.sub(zona.xy).toVar();
+      const verso = via.div(via.length().max(3)).toVar();
+      const v = vec3(verso.x, 0.24, verso.y).mul(CORRE).toVar();
+      const q = vec4(0).toVar();
+      // due copie sfasate che si danno il cambio: nessuna fa in tempo a stirarsi troppo
+      for (const [sfasa, spostato] of [[0, 0], [0.5, 0.37]] as const) {
+        const f = this.corsa.add(sfasa).fract().toVar();
+        q.addAssign(texture3D(this.grumi, p.sub(v.mul(f)).div(vec3(LARGO_GRUMI, LARGO_GRUMI * 0.7, LARGO_GRUMI)).add(this.corsa.add(sfasa).floor().mul(0.31).add(spostato))).level(float(0) as never).mul(f.mul(2).sub(1).abs().oneMinus()));
+      }
+      const fitto = smoothstep(0.26, 0.74, q.x).mul(CONFIG.polvere.contrasto * 2).add(1 - CONFIG.polvere.contrasto);
+      const lato = q.yzw.sub(0.5).dot(luce.verso).mul(-CONFIG.polvere.rilievo).add(1).clamp(0.25, 1.9);
+      return vec2(fitto, lato);
+    })() as unknown as Coppia;
   }
 
   /** Luce del faro in un punto: cono morbido che cala con il quadrato della distanza. */
@@ -201,9 +227,11 @@ export class Nuvola {
           const p = cameraPosition.add(dir.mul(prima.add(dt.mul(salto.mul(0.4).add(0.3))))).toVar();
           prima.assign(t);
           const q = this.leggi(p as unknown as Terna).toVar();
-          If(q.x.greaterThan(0.0004), () => {
-            const resta = q.x.mul(dt).mul(metri).negate().exp().toVar();
-            const qui = sole.mul(q.y).add(luce.cielo.mul(q.z).mul(this.rende.y));
+          If(q.x.greaterThan(0.00004), () => {
+            // lontano i passi sono lunghi: i grumi più piccoli del passo farebbero grana
+            const g = mix(vec2(1), this.grumo(p as unknown as Terna), smoothstep(9, 2.5, dt.mul(metri))).toVar();
+            const resta = q.x.mul(g.x).mul(dt).mul(metri).negate().exp().toVar();
+            const qui = sole.mul(q.y).mul(g.y).add(luce.cielo.mul(q.z).mul(this.rende.y));
             somma.addAssign(qui.mul(passa).mul(resta.oneMinus()));
             passa.mulAssign(resta);
           });
@@ -327,7 +355,7 @@ export class Nuvola {
   }
 
   /** Vero se c'è qualcosa da disegnare. `avanti` = secondi passati dall'ultimo passo della polvere. */
-  aggiorna(p: Polvere, camera: THREE.PerspectiveCamera, tempo: number, avanti: number, suolo: THREE.Vector3, faro: FaroAcceso | null): boolean {
+  aggiorna(p: Polvere, camera: THREE.PerspectiveCamera, tempo: number, avanti: number, suolo: THREE.Vector3, forza: number, faro: FaroAcceso | null): boolean {
     zona.value.set(suolo.x, suolo.z, suolo.y, p.totale > 0.02 || p.segnata ? 1 : 0);
     if (p.cambiata) {
       p.cambiata = false;
@@ -339,9 +367,13 @@ export class Nuvola {
     this.gruppo.visible = p.totale > 0.02;
     if (!this.gruppo.visible) return false;
     this.tempo.value = tempo % 4096;
+    // a rotore fermo la nuvola quasi si posa, sotto la scia ribolle
+    this.corsa.value = (this.corsa.value + Math.min(0.1, Math.max(0, tempo - this.prima)) * (0.08 + 0.026 * forza)) % 512;
+    this.prima = tempo;
     this.tinta.value.copy(p.tinta);
     this.umida.value = p.umida;
-    this.rende.value.set(CONFIG.polvere.luceSole, CONFIG.polvere.luceCielo * (1 - (1 - CONFIG.polvere.notte) * luce.notte.value));
+    const chiara = 1 + 0.3 * p.chiara;
+    this.rende.value.set(CONFIG.polvere.luceSole * chiara, CONFIG.polvere.luceCielo * chiara * (1 - (1 - CONFIG.polvere.notte) * luce.notte.value));
     if (faro) {
       this.faroP.value.copy(faro.p);
       this.faroV.value.copy(faro.verso);
@@ -360,7 +392,7 @@ export class Nuvola {
       byte[i * 4] = Math.min(255, Math.round(Math.sqrt(f / PIENA) * 255));
       byte[i * 4 + 1] = Math.round(p.sole[i]! * 255);
       byte[i * 4 + 2] = Math.round(p.cielo[i]! * 255);
-      if (f < 5e-4) continue;
+      if (f < 6e-5) continue;
       const q = [x, j, k];
       for (let a = 0; a < 3; a++) (mi[a] = Math.min(mi[a]!, q[a]!)), (ma[a] = Math.max(ma[a]!, q[a]!));
     }

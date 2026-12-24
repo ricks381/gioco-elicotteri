@@ -278,9 +278,16 @@ export class Polvere {
       }
     }
     if (!polvere) return;
+    this.sfuma();
     const s = 1 / polvere;
     this.umida = umida * s;
     this.tinta.lerp(new Vector3(tinta[0]! * s, tinta[1]! * s, tinta[2]! * s), 0.2);
+  }
+
+  /** Ai bordi della griglia la foschia va a zero: finendo di colpo si vedrebbe una parete. */
+  private sfuma(): void {
+    const orlo = (i: number, n: number) => Math.min(1, Math.min(i, n - 1 - i) / 4);
+    for (let k = 0, q = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++, q++) this.fitta[q]! *= orlo(i, nx) * orlo(k, nz) * Math.min(1, (ny - 1 - j) / 3);
   }
 
   /** Quanta luce arriva in ogni cella: dal sole camminando verso di lui, dal cielo guardando in su. */
@@ -292,7 +299,8 @@ export class Polvere {
       const lungo = (p - (passi[i - 1] ?? 0)) * 3.4;
       return { i: Math.round((verso.x * l) / largo), j: Math.round((verso.y * l) / alto), k: Math.round((verso.z * l) / largo), lungo };
     });
-    const forte = CONFIG.polvere.ombra;
+    // neve e spruzzi rimbalzano quasi tutta la luce: restano chiari anche dentro
+    const forte = CONFIG.polvere.ombra * (1 - 0.65 * this.chiara);
     const f = this.fitta;
     for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) {
       let sopra = 0;
@@ -351,6 +359,11 @@ export class Polvere {
     const [a, b] = [u - i, v - k];
     const l = (di: number, dk: number) => this.sole[(k + dk) * ny * nx + i + di]!;
     return (l(0, 0) * (1 - a) + l(1, 0) * a) * (1 - b) + (l(0, 1) * (1 - a) + l(1, 1) * a) * b;
+  }
+
+  /** Da 0 a 1: sabbia o neve. */
+  get chiara(): number {
+    return gradino((this.tinta.x + this.tinta.y + this.tinta.z) / 3, 0.55, 0.88);
   }
 
   /** Quanto è fitta la polvere in un punto, in 1/m. */

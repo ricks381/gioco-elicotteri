@@ -35,7 +35,7 @@ export const TEMPI: Record<IdMeteo, Tempo> = {
   nuvoloso: { ...SERENO, copertura: 0.86, densita: 0.75, sole: 0.55, vista: 7000, grigio: 0.35 },
   pioggia: { ...SERENO, copertura: 1, densita: 1, sole: 0.16, vista: 2600, nebbia: 0.00025, spessa: 260, grigio: 0.85, pioggia: 1, vento: 5, raffiche: 0.15 },
   vento: { ...SERENO, copertura: 0.55, densita: 0.55, vista: 12_000, vento: 15, raffiche: 0.3 },
-  nebbia: { ...SERENO, copertura: 0.5, densita: 0.35, sole: 0.5, vista: 3200, nebbia: 0.011, spessa: 46, grigio: 0.6 },
+  nebbia: { ...SERENO, copertura: 0.5, densita: 0.35, sole: 0.62, vista: 3200, nebbia: 0.011, spessa: 46, grigio: 0.5 },
   sabbia: { ...SERENO, copertura: 0.3, densita: 0.3, sole: 0.42, vista: 900, nebbia: 0.011, spessa: 110, grigio: 0.2, polvere: 1, vento: 14, raffiche: 0.35 },
 };
 

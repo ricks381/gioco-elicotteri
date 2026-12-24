@@ -46,7 +46,7 @@ export class Effetti {
     aggiornaScia(volo?.scia ?? null, tempo);
     this.polvere.abbondanza = quanti;
     this.granelli.aggiorna(tempo, quanti);
-    this.composizione.sospesa = this.nuvola.aggiorna(this.polvere, camera, tempo, Math.min(PASSO, this.attesa), this.suolo, faro);
+    this.composizione.sospesa = this.nuvola.aggiorna(this.polvere, camera, tempo, Math.min(PASSO, this.attesa), this.suolo, volo?.scia.forza ?? 0, faro);
   }
 
   svuota(): void {

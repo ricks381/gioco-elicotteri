@@ -18,7 +18,7 @@ const [SPICCHI, ANELLI] = [8, 2];
  * `salta` = altezza dei salti (m); `corre` = quanto segue l'aria; `gira` = quanto si rigira; `colore` sRGB.
  */
 const ASPETTO: Record<Grano, { grande: number; lungo: number; salta: number; corre: number; gira: number; colore: number }> = {
-  sabbia: { grande: 0.022, lungo: 7, salta: 0.5, corre: 0.75, gira: 0, colore: 0xe6cb9c },
+  sabbia: { grande: 0.016, lungo: 8, salta: 0.5, corre: 0.75, gira: 0, colore: 0xc9a978 },
   sassolini: { grande: 0.034, lungo: 1.3, salta: 0.55, corre: 0.4, gira: 1, colore: 0x8f8574 },
   fili: { grande: 0.02, lungo: 7, salta: 1.5, corre: 0.5, gira: 1, colore: 0x9a9a52 },
   foglie: { grande: 0.075, lungo: 1.5, salta: 3.2, corre: 0.42, gira: 1, colore: 0x8a6a34 },
@@ -111,9 +111,9 @@ export class Granelli {
             p.addAssign(d1.mul(angolo.x).mul(grande.mul(mix(forma.y.mul(vede), forma.y, colore.w))).add(d2.mul(angolo.y).mul(grande).mul(piatto)).mul(svanisce));
             const sole = luce.diretta.mul(mix(float(0.13), lib.mul(1.3).sin().mul(0.13).add(0.22), colore.w));
             // sabbia, neve e gocce in controluce si accendono
-            const contro = smoothstep(0.3, 1, via.div(d).dot(luce.verso).negate()).mul(colore.w.oneMinus()).mul(3).add(1);
+            const contro = smoothstep(0.3, 1, via.div(d).dot(luce.verso).negate()).mul(colore.w.oneMinus()).mul(1.5).add(1);
             const vario = caso(16).mul(0.5).add(0.72);
-            tinta.assign(colore.rgb.mul(vario).mul(sole.mul(contro).add(luce.cielo.mul(0.6))));
+            tinta.assign(colore.rgb.mul(vario).mul(sole.mul(contro).add(luce.cielo.mul(0.45))));
             esce.assign(p);
           });
         });

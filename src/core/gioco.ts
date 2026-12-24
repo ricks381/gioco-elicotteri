@@ -420,8 +420,7 @@ export class Gioco {
     if (this.sessione) {
       this.sessione.soffia(this.meteo.adesso);
       this.sessione.passo(dt);
-      const { volo } = this.sessione;
-      this.effetti.passo(dt, volo.scia, volo.letture.vento, this.cielo.direzione, volo.adesso.posizione);
+      this.effetti.passo(dt, this.sessione.volo, this.sessione.elicottero.radice, this.cielo.direzione);
       return;
     }
     this.rotazione.prima = this.rotazione.ora;
@@ -492,7 +491,7 @@ export class Gioco {
     this.mare.aggiorna(camera, this.cielo.sole, this.cielo.direzione);
     const scia = this.sessione?.volo.scia ?? null;
     const abbondanza = this.risoluzioneAutomatica && this.adatta.valore <= CONFIG.disegno.risoluzioneMinima ? 0.5 : 1;
-    this.effetti.aggiorna(camera, ora, scia, abbondanza, this.sessione?.elicottero.faroAcceso ?? null);
+    this.effetti.aggiorna(camera, ora, this.sessione?.volo ?? null, this.sessione?.elicottero.radice ?? null, abbondanza, this.sessione?.elicottero.faroAcceso ?? null);
     this.campo.aggiorna(vento, ora, scia && ((x, z) => scia.raso(x, z)));
     this.costruzioni.aggiorna(camera.position, this.cielo.altezzaSole, ora, this.congelato ? 0 : dt, vento, this.onde, this.sessione?.visitatore ?? null);
     this.vegetazione.aggiorna(camera, vento, ora, this.cielo.sole, this.cielo.direzione);

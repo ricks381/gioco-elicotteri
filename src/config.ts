@@ -337,6 +337,8 @@ export const CONFIG = {
     ritardoPrua: 0.45,
     /** Ampiezza della vibrazione in cabina, in metri. */
     vibrazione: 0.0035,
+    /** Tremito della fusoliera visto da fuori, in metri: in hovering, attorno ai 35 km/h, in crociera veloce, con il massimo carico appeso. */
+    tremito: { fermo: 0.0022, traslazione: 0.005, veloce: 0.0035, carico: 0.003 },
     /** Durata massima di un'inquadratura cinematica, in secondi. */
     durataFissa: 10,
   },
@@ -349,6 +351,8 @@ export const CONFIG = {
     /** Tra questi giri (1 = regime) le pale lasciano il posto al disco sfocato. */
     sfocaDa: 0.3,
     sfocaA: 0.62,
+    /** I pezzetti del mozzo più lontani di così dal centro (metri) sono bulloni delle pale: spariscono con loro. */
+    bulloni: 0.72,
     /** Tempo di scatto simulato, in secondi: più lungo = scia più larga. */
     otturatore: 0.009,
     /** Quanto si addensa il disco visto di taglio: più piccolo = più scuro (tra 0,1 e 1). */
@@ -519,6 +523,9 @@ export const CONFIG = {
     /** Quanto splende sotto il sole e quanto sotto il cielo. */
     luceSole: 0.62,
     luceCielo: 0.5,
+    /** Quanto si accende nel fascio del faro, e quanta luce del cielo resta di notte: meno luce diffusa = fascio più netto. */
+    luceFaro: 0.8,
+    notte: 0.4,
     /** Quanta luce lascia passare di lato: più alto = lato in ombra più scuro. */
     ombra: 0.9,
     /** Turbolenza che rimescola le nuvole, rispetto alla velocità dell'aria lì attorno. */
@@ -545,6 +552,22 @@ export const CONFIG = {
       cemento: { quanta: 0.05, soglia: 8, alta: 0.35, colore: 0xb8b0a2, grani: 'carta', quanti: 0.004 },
       acqua: { quanta: 0.3, soglia: 8, alta: 0.55, colore: 0xf2f6f8, grani: 'gocce', quanti: 0.9 },
     },
+  },
+
+  /** Aria calda e fumo dietro gli scarichi dei motori. */
+  scarichi: {
+    /** Metri di getto caldo che si vedono tremolare, e raggio in fondo. */
+    lungo: 7,
+    largo: 0.95,
+    /** Quanto si sposta lo sfondo, in metri. */
+    trema: 0.035,
+    /** Velocità del getto alla bocca, in metri al secondo. */
+    getto: 22,
+    /** All'accensione: sbuffi al secondo, quanto coprono, quanto durano, e fino a quale frazione dei giri escono. */
+    sbuffi: 7,
+    fumo: 0.06,
+    vitaFumo: 3.2,
+    fumoFinoA: 0.3,
   },
 
   /** Disegno del terreno: riquadri che si dividono in quattro avvicinandosi. La forma viene da `npm run mondo`, i luoghi da `src/world/luoghi.json`. */
@@ -689,7 +712,7 @@ export const CONFIG = {
   sporco: {
     /** Secondi in una nuvola fitta (si vede a 20 metri) per impolverarsi del tutto, e quanto ci si può sporcare. */
     impolvera: 45,
-    massimo: 0.85,
+    massimo: 0.62,
     /** Secondi di pioggia per bagnarsi e per lavare via la polvere, e secondi per asciugarsi. */
     bagna: 12,
     lava: 25,

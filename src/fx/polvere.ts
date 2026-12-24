@@ -148,6 +148,17 @@ export class Polvere {
     d[k + UMIDA] = che === 'acqua' ? 1 : 0;
   }
 
+  /** Uno sbuffo di fumo in un punto qualsiasi: poi si muove con l'aria come tutto il resto. */
+  sbuffo(p: Vector3, v: Vector3, raggio: number, quanto: number, vita: number): void {
+    if (this.quante >= this.massime) return;
+    const grigio = 0.3 + 0.1 * this.caso();
+    // posizione, velocità, raggio, età, vita, massa, giro, quanto gira, disegno, velo, colore, quanto sale, acqua (sotto zero = fumo)
+    this.dati.set(
+      [p.x, p.y, p.z, v.x, v.y, v.z, raggio * (0.8 + 0.4 * this.caso()), 0, vita * (0.7 + 0.6 * this.caso()), quanto, this.caso() * 6.28318, this.caso() - 0.5, Math.floor(this.caso() * 16), 0, grigio, grigio, grigio * 1.04, 0.8, -1],
+      this.quante++ * CAMPI,
+    );
+  }
+
   private readonly aria = new Vector3();
   private readonly qui = new Vector3();
   private tempo = 0;
@@ -227,10 +238,13 @@ export class Polvere {
     const { foschia } = CONFIG.polvere;
     const tinta = [0, 0, 0];
     let umida = 0;
+    let polvere = 0;
     const [px, py, pz] = this.pesi;
     for (let k = 0; k < this.quante * CAMPI; k += CAMPI) {
       const p = d[k + MASSA]! * presenza(d[k + ETA]!, d[k + VITA]!);
-      if (p < 1e-4) continue;
+      // il fumo degli scarichi è solo sbuffi: non diventa foschia
+      if (p < 1e-4 || d[k + UMIDA]! < 0) continue;
+      polvere += p;
       for (let i = 0; i < 3; i++) tinta[i]! += d[k + TR + i]! * p;
       umida += d[k + UMIDA]! * p;
       const r = d[k + R]!;
@@ -263,7 +277,8 @@ export class Polvere {
         }
       }
     }
-    const s = 1 / m;
+    if (!polvere) return;
+    const s = 1 / polvere;
     this.umida = umida * s;
     this.tinta.lerp(new Vector3(tinta[0]! * s, tinta[1]! * s, tinta[2]! * s), 0.2);
   }

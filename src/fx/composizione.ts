@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { float, Fn, If, ivec2, renderOutput, screenUV, texture, uniform, vec2, vec4 } from 'three/tsl';
+import { float, Fn, If, ivec2, renderOutput, screenUV, sin, smoothstep, texture, uniform, vec2, vec4 } from 'three/tsl';
 import { CONFIG } from '../config';
 import type { Motore } from '../core/motore';
 import type { Coppia, Numero, Quaterna } from './tipi';
@@ -18,6 +18,14 @@ export class Composizione {
   readonly aria = new THREE.Scene();
   /** Falso quando nell'aria non c'è niente: non si disegna e non costa. */
   sospesa = false;
+  /** Aria calda dietro gli scarichi: inizio e fine del getto sullo schermo; poi raggi, distanza, grandezza di un metro. */
+  readonly calore = {
+    quanto: uniform(0),
+    tempo: uniform(0),
+    aspetto: uniform(1),
+    getti: [uniform(new THREE.Vector4()), uniform(new THREE.Vector4())],
+    raggi: [uniform(new THREE.Vector4()), uniform(new THREE.Vector4())],
+  };
   private readonly velo: THREE.RenderTarget;
   private readonly pieno = uniform(new THREE.Vector2(1, 1));
   private readonly mezzo = uniform(new THREE.Vector2(1, 1));
@@ -49,13 +57,48 @@ export class Composizione {
 
   private disegno(): Quaterna {
     return Fn(() => {
-      const c = texture(this.mondo.texture, screenUV).rgb.toVar();
+      const dove = screenUV.toVar();
+      If(this.calore.quanto.greaterThan(0), () => {
+        dove.addAssign(this.tremola());
+      });
+      const c = texture(this.mondo.texture, dove).level(float(0)).rgb.toVar();
       If(this.attiva.greaterThan(0), () => {
         const v = this.ingrandisci();
         c.assign(c.mul(v.a.oneMinus().max(0)).add(v.rgb));
       });
       return vec4(c, 1);
     })() as unknown as Quaterna;
+  }
+
+  /** Di quanto l'aria calda sposta ciò che si vede dietro. */
+  private tremola(): Coppia {
+    const { quanto, tempo, aspetto, getti, raggi } = this.calore;
+    const sposta = vec2(0).toVar();
+    getti.forEach((g, i) => {
+      const r = raggi[i]!;
+      const p = vec2(screenUV.x.mul(aspetto), screenUV.y).sub(g.xy).toVar();
+      const asse = g.zw.sub(g.xy).toVar();
+      const lungo = asse.length().max(1e-4).toVar();
+      const verso = asse.div(lungo).toVar();
+      const avanti = p.dot(verso).toVar();
+      const t = avanti.div(lungo).toVar();
+      const largo = r.x.add(r.y.sub(r.x).mul(t.clamp(0, 1))).max(1e-5);
+      const fianco = p.x.mul(verso.y).sub(p.y.mul(verso.x)).toVar();
+      const forma = smoothstep(1, 0.25, fianco.abs().div(largo)).mul(smoothstep(-0.02, 0.05, t)).mul(smoothstep(1, 0.25, t)).toVar();
+      If(forma.greaterThan(0.004).and(r.w.greaterThan(0)), () => {
+        // solo ciò che sta dietro al getto
+        If(this.fondo(screenUV as unknown as Coppia).greaterThan(r.z), () => {
+          const [u, w] = [avanti.div(r.w).toVar(), fianco.div(r.w).toVar()];
+          const corre = u.sub(tempo.mul(9)).toVar();
+          const onda = vec2(
+            sin(corre.mul(11).add(w.mul(17)).add(i * 2)).add(sin(corre.mul(23).sub(w.mul(31)))).add(sin(corre.mul(5.3).add(w.mul(43))).mul(0.7)),
+            sin(corre.mul(13).sub(w.mul(19)).add(i * 3)).add(sin(corre.mul(29).add(w.mul(27)))).add(sin(corre.mul(6.1).sub(w.mul(39))).mul(0.7)),
+          );
+          sposta.addAssign(onda.mul(forma).mul(r.w).mul(quanto).mul(CONFIG.scarichi.trema * 0.4));
+        });
+      });
+    });
+    return vec2(sposta.x.div(aspetto), sposta.y) as unknown as Coppia;
   }
 
   /** Riporta il velo a grandezza piena: vicino ai bordi prende solo i punti che stanno alla stessa distanza, così la polvere non sbava sull'elicottero. */

@@ -76,6 +76,8 @@ export interface DatiElicottero {
   ingombro: { raggio: number; avanti: number };
   /** Mezza larghezza, altezza e lunghezza della fusoliera attorno all'albero: lì dentro non piove. */
   coperto: [number, number, number];
+  /** Scarico del motore di destra (l'altro è allo specchio): bocca, direzione del getto e raggio. */
+  scarico: { da: Punto; verso: Punto; raggio: number };
   /** Fila di palle che riempie la fusoliera, dal muso alla coda: per l'ombra morbida che fa sul terreno lì sotto. */
   pancia: { da: Punto; a: Punto; raggio: number; quante: number };
   volo: DatiVolo;
@@ -116,6 +118,7 @@ export const ELICOTTERI: Record<IdElicottero, DatiElicottero> = {
     inquadratura: { altezza: 1.9, distanza: 25 },
     ingombro: { raggio: 9.9, avanti: -1.4 },
     coperto: [1.2, 1.55, 6],
+    scarico: { da: [1.22, 1.2, 2.4], verso: [0.5, 0.05, 1], raggio: 0.26 },
     pancia: { da: [0, -0.1, -3.2], a: [0, 0, 2.6], raggio: 1.15, quante: 3 },
     volo: {
       rotori: [{ mozzo: 'mozzo_princ', centro: [0, 1.997, -0.054], raggio: 8.18, senso: 1, albero: 3 }],
@@ -174,6 +177,7 @@ export const ELICOTTERI: Record<IdElicottero, DatiElicottero> = {
     inquadratura: { altezza: 2.3, distanza: 31 },
     ingombro: { raggio: 15.4, avanti: 0 },
     coperto: [1.75, 1.8, 8.4],
+    scarico: { da: [1.22, 1.35, 5.78], verso: [0, 0, 1], raggio: 0.29 },
     pancia: { da: [0, -0.1, -6.2], a: [0, -0.1, 5], raggio: 1.3, quante: 4 },
     volo: {
       rotori: [

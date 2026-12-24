@@ -105,9 +105,53 @@ export class Nuvola {
   /** Luce del faro in un punto: cono morbido che cala con il quadrato della distanza. */
   private faro(p: Terna): Terna {
     const v = p.sub(this.faroP);
-    const d2 = v.dot(v).max(0.6);
-    const c = v.div(d2.sqrt()).dot(this.faroV);
+    const d2 = v.dot(v).max(16);
+    const c = v.div(v.length().max(0.01)).dot(this.faroV);
     return this.faroC.mul(smoothstep(this.faroB, this.faroB.mul(0.35).add(0.65), c)).div(d2) as unknown as Terna;
+  }
+
+  /**
+   * Luce del faro che arriva all'occhio lungo uno sguardo. Il pezzo dentro il cono si trova con una formula e si divide in angoli uguali
+   * visti dalla lampada: così bastano sei punti e il fascio non ha righe.
+   */
+  private fascio(vista: Terna, da: Numero, fino: Numero, passa: Numero): Terna {
+    return Fn(() => {
+      const o = cameraPosition.sub(this.faroP).toVar();
+      const c2 = this.faroB.mul(this.faroB).toVar();
+      const [dv, ov, dof] = [vista.dot(this.faroV).toVar(), o.dot(this.faroV).toVar(), vista.dot(o).toVar()];
+      const a = dv.mul(dv).sub(c2).toVar();
+      a.assign(mix(a, float(1e-5), a.abs().lessThan(1e-5).toFloat()));
+      const b = dv.mul(ov).sub(dof.mul(c2)).toVar();
+      const c = ov.mul(ov).sub(o.dot(o).mul(c2)).toVar();
+      const delta = b.mul(b).sub(a.mul(c)).toVar();
+      const fuori = vec3(0).toVar();
+      If(delta.greaterThan(0), () => {
+        const r = delta.sqrt().toVar();
+        const [p, q] = [b.negate().sub(r).div(a).toVar(), b.negate().add(r).div(a).toVar()];
+        const [prima, dopo] = [p.min(q).toVar(), p.max(q).toVar()];
+        // di traverso si sta tra le due intersezioni; guardando lungo il fascio, da una in poi o fino all'altra
+        const verso = dv.greaterThan(0);
+        const t0 = mix(prima, mix(float(-1e4), dopo, verso.toFloat()), a.greaterThan(0).toFloat()).max(da).toVar();
+        const t1 = mix(dopo, mix(prima, float(1e4), verso.toFloat()), a.greaterThan(0).toFloat()).min(fino).toVar();
+        const davanti = ov.add(dv.mul(t0.add(t1).mul(0.5))).greaterThan(0);
+        If(t1.greaterThan(t0).and(davanti), () => {
+          const m = dof.negate().toVar();
+          const h = o.dot(o).sub(m.mul(m)).max(0.16).sqrt().toVar();
+          const [g0, g1] = [t0.sub(m).div(h).atan().toVar(), t1.sub(m).div(h).atan().toVar()];
+          const luci = float(0).toVar();
+          const lungo = fino.sub(da).max(0.01).toVar();
+          for (const f of [0.083, 0.25, 0.417, 0.583, 0.75, 0.917]) {
+            const t = m.add(h.mul(mix(g0, g1, f).tan())).toVar();
+            const p = cameraPosition.add(vista.mul(t)).toVar();
+            const via = p.sub(this.faroP);
+            const orlo = smoothstep(this.faroB, this.faroB.mul(0.35).add(0.65), via.div(via.length().max(0.01)).dot(this.faroV));
+            luci.addAssign(this.leggi(p as unknown as Terna).x.mul(orlo).mul(passa.max(1e-4).pow(t.sub(da).div(lungo).clamp())));
+          }
+          fuori.assign(this.faroC.mul(luci.mul(g1.sub(g0)).div(h).div(6)).mul(CONFIG.polvere.luceFaro));
+        });
+      });
+      return fuori;
+    })() as unknown as Terna;
   }
 
   /** Quanta luce rimanda verso l'occhio la polvere attraversata dal sole: di più in controluce. Media 1 su tutte le direzioni. */
@@ -159,10 +203,14 @@ export class Nuvola {
           const q = this.leggi(p as unknown as Terna).toVar();
           If(q.x.greaterThan(0.0004), () => {
             const resta = q.x.mul(dt).mul(metri).negate().exp().toVar();
-            const qui = sole.mul(q.y).add(luce.cielo.mul(q.z).mul(this.rende.y)).add(this.faro(p as unknown as Terna).mul(0.12));
+            const qui = sole.mul(q.y).add(luce.cielo.mul(q.z).mul(this.rende.y));
             somma.addAssign(qui.mul(passa).mul(resta.oneMinus()));
             passa.mulAssign(resta);
           });
+        });
+        // il fascio del faro
+        If(this.faroC.r.greaterThan(0), () => {
+          somma.addAssign(this.fascio(vista as unknown as Terna, da.mul(metri) as unknown as Numero, fino.mul(metri) as unknown as Numero, passa as unknown as Numero));
         });
         // arcobaleno negli spruzzi: a 42 gradi dal punto opposto al sole, più uno debole e rovesciato a 51
         If(this.umida.greaterThan(0.05), () => {
@@ -223,7 +271,7 @@ export class Nuvola {
       const q = this.leggi(nelMondo as unknown as Terna);
       return vec3(q.y, q.z, 0);
     })(), 'vSbuffoLuce') as unknown as Terna;
-    const vFaro = varying(this.faro(posto.xyz as unknown as Terna), 'vSbuffoFaro') as unknown as Terna;
+    const vMondo = varying(nelMondo, 'vSbuffoMondo') as unknown as Terna;
     // la foschia che c'è tra l'occhio e la nuvoletta la copre
     const vPassa = varying(Fn(() => {
       const via = posto.xyz.sub(cameraPosition).toVar();
@@ -260,7 +308,10 @@ export class Nuvola {
       const dietro = a.mul(-1.6).exp().mul(0.85).add(0.1);
       const sole = diLato.add(mix(dietro, forma.g, vSole.z.greaterThan(0).toFloat()).mul(s.z));
       const cielo = lati.b.mul(0.55).add(forma.g.mul(0.3)).add(0.2);
-      const c = luce.diretta.mul(sole).mul(vLuce.x).mul(vFase).mul(this.rende.x).mul(0.42).add(luce.cielo.mul(cielo).mul(vLuce.y).mul(this.rende.y)).add(vFaro.mul(forma.g).mul(0.16));
+      const c = luce.diretta.mul(sole).mul(vLuce.x).mul(vFase).mul(this.rende.x).mul(0.42).add(luce.cielo.mul(cielo).mul(vLuce.y).mul(this.rende.y)).toVar();
+      If(this.faroC.r.greaterThan(0), () => {
+        c.addAssign(this.faro(vMondo).mul(forma.g).mul(CONFIG.polvere.luceFaro * 0.35));
+      });
       return vec4(c.mul(vColore.rgb).mul(alfa), alfa);
     })() as never;
 
@@ -290,7 +341,7 @@ export class Nuvola {
     this.tempo.value = tempo % 4096;
     this.tinta.value.copy(p.tinta);
     this.umida.value = p.umida;
-    this.rende.value.set(CONFIG.polvere.luceSole, CONFIG.polvere.luceCielo);
+    this.rende.value.set(CONFIG.polvere.luceSole, CONFIG.polvere.luceCielo * (1 - (1 - CONFIG.polvere.notte) * luce.notte.value));
     if (faro) {
       this.faroP.value.copy(faro.p);
       this.faroV.value.copy(faro.verso);

@@ -11,6 +11,7 @@ export interface Impostazioni {
   modalita: Modalita;
   avvioRapido: boolean;
   vento: keyof typeof CONFIG.vento.scelte;
+  mare: keyof typeof CONFIG.mare.scelte;
   carburante: boolean;
   hud: 'completo' | 'minimo' | 'spento';
   /** Sensibilità, dimensione e trasparenza dei comandi: 1 = normale. */
@@ -32,6 +33,7 @@ export const PREDEFINITE: Impostazioni = {
   modalita: 'assistita',
   avvioRapido: true,
   vento: 'leggero',
+  mare: 'mosso',
   carburante: true,
   hud: 'completo',
   sensibilita: 1,
@@ -61,6 +63,7 @@ export function leggiImpostazioni(testo: string | null): Impostazioni {
   const scelte: Partial<Record<keyof Impostazioni, readonly string[]>> = {
     modalita: ['assistita', 'realistica'],
     vento: ['calmo', 'leggero', 'forte'],
+    mare: ['calmo', 'mosso', 'agitato', 'tempesta'],
     hud: ['completo', 'minimo', 'spento'],
   };
   for (const chiave of Object.keys(PREDEFINITE) as (keyof Impostazioni)[]) {

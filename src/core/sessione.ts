@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu';
 import { CONFIG } from '../config';
 import type { Agganciabile } from '../physics/carico';
 import type { Comandi } from '../physics/controllo';
+import type { Onde } from '../physics/onde';
 import { MondoFisico } from '../physics/mondo';
 import { gradino, limita } from '../physics/numeri';
 import { Volo, type Evento, type Partenza } from '../physics/volo';
@@ -57,7 +58,7 @@ export class Sessione {
     seme: number,
   ) {
     for (const o of campo.ostacoli) mondo.aggiungi(o);
-    this.telecamere = new Telecamere(motore, rilievo, mondo);
+    this.telecamere = new Telecamere(motore, mondo);
     this.voli = new Map([...elicotteri.keys()].map((id) => [id, new Volo(mondo, id, seme)]));
     this.operazioni = new Operazioni(mondo, this.voli, cortile);
     this.operazioni.alEvento = (e) => this.evento(e);
@@ -71,8 +72,13 @@ export class Sessione {
     this.applicaImpostazioni();
   }
 
-  static async crea(motore: Motore, elicotteri: ReadonlyMap<IdElicottero, Elicottero>, rilievo: Rilievo, campo: Campo, cortile: Cortile, impostazioni: Impostazioni, seme: number): Promise<Sessione> {
-    return new Sessione(await MondoFisico.crea(rilievo, BASE), motore, elicotteri, rilievo, campo, cortile, impostazioni, seme);
+  static async crea(motore: Motore, elicotteri: ReadonlyMap<IdElicottero, Elicottero>, rilievo: Rilievo, campo: Campo, cortile: Cortile, impostazioni: Impostazioni, seme: number, onde: Onde): Promise<Sessione> {
+    const mondo = await MondoFisico.crea(rilievo, BASE);
+    mondo.acqua = (x, z) => {
+      const fondo = -rilievo.altezza(x, z);
+      return fondo < -onde.massima ? null : onde.altezza(x, z, fondo);
+    };
+    return new Sessione(mondo, motore, elicotteri, rilievo, campo, cortile, impostazioni, seme);
   }
 
   get volo(): Volo {
@@ -224,6 +230,7 @@ export class Sessione {
       for (const e of altro.eventi.splice(0)) if (e.tipo === 'incidente') this.avvisa({ testo: `${altro.dati.nome} distrutto. Con Riparti dalla base torna intero`, tono: 'grave', dura: 6 });
     }
     this.confini(dt);
+    if (v.bagnato > 0 && !v.distrutto && v.bagnato - dt <= 0.5 && v.bagnato > 0.5) this.avvisa({ testo: 'Sei in acqua: risali subito, la fusoliera si riempie', tono: 'grave', dura: 5 });
     if (this.dopoIncidente !== null) {
       this.dopoIncidente += dt;
       const { attesa, dissolvenza } = CONFIG.incidente;
@@ -244,7 +251,7 @@ export class Sessione {
       else this.avvisa({ testo: `Danni: hai toccato a ${kmh(e.velocita)} m/s. Il motore ha perso potenza`, tono: 'grave', dura: 5 });
       this.telecamere.scuoti(limita((e.velocita - 0.8) / 5, 0, 0.8));
     } else if (e.tipo === 'incidente') {
-      this.avvisa({ testo: e.causa === 'pale' ? 'Le pale hanno urtato un ostacolo' : 'Impatto troppo violento', tono: 'grave', dura: 4 });
+      this.avvisa({ testo: { pale: 'Le pale hanno urtato un ostacolo', schianto: 'Impatto troppo violento', acqua: 'Finito in acqua' }[e.causa], tono: 'grave', dura: 4 });
       this.telecamere.scuoti(1);
       this.dopoIncidente = 0;
       this.operazioni.sgancia();

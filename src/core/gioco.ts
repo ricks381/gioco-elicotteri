@@ -10,6 +10,8 @@ import { FILE_CARICHI, Modelli } from '../loads/modelli';
 import { Campo } from '../world/campo';
 import { Cielo } from '../world/cielo';
 import { apriMondo, FILE_MONDO } from '../world/genera';
+import { Mare } from '../world/mare';
+import { Onde } from '../physics/onde';
 import { BASE, postoElicottero } from '../world/luoghi';
 import type { Rilievo } from '../world/rilievo';
 import { caricaSuperfici, FILE_SUPERFICI } from '../world/superfici';
@@ -73,6 +75,8 @@ export class Gioco {
   private rilievo!: Rilievo;
   private cielo!: Cielo;
   private terreno!: Terreno;
+  private mare!: Mare;
+  readonly onde = new Onde();
   private campo!: Campo;
   cortile!: Cortile;
   private tempo = 0;
@@ -123,6 +127,7 @@ export class Gioco {
       Promise.all([apriMondo((i) => letto(FILE_MONDO[i]!)), caricaSuperfici('terreno', renderer, (i) => letto(FILE_SUPERFICI.terreno[i]!))]).then(([mondo, superfici]) => {
         this.rilievo = mondo.rilievo;
         this.terreno = new Terreno(mondo, superfici);
+        this.mare = new Mare(this.onde, mondo);
       }),
       ...ID_ELICOTTERI.map(async (id) => {
         this.elicotteri.set(id, await Elicottero.carica(id, renderer, letto(ELICOTTERI[id].file)));
@@ -130,7 +135,7 @@ export class Gioco {
       Modelli.carica(renderer, letto(FILE_CARICHI)).then((m) => (this.cortile = new Cortile(m))),
     ]);
     this.campo = campo;
-    scena.add(this.terreno.gruppo, campo.gruppo, this.cortile.gruppo);
+    scena.add(this.terreno.gruppo, this.mare.mesh, campo.gruppo, this.cortile.gruppo);
     for (const id of ID_ELICOTTERI) scena.add(this.elicotteri.get(id)!.radice);
     this.alPosto();
     this.cielo.ora(this.parametri.ora);
@@ -153,7 +158,7 @@ export class Gioco {
   /** Scarica e prepara la fisica. Si può chiamare in anticipo, così il volo parte subito. */
   prepara(): Promise<Sessione> {
     this.preparata ??= scarica('il motore fisico', import('./sessione'))
-      .then(({ Sessione }) => Sessione.crea(this.motore, this.elicotteri, this.rilievo, this.campo, this.cortile, this.impostazioni, this.parametri.seed))
+      .then(({ Sessione }) => Sessione.crea(this.motore, this.elicotteri, this.rilievo, this.campo, this.cortile, this.impostazioni, this.parametri.seed, this.onde))
       .then((s) => {
         void this.arruola(s);
         return s;
@@ -308,6 +313,8 @@ export class Gioco {
 
   private passo(dt: number): void {
     this.tempo += dt;
+    this.onde.voluto = CONFIG.mare.scelte[this.impostazioni.mare];
+    this.onde.passo(dt);
     if (this.sessione) {
       this.sessione.passo(dt);
       return;
@@ -373,6 +380,7 @@ export class Gioco {
     const daVicino = (!this.sessione || this.sessione.telecamere.tipo === 'foto') && [...this.elicotteri.values()].some((e) => e.radice.visible && camera.position.distanceTo(e.radice.position) < CONFIG.ombre.vicino);
     this.cielo.segui(camera.position, centro, alto, daVicino);
     this.terreno.aggiorna(camera);
+    this.mare.aggiorna(camera, this.cielo.sole, this.cielo.direzione);
     this.campo.aggiorna(vento, ora);
     Funi.guarda(camera, this.motore.renderer.domElement.height);
     this.cortile.aggiorna(camera);

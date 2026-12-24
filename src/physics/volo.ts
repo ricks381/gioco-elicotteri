@@ -16,7 +16,7 @@ const RAD = Math.PI / 180;
 export type Voto = 'perfetto' | 'duro' | 'danni';
 export type Evento =
   | { tipo: 'atterraggio'; voto: Voto; velocita: number }
-  | { tipo: 'incidente'; causa: 'schianto' | 'pale' }
+  | { tipo: 'incidente'; causa: 'schianto' | 'pale' | 'acqua' }
   | { tipo: 'decollo' }
   | { tipo: 'senzaCarburante' };
 
@@ -237,7 +237,7 @@ export class Volo {
     this.motore.stato = 'spento';
     this.motore.giri = 0;
     this.motore.erogata = 0;
-    this.urto = this.inAria = this.toccaDa = 0;
+    this.urto = this.inAria = this.toccaDa = this.bagnato = this.imbarcata = 0;
     this.spintaCoda = 0;
     this.disturbo.set(0, 0, 0);
     this.trazione.set(0, 0, 0);
@@ -367,7 +367,7 @@ export class Volo {
       trazione: this.trazione,
       sottoCarico: this.traino?.altezza ?? null,
       pende: this.traino?.sotto ?? 0,
-      davanti: (t) => this.mondo.rilievo.altezza(posizione.x + l.velocita.x * t, posizione.z + l.velocita.z * t),
+      davanti: (t) => this.mondo.superficie(posizione.x + l.velocita.x * t, posizione.z + l.velocita.z * t),
       pronto: !this.distrutto && this.motore.giri > 0.88 && (this.motore.stato === 'acceso' || l.appoggio < 0.2),
     };
     const ordini = this.controllo.passo(dt, s, this.comandi);
@@ -381,7 +381,9 @@ export class Volo {
       f.assiale = rel.y * Math.cos(r.albero) - rel.z * Math.sin(r.albero);
       f.traverso = Math.hypot(rel.x, rel.z);
       f.densita = densita;
-      f.suolo = p.y - this.mondo.sotto(p.x, p.y, p.z, this.corpo).quota;
+      const sotto = this.mondo.sotto(p.x, p.y, p.z, this.corpo);
+      f.suolo = p.y - sotto.quota;
+      f.acqua = !!sotto.acqua;
     };
     const giri = this.motore.giri;
     const pieno = Math.max(giri * giri, 0.0025);
@@ -536,7 +538,7 @@ export class Volo {
       return new Vector3(v.x, v.y, v.z);
     };
     for (const r of this.ruote) {
-      const t = r.passo(dt, posizione, rotazione, vAt, (p) => this.mondo.sotto(p.x, p.y + 1.5, p.z, this.corpo), frena);
+      const t = r.passo(dt, posizione, rotazione, vAt, (p) => this.mondo.solido(p.x, p.y + 1.5, p.z, this.corpo), frena);
       if (!t) continue;
       contatto = true;
       schianto = Math.max(schianto, t.impatto);
@@ -544,6 +546,7 @@ export class Volo {
       forza.add(t.forza);
       momento.add(t.punto.clone().sub(centro).cross(t.forza));
     }
+    peso += this.galleggia(dt, centro, forza, momento);
     l.appoggio = insegui(l.appoggio, peso / (this.massaAttuale * GRAVITA), 0.05, dt);
     l.carico = forza.clone().applyQuaternion(inversa).y / (this.massaAttuale * GRAVITA);
     this.terra(dt, contatto, schianto);
@@ -559,6 +562,44 @@ export class Volo {
     this.attesa = l.velocita.clone().addScaledVector(forza, dt / this.massaAttuale);
     this.attesa.y -= GRAVITA * dt;
   }
+
+  /** In acqua la pancia galleggia, ma non per sempre: entra acqua e, se le pale la toccano, è finita. Restituisce il peso sostenuto, in newton. */
+  private galleggia(dt: number, centro: Vector3, forza: Vector3, momento: Vector3): number {
+    const { acqua } = this.mondo;
+    const { posizione, rotazione } = this.adesso;
+    const livelloQui = acqua?.(posizione.x, posizione.z) ?? null;
+    if (!acqua || livelloQui === null || posizione.y > livelloQui + 8) {
+      this.bagnato = 0;
+      return 0;
+    }
+    const a = CONFIG.volo.acqua;
+    const pancia = this.dati.volo.scafo.reduce((x, y) => (y.mezzi[0] * y.mezzi[1] * y.mezzi[2] > x.mezzi[0] * x.mezzi[1] * x.mezzi[2] ? y : x));
+    const [mx, my, mz] = pancia.mezzi;
+    let sostiene = 0;
+    let bagnate = 0;
+    for (let i = 0; i < 6; i++) {
+      const p = new Vector3(pancia.centro[0] + ((i & 1) * 2 - 1) * mx * 0.9, pancia.centro[1] - my, pancia.centro[2] + ((i >> 1) - 1) * mz * 0.95).applyQuaternion(rotazione).add(posizione);
+      const livello = acqua(p.x, p.z);
+      if (livello === null || livello <= p.y) continue;
+      const sotto = Math.min(1, (livello - p.y) / (2 * my));
+      const v = this.corpo.velocityAtPoint(p);
+      if (bagnate++ === 0 && this.bagnato === 0 && !this.distrutto && (-v.y > a.regge || Math.hypot(v.x, v.z) > a.reggeAvanti)) this.rompi('acqua');
+      // con la pancia intera a metà regge tutto il peso; quando è piena d'acqua non regge più
+      const m = this.massaAttuale / 6;
+      const su = Math.max(0, m * GRAVITA * sotto * 2.6 * (1 - this.imbarcata * (this.distrutto ? 0.95 : 0.8)) - v.y * m * 2.2);
+      const f = new Vector3(-v.x * m * 0.5, su, -v.z * m * 0.5);
+      forza.add(f);
+      momento.add(p.sub(centro).cross(f));
+      sostiene += su;
+    }
+    this.bagnato = bagnate ? this.bagnato + dt : 0;
+    this.imbarcata = limita(this.imbarcata + (bagnate ? dt / (this.distrutto ? a.affondaRotto : a.affonda) : -dt / 20), 0, 1);
+    if (this.imbarcata > 0.98) this.rompi('acqua');
+    return sostiene;
+  }
+  /** Secondi da quando la pancia tocca l'acqua, e quanta ne è entrata, da 0 a 1. */
+  bagnato = 0;
+  imbarcata = 0;
 
   private gira(dt: number): void {
     const passo = 2 * Math.PI * dt * this.motore.giri;
@@ -588,7 +629,7 @@ export class Volo {
     this.eventi.push({ tipo: 'atterraggio', voto, velocita: Math.max(0, velocita) });
   }
 
-  private rompi(causa: 'schianto' | 'pale'): void {
+  private rompi(causa: 'schianto' | 'pale' | 'acqua'): void {
     if (this.distrutto) return;
     this.distrutto = true;
     this.motore.spegni();
@@ -614,6 +655,18 @@ export class Volo {
       const tocca = (centro: Vector3, raggio: number, giro: Quaternion) => this.mondo.tocca(centro.applyQuaternion(rot).add(pos), rot.clone().multiply(giro), raggio, this.corpo);
       let colpito = this.rotori.some((r) => tocca(r.centro.clone(), r.raggio, new Quaternion().setFromEuler(new Euler(-r.albero - r.disco.avanti, 0, -r.disco.destra))));
       const coda = this.dati.volo.coda;
+      const { acqua } = this.mondo;
+      if (!colpito && acqua && t.y < (acqua(t.x, t.z) ?? -Infinity) + 12) {
+        // la punta più bassa di ogni disco contro la superficie
+        const inAcqua = this.rotori.some((r) => {
+          const giu = new Quaternion().setFromEuler(new Euler(-r.albero - r.disco.avanti, 0, -r.disco.destra)).premultiply(rot);
+          const n = new Vector3(0, 1, 0).applyQuaternion(giu);
+          const largo = Math.hypot(n.x, n.z);
+          const punta = r.centro.clone().applyQuaternion(rot).add(pos).add(new Vector3(n.x * n.y, -largo * largo, n.z * n.y).multiplyScalar(r.raggio / Math.max(largo, 1e-3)));
+          return punta.y < (acqua(punta.x, punta.z) ?? -Infinity);
+        });
+        if (inAcqua) return this.rompi('acqua'), void (this.adesso = this.posa());
+      }
       if (!colpito && coda) colpito = tocca(new Vector3(...coda.centro), coda.raggio, new Quaternion().setFromEuler(new Euler(0, 0, Math.PI / 2)));
       if (colpito) this.rompi('pale');
     }

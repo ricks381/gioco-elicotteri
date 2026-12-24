@@ -78,7 +78,7 @@ export class Filo {
       const voglio = Math.min(i * passo, passo * (this.n - 1) - 1e-6);
       while (k < 128 && fatto + punti[k]!.distanceTo(punti[k - 1]!) < voglio) fatto += punti[k]!.distanceTo(punti[k++ - 1]!);
       const q = punti[k - 1]!.clone().lerp(punti[k]!, limita((voglio - fatto) / Math.max(punti[k]!.distanceTo(punti[k - 1]!), 1e-9), 0, 1));
-      q.y = Math.max(q.y, this.mondo.rilievo.altezza(q.x, q.z) + this.raggio);
+      q.y = Math.max(q.y, this.mondo.superficie(q.x, q.z) + this.raggio);
       this.adesso.set([q.x, q.y, q.z], i * 3);
     }
     this.prima.set(this.adesso);

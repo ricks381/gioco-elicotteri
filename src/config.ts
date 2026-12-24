@@ -18,6 +18,8 @@ export const CONFIG = {
     traslazione: 0.2,
     /** Sotto questi giri (1 = regime) parte l'avviso. */
     giriBassi: 0.93,
+    /** In acqua: velocità di discesa e in avanti che la pancia regge (m/s), secondi prima di affondare, e quanti se è già rotto. */
+    acqua: { regge: 4, reggeAvanti: 14, affonda: 90, affondaRotto: 9 },
     /** Limiti di velocità verticale all'atterraggio, in m/s: perfetto, duro, con danni; oltre è un incidente. */
     atterraggio: { perfetto: 1.5, duro: 3, danni: 6 },
     /** Anello di vortice nella modalità realistica: quanta spinta si perde e quanto scuote. */
@@ -400,6 +402,26 @@ export const CONFIG = {
     leggero: [38, 130],
     /** Oltre questa distanza, in metri, non si disegnano levette e lampadine e i piloti non fanno ombra: sono più piccoli di un puntino. */
     minuto: 18,
+  },
+
+  mare: {
+    /** Quanto sono alte le onde per ogni scelta: 1 = onde di circa un metro tra cavo e cresta. */
+    scelte: { calmo: 0.3, mosso: 1, agitato: 1.9, tempesta: 3.2 },
+    /** Secondi con cui il mare cambia quando si sceglie altro. */
+    cambia: 5,
+    /** Quanto resta delle onde proprio a riva. */
+    riva: 0.12,
+    /** Metri di fondale oltre i quali non si vede più il fondo. */
+    opaca: 13,
+    /** Quanto l'acqua assorbe la luce a ogni metro. */
+    torbida: 0.3,
+    /** Lato della cella più piccola dell'acqua, in metri, celle per riquadro, livelli e distanza del primo livello. */
+    passo: 0.625,
+    foglia: 16,
+    livelli: 13,
+    dettaglio: 58,
+    /** Specchio d'acqua riparato dal molo: centro, raggio in metri e quanto le onde si calmano. */
+    porto: { x: -690, z: 900, raggio: 210, calma: 0.8 },
   },
 
   vento: {

@@ -13,6 +13,8 @@ export interface Appoggio {
   /** Quota della superficie. */
   quota: number;
   normale: Vector3;
+  /** È la superficie dell'acqua, non qualcosa di solido. */
+  acqua?: boolean;
 }
 
 const GIU = { x: 0, y: -1, z: 0 };
@@ -63,8 +65,21 @@ export class MondoFisico {
     this.rapier.removeCollider(c, false);
   }
 
-  /** Superficie sotto un punto: terreno, oppure piazzola o tetto se ce n'è uno in mezzo. */
+  /** Quota di ciò che si vede dall'alto senza contare gli oggetti: terreno o acqua. */
+  superficie(x: number, z: number): number {
+    const terra = this.rilievo.altezza(x, z);
+    return Math.max(terra, this.acqua?.(x, z) ?? terra);
+  }
+
+  /** Superficie sotto un punto, acqua compresa. */
   sotto(x: number, y: number, z: number, escludi?: RAPIER.RigidBody): Appoggio {
+    const solido = this.solido(x, y, z, escludi);
+    const acqua = this.acqua?.(x, z) ?? null;
+    return acqua !== null && acqua > solido.quota ? { quota: acqua, normale: new Vector3(0, 1, 0), acqua: true } : solido;
+  }
+
+  /** Superficie solida sotto un punto: terreno, oppure piazzola o tetto se ce n'è uno in mezzo. */
+  solido(x: number, y: number, z: number, escludi?: RAPIER.RigidBody): Appoggio {
     const quota = this.rilievo.altezza(x, z);
     const alto = y - quota;
     if (alto > 0 && alto < 400) {

@@ -4,7 +4,6 @@ import { angolo, caso, gradino, insegui, limita, mescola, rumore1 } from '../phy
 import type { Corda } from '../physics/corda';
 import type { MondoFisico } from '../physics/mondo';
 import type { Volo } from '../physics/volo';
-import type { Rilievo } from '../world/rilievo';
 import type { Motore } from './motore';
 import { Riquadro } from './riquadro';
 
@@ -24,7 +23,7 @@ export class Telecamere {
   private tempo = 0;
   private scossa = 0;
 
-  constructor(private readonly motore: Motore, private readonly rilievo: Rilievo, private readonly mondo: MondoFisico) {}
+  constructor(private readonly motore: Motore, private readonly mondo: MondoFisico) {}
 
   scegli(t: Telecamera): void {
     const { camera } = this.motore;
@@ -188,10 +187,10 @@ export class Telecamere {
         const pos = new THREE.Vector3(-Math.sin(giro) * Math.cos(alto), Math.sin(alto), Math.cos(giro) * Math.cos(alto)).multiplyScalar(r).add(bersaglio);
         // mai dentro il terreno, nemmeno quando sale tra la telecamera e l'elicottero
         let minimo = -Infinity;
-        for (const t of [0, 0.25, 0.5]) minimo = Math.max(minimo, (this.rilievo.altezza(mescola(pos.x, bersaglio.x, t), mescola(pos.z, bersaglio.z, t)) + 1.4 - bersaglio.y * t) / (1 - t));
+        for (const t of [0, 0.25, 0.5]) minimo = Math.max(minimo, (this.mondo.superficie(mescola(pos.x, bersaglio.x, t), mescola(pos.z, bersaglio.z, t)) + 1.4 - bersaglio.y * t) / (1 - t));
         const alza = Math.max(0, minimo - pos.y);
         e.alto = alza > e.alto ? insegui(e.alto, alza, 0.05, dt) : insegui(e.alto, alza, 0.6, dt);
-        pos.y = Math.max(pos.y + e.alto, this.rilievo.altezza(pos.x, pos.z) + 1);
+        pos.y = Math.max(pos.y + e.alto, this.mondo.superficie(pos.x, pos.z) + 1);
         camera.position.copy(pos);
         camera.up.set(0, 1, 0);
         camera.lookAt(bersaglio);
@@ -241,7 +240,7 @@ export class Telecamere {
           f.coperta = 0;
           via = f.posizione.distanceTo(p);
         }
-        f.posizione.y = Math.max(f.posizione.y, this.rilievo.altezza(f.posizione.x, f.posizione.z) + 1.2);
+        f.posizione.y = Math.max(f.posizione.y, this.mondo.superficie(f.posizione.x, f.posizione.z) + 1.2);
         camera.position.copy(f.posizione);
         camera.up.set(0, 1, 0);
         camera.lookAt(p.x, p.y + 0.8 - pende * 0.42, p.z);
@@ -252,7 +251,7 @@ export class Telecamere {
       }
       case 'foto': {
         const f = this.libera;
-        f.posizione.y = Math.max(f.posizione.y, this.rilievo.altezza(f.posizione.x, f.posizione.z) + 0.4);
+        f.posizione.y = Math.max(f.posizione.y, this.mondo.superficie(f.posizione.x, f.posizione.z) + 0.4);
         const da = f.posizione.clone().sub(p);
         if (da.length() > 220) f.posizione.copy(p).add(da.setLength(220));
         camera.position.copy(f.posizione);
@@ -283,7 +282,7 @@ export class Telecamere {
     const avanti = veloce > 3 ? Math.min(150, veloce * 3.4) : 24 + 14 * caso(s, 82);
     const lato = (caso(s, 83) < 0.5 ? -1 : 1) * (veloce > 3 ? 14 + 22 * caso(s, 84) : 0);
     f.posizione.set(p.x + Math.sin(verso) * avanti + Math.cos(verso) * lato, 0, p.z - Math.cos(verso) * avanti + Math.sin(verso) * lato);
-    const suolo = this.rilievo.altezza(f.posizione.x, f.posizione.z);
+    const suolo = this.mondo.superficie(f.posizione.x, f.posizione.z);
     // una volta da terra, una volta alla sua altezza
     const sopra = p.y - suolo;
     f.posizione.y = suolo + (s % 3 === 0 && sopra > 15 ? sopra + 5 : Math.min(sopra * 0.35 + 1.8, 9));

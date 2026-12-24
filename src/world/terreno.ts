@@ -5,6 +5,7 @@ import { limita } from '../physics/numeri';
 import type { MondoAperto } from './genera';
 import { LUOGHI } from './luoghi';
 import { MaterialeOpaco } from './opaco';
+import { Riquadri } from './riquadri';
 import { MATERIALI } from './suolo';
 import type { Superfici } from './superfici';
 
@@ -52,26 +53,7 @@ export function creaGrana(): THREE.DataTexture {
   return t;
 }
 
-/** Griglia di un riquadro: vertici numerati da 0 a `celle`. */
-function griglia(celle: number): THREE.BufferGeometry {
-  const n = celle + 1;
-  const pos = new Float32Array(n * n * 3);
-  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) pos.set([c, 0, r], (r * n + c) * 3);
-  const indici: number[] = [];
-  for (let r = 0; r < celle; r++) {
-    for (let c = 0; c < celle; c++) {
-      const a = r * n + c;
-      // la diagonale è la stessa usata da Rilievo.altezza
-      indici.push(a, a + n, a + n + 1, a, a + n + 1, a + 1);
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setIndex(indici);
-  return g;
-}
-
-function immagine(dati: Uint8Array, n: number, formato: THREE.PixelFormat, morbida = true): THREE.DataTexture {
+export function immagine(dati: Uint8Array, n: number, formato: THREE.PixelFormat, morbida = true): THREE.DataTexture {
   const t = new THREE.DataTexture(dati as Uint8Array<ArrayBuffer>, n, n, formato);
   // righe di lunghezza dispari: senza questo i dati si leggerebbero sfalsati
   t.unpackAlignment = 1;
@@ -100,22 +82,15 @@ interface Pesi {
 /** Metri coperti da una ripetizione di ogni superficie. */
 const SCALE: Record<(typeof MATERIALI)[number], number> = { sabbia: 5, erba: 2.6, secca: 3.1, roccia: 9, ghiaia: 2.4, fango: 4, neve: 5, terra: 3.4, asfalto: 4, sottobosco: 3 };
 
-/** Livelli di dettaglio: ogni riquadro si divide in quattro quando la telecamera è abbastanza vicina. */
-const MASSIMO = 1400;
-
 /**
  * Terreno a riquadri di grandezza diversa: vicino ha gli stessi triangoli della fisica, lontano sempre meno.
  * Tra un livello e l'altro la forma cambia poco a poco, quindi non ci sono né scatti né fessure. Un solo disegno per tutti.
  */
 export class Terreno {
   readonly gruppo = new THREE.Group();
-  private readonly posti = new THREE.InstancedBufferAttribute(new Float32Array(MASSIMO * 4), 4);
-  private readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry>;
+  private readonly scelti: Riquadri;
   private readonly occhio = uniform(new THREE.Vector3());
   private readonly grana = creaGrana();
-  private readonly vista = new THREE.Frustum();
-  private readonly scatola = new THREE.Box3();
-  private quanti = 0;
 
   constructor(private readonly mondo: MondoAperto, private readonly superfici: Superfici) {
     const { rilievo, suolo } = mondo;
@@ -126,17 +101,23 @@ export class Terreno {
     this.forma(materiale, quote, n);
     this.aspetto(materiale, () => this.pesi(immagine(mondo.pendenze, n, THREE.RGFormat), immagine(suolo.duri, n, THREE.RGBAFormat), immagine(suolo.verdi, suolo.mezzi, THREE.RGBAFormat), immagine(suolo.vie, n, THREE.RGFormat), immagine(suolo.colture, n, THREE.RedFormat, false), n));
 
-    const base = griglia(CONFIG.terreno.foglia);
-    const g = new THREE.InstancedBufferGeometry();
-    g.index = base.index;
-    g.setAttribute('position', base.getAttribute('position'));
-    g.setAttribute('posto', this.posti);
-    g.instanceCount = 0;
-    this.mesh = new THREE.Mesh(g, materiale);
-    this.mesh.frustumCulled = false;
-    this.mesh.receiveShadow = true;
-    this.mesh.name = 'terreno';
-    this.gruppo.add(this.mesh, this.orizzonte());
+    const { foglia, livelli, dettaglio } = CONFIG.terreno;
+    this.scelti = new Riquadri({
+      lato: rilievo.lato, foglia, passo: rilievo.passo, livelli, dettaglio, massimo: 1400, sempre: 140,
+      quote: (livello, r, c, b) => {
+        const e = mondo.estremi[livello]!;
+        const k = (r * (rilievo.celle / foglia / 2 ** livello) + c) * 2;
+        b.min.y = e[k]!;
+        b.max.y = e[k + 1]!;
+        // il fondale sotto l'acqua che non lascia passare lo sguardo non si disegna
+        return b.max.y > -CONFIG.mare.opaca - 4;
+      },
+    });
+    const mesh = new THREE.Mesh(this.scelti.geometria, materiale);
+    mesh.frustumCulled = false;
+    mesh.receiveShadow = true;
+    mesh.name = 'terreno';
+    this.gruppo.add(mesh, this.orizzonte());
   }
 
   /** Posizione dei vertici: quota letta dalla mappa, che verso il bordo del livello diventa quella del livello più grosso. */
@@ -375,50 +356,12 @@ export class Terreno {
     return mesh;
   }
 
-  /** Sceglie i riquadri da disegnare: si parte dai più grandi e si divide dove la telecamera è vicina. */
   aggiorna(camera: THREE.PerspectiveCamera): void {
-    this.vista.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth);
     this.occhio.value.copy(camera.position);
-    this.quanti = 0;
-    const { livelli, foglia, dettaglio } = CONFIG.terreno;
-    const { lato, passo } = this.mondo.rilievo;
-    const grande = foglia * passo * 2 ** (livelli - 1);
-    const quanti = lato / grande;
-    const visita = (livello: number, r: number, c: number, tutto: boolean): void => {
-      const l = foglia * passo * 2 ** livello;
-      const righe = lato / l;
-      const e = this.mondo.estremi[livello]!;
-      const k = (r * righe + c) * 2;
-      const b = this.scatola;
-      b.min.set(c * l - lato / 2, e[k]!, r * l - lato / 2);
-      b.max.set(b.min.x + l, e[k + 1]!, b.min.z + l);
-      const d = b.distanceToPoint(camera.position);
-      let dentro = tutto;
-      if (!dentro) {
-        // i riquadri vicini si tengono sempre: li può guardare la vista dal gancio
-        if (d > 140 && !this.vista.intersectsBox(b)) return;
-        dentro = d > 140 && this.contiene(b);
-      }
-      if (livello > 0 && d < dettaglio * 2 ** (livello - 1)) {
-        for (let i = 0; i < 4; i++) visita(livello - 1, r * 2 + (i >> 1), c * 2 + (i & 1), dentro);
-        return;
-      }
-      if (this.quanti >= MASSIMO) return;
-      this.posti.setXYZW(this.quanti++, c * l - lato / 2, r * l - lato / 2, passo * 2 ** livello, livello === livelli - 1 ? 1e9 : dettaglio * 2 ** livello);
-    };
-    for (let r = 0; r < quanti; r++) for (let c = 0; c < quanti; c++) visita(livelli - 1, r, c, false);
-    this.mesh.geometry.instanceCount = this.quanti;
-    this.posti.clearUpdateRanges();
-    this.posti.addUpdateRange(0, this.quanti * 4);
-    this.posti.needsUpdate = true;
-  }
-
-  /** La scatola sta tutta dentro lo schermo? Allora non serve controllare i pezzi più piccoli. */
-  private contiene(b: THREE.Box3): boolean {
-    return this.vista.planes.every((p) => p.normal.x * (p.normal.x > 0 ? b.min.x : b.max.x) + p.normal.y * (p.normal.y > 0 ? b.min.y : b.max.y) + p.normal.z * (p.normal.z > 0 ? b.min.z : b.max.z) + p.constant >= 0);
+    this.scelti.aggiorna(camera);
   }
 
   get riquadri(): number {
-    return this.quanti;
+    return this.scelti.quanti;
   }
 }

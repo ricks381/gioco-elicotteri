@@ -24,8 +24,8 @@ export const CONFIG = {
     acqua: { regge: 4, reggeAvanti: 14, affonda: 90, affondaRotto: 9 },
     /** Limiti di velocità verticale all'atterraggio, in m/s: perfetto, duro, con danni; oltre è un incidente. */
     atterraggio: { perfetto: 1.5, duro: 3, danni: 6 },
-    /** Anello di vortice nella modalità realistica: quanta spinta si perde e quanto scuote. */
-    vortice: { perdita: 0.5, scossa: 0.5 },
+    /** Anello di vortice nella modalità realistica: quanta spinta si perde, quanto scuote, e quanto ne resta con l'hovering acceso, che se ne tira fuori da solo. */
+    vortice: { perdita: 0.5, scossa: 0.5, conHovering: 0.3 },
     /** Carburante consumato, in kg per kWh, e rifornimento in kg al secondo. */
     consumo: 0.3,
     rifornimento: 15,
@@ -130,6 +130,8 @@ export const CONFIG = {
     /** Entro quanti metri dal gancio un oggetto è a portata, e quanti secondi dura l'aggancio. */
     portata: 2.5,
     tempoAggancio: 0.8,
+    /** Un oggetto che cade più veloce di così, in m/s, non si può agganciare. */
+    cade: 3,
     /** Modalità assistita: quanto resta dell'oscillazione a ogni giro (0,5 = si dimezza). */
     restaAssistita: 0.5,
     /** Oltre il peso massimo di questa frazione il limitatore non lascia salire l'elicottero. */
@@ -301,6 +303,8 @@ export const CONFIG = {
     fini: 0.4,
     /** Con l'hovering acceso la velocità richiesta non supera questi m/s. */
     hoveringMassimo: 4.5,
+    /** In realistica, con l'hovering acceso, non si scende da fermi più in fretta di così (m/s): oltre c'è l'anello di vortice. */
+    hoveringScende: 2.8,
   },
 
   /** Controller Xbox (e simili). Ciò che si può cambiare anche dal menu parte da qui. */

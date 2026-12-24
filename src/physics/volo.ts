@@ -434,7 +434,7 @@ export class Volo {
     this.rotori.forEach((r, i) => {
       const voluto = limita(passoPerSpinta(quote[i]!, giri, r.massima, r.raggio, c.riferimento, r.flusso), -0.05, 1.08 * protezione);
       r.passo = insegui(r.passo, totale > 0 || ordini.spinta === null ? voluto : 0, this.rotori.length > 1 ? 0.12 : 0.07, dt);
-      const anello = this.controllo.modalita === 'realistica' && l.altezza > 3 ? anelloDiVortice(r.flusso) : 0;
+      const anello = this.controllo.modalita === 'realistica' && l.altezza > 3 ? anelloDiVortice(r.flusso) * (this.comandi.hovering ? CONFIG.volo.vortice.conHovering : 1) : 0;
       vortice = Math.max(vortice, anello);
       r.spinta = this.distrutto ? 0 : spinta(r.passo, giri, r.massima, r.raggio, c.riferimento, r.flusso) * (1 - CONFIG.volo.vortice.perdita * anello);
       richiesta += potenza(r.spinta, giri, r.raggio, r.profilo, (this.dati.volo.giri * Math.PI) / 30, r.flusso);

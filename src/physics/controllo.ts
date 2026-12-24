@@ -173,7 +173,9 @@ export class Controllo {
     }
     // da fermi si scende piano (anello di vortice) e vicino a terra pianissimo
     const lenta = 1 - gradino(s.aria, 8, 16);
-    vy = Math.max(vy, -mescola(c.scende, Math.min(4.5, c.scende), lenta), -(0.55 + 0.4 * Math.max(0, s.altezza)));
+    // in realistica l'anello di vortice c'è davvero: l'hovering ne resta lontano già mentre frena
+    const cautela = this.modalita === 'realistica' ? 1 - gradino(s.aria, 15, 24) : 0;
+    vy = Math.max(vy, -mescola(mescola(c.scende, Math.min(4.5, c.scende), lenta), CONFIG.comandi.hoveringScende, cautela), -(0.55 + 0.4 * Math.max(0, s.altezza)));
     // con un carico appeso la potenza che resta per frenare è poca: si rallenta molto prima, e lo si posa piano
     const peso = Math.max(0, -s.trazione.y) / (s.massa * GRAVITA);
     if (s.sottoCarico !== null && peso > 0.01) vy = Math.max(vy, -mescola(c.scende, 2.5, limita(peso / 0.7, 0, 1)), -(0.5 + mescola(0.4, 0.16, limita(peso / 0.6, 0, 1)) * s.sottoCarico));

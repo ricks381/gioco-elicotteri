@@ -121,7 +121,7 @@ export const MISSIONI: readonly Missione[] = [
       { fa: 'raggiungi', frase: 'Riparti e torna all’aeroporto', dove: PIAZZALE, raggio: 120 },
       { fa: 'atterra', frase: 'Posati al tuo posto sul piazzale', dove: PIAZZALE, raggio: 9 },
     ],
-    tempi: [210, 300],
+    tempi: [240, 340],
   },
   {
     id: 'posta-faro',
@@ -140,7 +140,7 @@ export const MISSIONI: readonly Missione[] = [
       { fa: 'raggiungi', frase: 'Porta la cassa all’isolotto', dove: FARO, raggio: 130 },
       { fa: 'consegna', frase: 'Appoggia la cassa sulla piazzola', cosa: 'cassa', dove: FARO, raggio: 9 },
     ],
-    tempi: [200, 290],
+    tempi: [240, 340],
   },
   {
     id: 'uomo-in-mare',

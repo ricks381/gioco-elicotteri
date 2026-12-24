@@ -171,8 +171,10 @@ export function montaPilota() {
     k.gira = lim((gira + (gira - ora) * 0.8) / (c.ruota * rad) + stato.sommaGiro, -1, 1);
     if (voglio.posa && l.appoggio > 0.05) stato.coll = Math.max(0, stato.coll - dt * 0.5);
     else {
-      stato.sommaSu = lim(stato.sommaSu + (voglio.su - l.velocita.y) * dt * 0.02, 0.1, 0.9);
-      stato.coll = lim(stato.sommaSu + (voglio.su - l.velocita.y) * 0.05, 0, 1);
+      // quasi fermi si scende piano, altrimenti si cade nella propria aria (anello di vortice)
+      const su = Math.max(voglio.su, vf > 16 ? -4 : -2);
+      stato.sommaSu = lim(stato.sommaSu + (su - l.velocita.y) * dt * 0.035, 0.1, 0.95);
+      stato.coll = lim(stato.sommaSu + (su - l.velocita.y) * 0.06, 0, 1);
     }
     k.coll = stato.coll;
     return k;
@@ -206,7 +208,7 @@ export function montaPilota() {
         const verso = Math.atan2(dx, -dz);
         const storto = Math.abs(giro(verso - l.prua));
         stato.prua = v.prua = verso;
-        v.avanti = Math.min(peso, Math.sqrt(2 * 1.7 * Math.max(0, d - 25)) + 4) * (storto > 1 ? 0.12 : storto > 0.35 ? 0.5 : 1);
+        v.avanti = Math.min(peso, Math.sqrt(2 * (c.carico ? 0.9 : 1.7) * Math.max(0, d - 25)) + 4) * (storto > 1 ? 0.12 : storto > 0.35 ? 0.5 : 1);
       } else {
         const [sp, cp] = [Math.sin(l.prua), Math.cos(l.prua)];
         const m = Math.min(piano ? 3 : 9, d * (c.carico || !c.riposto ? 0.28 : 0.4)) / (d || 1);
@@ -266,7 +268,12 @@ export function montaPilota() {
         return v;
       }
       usaMano(true);
-      const lontano = vai(o.dove, gancio ?? q, { piano: true });
+      // come con la cassa: si guida l'elicottero, tenendo conto di quanto pende il gancio in media
+      if (gancio) for (const a of ['x', 'z']) stato.storta[a] += (lim(gancio[a] - q[a], -3, 3) - stato.storta[a]) * 0.008;
+      else stato.storta = { x: 0, z: 0 };
+      vai({ x: o.dove.x - stato.storta.x, z: o.dove.z - stato.storta.z }, q, { piano: true });
+      const rif = gancio ?? q;
+      const lontano = Math.hypot(o.dove.x - rif.x, o.dove.z - rif.z);
       if (c.riposto) {
         vaiAQuota(17);
         if (lontano < 6 && l.suolo < 2 && l.altezza > 12) tocca('gancio');
@@ -282,7 +289,7 @@ export function montaPilota() {
       const k = i.lettura.oggetto(p.cosa);
       if (!c.carico) return v;
       // si porta l'elicottero sopra il cerchio, un po' controvento: inseguire la cassa la farebbe solo dondolare
-      const f = 0.02;
+      const f = 0.005;
       stato.storta.x += (k.x - q.x - stato.storta.x) * f;
       stato.storta.z += (k.z - q.z - stato.storta.z) * f;
       const d = vai({ x: o.dove.x - stato.storta.x, z: o.dove.z - stato.storta.z });

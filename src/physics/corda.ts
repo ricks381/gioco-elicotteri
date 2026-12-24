@@ -316,6 +316,8 @@ export class Corda {
     this.vicino = null;
     for (const k of this.mondo.carichi) {
       if (k.corda || !!k.persona !== (this.tipo === 'verricello') || k.corpo.handle === this.volo.corpo.handle) continue;
+      // ciò che sta precipitando non si riprende al volo
+      if (k.corpo.linvel().y < -CONFIG.corda.cade) continue;
       const d = k.distanza(p);
       if (d < meglio) {
         meglio = d;

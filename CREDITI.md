@@ -38,7 +38,7 @@ Le stesse voci compaiono nel gioco, alla pagina **Crediti** (`src/ui/crediti.ts`
   https://polyhaven.com/a/old_tyre
   Pneumatico nella rete di merci.
 
-Gli altri oggetti da sollevare (cassa di legno, rete, tronchi, container, fuoristrada, camion, caccia), il gancio, le cinghie, la persona da soccorrere e l'addetto al verricello sono fatti apposta per il gioco.
+Gli altri oggetti da sollevare (cassa di legno, rete, tronchi, container, fuoristrada, camion, furgone, autobus, gommone, aereo da turismo, caccia), il gancio, le cinghie, la persona da soccorrere e l'addetto al verricello sono fatti apposta per il gioco.
 
 ## Texture
 
@@ -50,7 +50,81 @@ Gli altri oggetti da sollevare (cassa di legno, rete, tronchi, container, fuoris
   Legno della cassa e del bancale.
 - **Pine Bark** di Dimitrios Savva (Poly Haven). Licenza [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.it).
   https://polyhaven.com/a/pine_bark
-  Corteccia dei tronchi.
+  Corteccia dei tronchi e dei pini.
+- **Aerial Beach 01** di Rob Tuytel (Poly Haven). Licenza [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.it).
+  https://polyhaven.com/a/aerial_beach_01
+  Sabbia della spiaggia e del deserto.
+- **Leafy Grass** di Charlotte Baglioni (Poly Haven). Licenza [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.it).
+  https://polyhaven.com/a/leafy_grass
+  Erba dei prati.
+- **Withered Grass** di Charlotte Baglioni (Poly Haven). Licenza [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.it).
+  https://polyhaven.com/a/withered_grass
+  Erba secca.
+- **Sparse Grass** di Amal Kumar (Poly Haven). Licenza [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.it).
+  https://polyhaven.com/a/sparse_grass
+  Sottobosco.
+- **Marble Cliff 01** di Amal Kumar (Poly Haven). Licenza [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.it).
+  https://polyhaven.com/a/marble_cliff_01
+  Roccia di montagne e scogliere.
+- **Ganges River Pebbles** di Amal Kumar (Poly Haven). Licenza [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.it).
+  https://polyhaven.com/a/ganges_river_pebbles
+  Ghiaia di torrente e riva.
+- **Brown Mud 03** di Rob Tuytel (Poly Haven). Licenza [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.it).
+  https://polyhaven.com/a/brown_mud_03
+  Fango.
+- **Brown Mud Dry** di Rob Tuytel (Poly Haven). Licenza [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.it).
+  https://polyhaven.com/a/brown_mud_dry
+  Terra dei campi arati e delle strade bianche.
+- **Snow 02** di Rob Tuytel (Poly Haven). Licenza [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.it).
+  https://polyhaven.com/a/snow_02
+  Neve sulle cime.
+- **Asphalt 02** di Rob Tuytel (Poly Haven). Licenza [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.it).
+  https://polyhaven.com/a/asphalt_02
+  Asfalto di strade e pista.
+- **Painted Plaster Wall** di Amal Kumar (Poly Haven). Licenza [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.it).
+  https://polyhaven.com/a/painted_plaster_wall
+  Intonaco delle case.
+- **Clay Roof Tiles 02** di Amal Kumar (Poly Haven). Licenza [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.it).
+  https://polyhaven.com/a/clay_roof_tiles_02
+  Tegole.
+- **Old Stone Wall** di Charlotte Baglioni (Poly Haven). Licenza [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.it).
+  https://polyhaven.com/a/old_stone_wall
+  Muri di pietra.
+- **Weathered Planks** di Dario Barresi e Dimitrios Savva (Poly Haven). Licenza [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.it).
+  https://polyhaven.com/a/weathered_planks
+  Assi di legno.
+- **Corrugated Iron 02** di Jenelle van Heerden e Sergej Majboroda (Poly Haven). Licenza [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.it).
+  https://polyhaven.com/a/corrugated_iron_02
+  Lamiera di hangar e capannoni.
+- **Concrete Wall 008** di Dario Barresi e Charlotte Baglioni (Poly Haven). Licenza [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.it).
+  https://polyhaven.com/a/concrete_wall_008
+  Cemento di banchine e muri.
+- **Cobblestone Floor 08** di Rob Tuytel (Poly Haven). Licenza [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.it).
+  https://polyhaven.com/a/cobblestone_floor_08
+  Ciottoli della piazza e dei vicoli.
+- **Bark Brown 01** di Rob Tuytel (Poly Haven). Licenza [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.it).
+  https://polyhaven.com/a/bark_brown_01
+  Corteccia degli alberi.
+- **Bark Brown 02** di Rob Tuytel (Poly Haven). Licenza [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.it).
+  https://polyhaven.com/a/bark_brown_02
+  Corteccia degli alberi.
+- **Fir Sapling** di Rico Cilliers e Rob Tuytel (Poly Haven). Licenza [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.it).
+  https://polyhaven.com/a/fir_sapling
+  Rami degli abeti.
+- **Pine Sapling Small** di Rico Cilliers e Rob Tuytel (Poly Haven). Licenza [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.it).
+  https://polyhaven.com/a/pine_sapling_small
+  Rami dei pini.
+- **Searsia Lucida** di James Ray Cock e Jenelle van Heerden (Poly Haven). Licenza [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.it).
+  https://polyhaven.com/a/searsia_lucida
+  Fronde di alberi e cespugli.
+- **Othonna Cerarioides** di James Ray Cock e Jenelle van Heerden (Poly Haven). Licenza [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.it).
+  https://polyhaven.com/a/othonna_cerarioides
+  Chiome dei cipressi.
+- **Grass Medium 02** di Rico Cilliers (Poly Haven). Licenza [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.it).
+  https://polyhaven.com/a/grass_medium_02
+  Ciuffi d'erba.
+
+Terreno, mare, edifici, strade, barche, mezzi e alberi sono costruiti apposta per il gioco: di altri ci sono solo le immagini e i rami elencati qui sopra.
 
 ## Programmi
 

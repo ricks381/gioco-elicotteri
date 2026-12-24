@@ -9,10 +9,13 @@ mkdirSync(cartella, { recursive: true });
 
 async function prova(webgpu) {
   const nome = webgpu ? 'webgpu' : 'webgl';
-  const b = await apri({ webgpu, schermo: { width: 590, height: 410 } });
+  // schermo piccolo: qui disegna il processore, e la prova intera deve stare in un paio di minuti
+  const b = await apri({ webgpu, schermo: { width: 295, height: 205 } });
   try {
     await b.vai('prova=1', { ferma: false });
-    await b.pagina.waitForSelector('.risultati', { timeout: 110_000 });
+    await b.pagina.waitForSelector('.risultati', { timeout: 170_000 });
+    // a prova finita il mondo dietro la tabella continuerebbe a muoversi, e senza scheda video la foto non arriverebbe mai
+    await b.pagina.evaluate(() => { const g = window.__sim.gioco; g.disegna = () => {}; });
     await b.pagina.setViewportSize({ width: 1180, height: 820 });
     await b.pagina.screenshot({ path: `${cartella}/prova_${nome}.jpg`, type: 'jpeg', quality: 85 });
     const righe = await b.pagina.$$eval('.risultati tbody tr', (r) => r.map((x) => [...x.children].map((c) => c.textContent)));
@@ -69,6 +72,8 @@ async function guasto() {
   }
 }
 
-const esiti = await Promise.allSettled([...(process.argv[3] === "breve" ? [] : [prova(true), prova(false)]), misure(), guasto()]);
+// prima le due lunghe, poi le altre: tutte insieme si rubano il processore
+const esiti = process.argv[3] === 'breve' ? [] : await Promise.allSettled([prova(true), prova(false)]);
+esiti.push(...(await Promise.allSettled([misure(), guasto()])));
 for (const e of esiti) console.log(e.status === 'fulfilled' ? e.value : `NO  ${e.reason.message}`);
 if (esiti.some((e) => e.status === 'rejected')) process.exitCode = 1;

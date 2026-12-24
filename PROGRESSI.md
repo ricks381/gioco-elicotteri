@@ -2,7 +2,7 @@
 
 ## A che punto siamo
 
-**Fase 4 (Corda e carichi) approvata dall'utente il 24 dicembre 2026.** Subito dopo ha chiesto il supporto completo del **controller Xbox**: fatto e pubblicato lo stesso giorno, **in attesa della sua prova sull'iPad e del suo ok**. Provandolo l'utente ha trovato che **ogni pulsante del controller metteva il gioco in pausa**: sull'iPad ogni pressione toglie il focus alla pagina. Ora il gioco si ferma solo se il controller tace davvero: **da confermare sull'iPad**. Come funziona e cosa resta da scoprire: `docs/controller.md`, "Il focus". La prossima è la Fase 5 (mondo): non è iniziata. Prima di cominciare leggere "Per chi comincia la Fase 5" qui sotto.
+**Fase 5 (Mondo) finita e pubblicata il 24 dicembre 2026, in attesa della prova dell'utente sull'iPad e del suo ok.** Prima, nello stesso giorno, l'utente ha approvato la Fase 4 e il controller Xbox ("va tutto bene, inizia la fase 5"). La prossima è la Fase 6 (Effetti): non è iniziata. Prima di cominciare leggere "Per chi comincia la Fase 6" qui sotto.
 
 | Fase | Stato |
 |---|---|
@@ -11,25 +11,23 @@
 | 2. Seahawk | fatta, fluida su iPad |
 | 3. Chinook | fatta, da misurare su iPad |
 | 4. Corda e carichi | fatta e approvata, fluida su iPad |
-| Controller Xbox | fatto, corretta la pausa a ogni pulsante, da riprovare sull'iPad |
-| 5. Mondo | da fare, è la prossima |
-| 6. Effetti | da fare |
+| Controller Xbox | fatto e approvato |
+| 5. Mondo | fatta, da provare e misurare su iPad |
+| 6. Effetti | da fare, è la prossima |
 | 7. Gioco | da fare |
 | 8. Rifinitura | da fare |
 
-## Per chi comincia la Fase 5
+## Per chi comincia la Fase 6
 
-- **Da leggere in `PROMPT.md`**: §6 (isolotto del faro), §10 (mappa), §17 (prestazioni), §18 (test 7 e scene di controllo), §19 (quando la fase è finita: "si vola ovunque sul mio iPad senza scatti e il test 7 passa").
-- **Oggi il terreno è di prova**: 5 × 5 km, tutto in `src/world` e in `CONFIG.terreno`. Quello vero è di 10 × 10 km.
-- **Il piazzale oggi è al centro (0, 0), l'aeroporto vero va a (1.300, 1.900).** Usano coordinate fisse, da spostare insieme: `CONFIG.vetrina` e `CONFIG.carichi.posti`, la persona da soccorrere, le scene di `tools/foto.mjs`, `interfaccia.mjs`, `confronto.mjs`, `fluido.mjs` e `src/core/provaAutomatica.ts`.
-- **Posti degli oggetti già salvati** sull'iPad (`elicotteri.carichi`, in `src/loads/posti.ts`): sono coordinate della mappa di prova. Con la mappa nuova serve una chiave nuova, altrimenti gli oggetti ricompaiono in punti sbagliati.
-- **Mare**: `Mondo.acqua(x, z)` in `src/physics/mondo.ts` è già usata dal galleggiamento, oggi vale `null`. Il mare vero deve riempirla con la stessa funzione delle onde che si vedono.
-- **Spazio per la grafica**: con tutto il piazzale inquadrato si è già a circa 230 disegni, oltre il limite di 200. Il mondo va fatto con istanze e oggetti uniti, non con tanti pezzi separati.
-- **Alberi** (`src/world/campo.ts`): ricaricano tutte le posizioni a ogni passata, per via di `DynamicDrawUsage`. Oggi pesa poco (0,3-0,5 MB per fotogramma), con molti più alberi no: da sistemare quando si rifà la vegetazione.
-- **A ogni modifica della grafica** lanciare `node tools/fluido.mjs`: è il difetto dei 2 fps, che nel cloud non si vede.
-- **Blender** non è nel repository e in una macchina nuova può mancare. Versioni usate finora: Python 3.13, `bpy` 5.3.1, `numpy` 2.5.5, `scipy` 1.18.1, `pillow` 13.0.0, `scikit-image` 0.26.0.
+- **Da leggere in `PROMPT.md`**: §11 (ombre), §12 (vento del rotore: sabbia, terra, erba, acqua), §13 (animazioni), §14 (luce, cielo e meteo), §17 (prestazioni), §18 (scene di controllo), §19 (quando la fase è finita).
+- **Serve prima la misura dell'iPad**: `?prova=1` con il mondo nuovo. Dice quanto spazio resta per polvere, acqua e ombre. È chiesta all'utente nel messaggio di fine Fase 5.
+- **Spazio per la grafica**: nelle viste peggiori si è a 194 disegni su 200 e a 1,1 milioni di triangoli su 1,2. Ogni effetto nuovo deve stare in uno o due disegni.
+- **Notte e tramonto sono bui**: mancano luce della luna, ombre a cascata, luce che si adatta. Le lampade ci sono già tutte (`src/world/luci.ts`, un solo disegno).
+- **Ganci già pronti**: `src/physics/soffio.ts` (aria del rotore a terra: oggi spinge oggetti leggeri, erba e gommoni), `Erba.vento`, `src/physics/onde.ts` (le stesse onde per disegno e fisica), `Vento.a()` (raffiche e turbolenza dietro la scogliera dell'isolotto).
+- **Attenzioni di Three.js** trovate in questa fase: sono in `CLAUDE.md`, "Tecnologia". La più costosa: mai creare texture dentro la `Fn` di un materiale.
+- **A ogni modifica della grafica** lanciare `node tools/fluido.mjs`: vede i difetti che nel cloud non si notano e sull'iPad bloccano il gioco.
+- **Blender** non è nel repository e in una macchina nuova può mancare. Versioni usate finora: Python 3.13, `bpy` 5.3.1, `numpy` 2.5.5, `scipy` 1.18.1, `pillow` 13.0.0, `scikit-image` 0.26.0. Serve anche a `npm run mondo` e `npm run piante`.
 - **Controller**: ogni funzione nuova ha bisogno di un comando su controller e touch (`docs/controller.md`, "Aggiungere una funzione nuova"). `npm test` lo controlla.
-- **Chiesto all'utente, non ancora arrivato**: la foto dei risultati di `?prova=1` con la versione attuale. Dice quanto si può riempire il mondo.
 
 ## Fase 0: cosa c'è
 
@@ -108,6 +106,27 @@
 - L'elenco delle parti mobili ora sta tutto nello schermo (prima le ultime finivano sotto i pulsanti).
 - **Da confermare sull'iPad**: vedi in fondo a `docs/controller.md`.
 
+## Fase 5: cosa c'è
+
+- **Mappa di 10 × 10 km** (`tools/mondo/genera.py`, 70 s per rifarla): costa a ovest, montagne a nord-est fino a circa 1.200 m con neve, colline coltivate, deserto con dune e un altopiano a sud-est, gola con torrente. Montagne scavate dall'acqua e dalle frane, non disegnate a mano. Oltre il bordo il paesaggio continua fino all'orizzonte; ai confini il gioco avvisa e riporta indietro.
+- **Terreno** (`src/world/terreno.ts`): dettaglio che cambia con la distanza senza scatti, dieci materiali veri mescolati (sabbia, erba, roccia, ghiaia, fango, neve, terra, asfalto, sottobosco). La stessa forma serve alla fisica, quindi le ruote toccano ciò che si vede.
+- **Mare** (`mare.ts`, `onde.ts`): le onde che si vedono sono quelle su cui galleggiano oggetti e barche. Schiuma a riva, fondale che traspare. Il test 8 ora vale sul mare vero.
+- **Aeroporto**: pista di 2.000 m con numeri e luci, rullaggi, sei piazzole, tre hangar aperti, torre, caserma dei pompieri, carburante, parcheggio, recinzione con cancello sulla strada, aerei fermi, mezzi di servizio che girano, addetto che segnala con le braccia.
+- **Isolotto del faro**: seconda base, con piazzola, faro la cui luce gira, casa, pontile, vento che dietro la scogliera si fa irregolare.
+- **Paese** con chiesa, piazza e vie, **porto** con moli, gru, barche e container, **segheria**, **rifugio** a 850 m con spiazzo inclinato, **deserto** con forte in rovina, aereo abbandonato e accampamento.
+- **33 km di strade** con una trentina di mezzi che seguono la carreggiata, rallentano e si fermano davanti agli ostacoli. Barche, gabbiani, fumo, bandiere e maniche a vento seguono il vento vero.
+- **67.000 alberi** di sei tipi e l'erba attorno all'elicottero.
+- **Quattro oggetti nuovi da sollevare**: aereo da turismo 750 kg, gommone 1.600, furgone 3.800, autobus 11.000. Gli oggetti ora sono sparsi per la mappa.
+- **Mappa a tutto schermo**: pulsante Mappa o View sul controller; si sposta e si ingrandisce, si sceglie una destinazione (in volo si vedono direzione e distanza) e si può ripartire da sette luoghi con "Parti da qui" (X sul controller).
+- **Test 7 superato** (`test/mondo.test.ts`): posati 120 s su un pendio di 5° con vento forte, tutti e due gli elicotteri si spostano meno di 5 cm, senza tremolio.
+- Misure nel cloud (fps esclusi, perché sarebbero falsi) sulle scene di `tools/foto.mjs`: da 91 a 194 disegni, da 0,48 a 1,1 milioni di triangoli per fotogramma, 362-383 MB di memoria grafica stimata. PESO
+
+### Difetti trovati e corretti prima di pubblicare
+
+- **La memoria cresceva di circa 55 MB ogni volta che si preparava un programma nuovo** (cambio d'ora, riquadro del gancio): le immagini del terreno venivano ricreate. Ora si creano una volta sola e la memoria resta ferma. `fluido.mjs` ha due prove apposta, che con il codice vecchio falliscono.
+- **Cambiare ora rifaceva tutti i programmi della scheda video**: stessa famiglia del difetto dei 2 fps. Ora ne rifà zero.
+- Sul piazzale si arrivava a 210 disegni: ora 194.
+
 ## Richieste dell'utente da ricordare
 
 - Il suo controller è un Xbox Bluetooth. Il gioco deve essere giocabile al 100% da lì, nessuna azione esclusa.
@@ -133,20 +152,24 @@ Memoria grafica 230-254 MB, WebGPU attivo, nessun errore. Per i 60 fps ogni foto
 ## Problemi aperti
 
 - Seahawk: ripiegato è lungo 13,15 m contro i 12,5 veri, perché il modello ha la torretta sul muso. Il tessuto dei sedili è sfocato da meno di mezzo metro.
-- Oggetti che aspettano la Fase 5, perché hanno bisogno di mare, strade o pista: piccolo aereo 750 kg, gommone 1.600, furgone 3.800, autobus 11.000. Con il mare arrivano anche spruzzi, oggetti bagnati e gocce.
+- **Notte e tramonto sono ancora molto bui** (scene A e H): la luce della luna e le ombre da lontano arrivano nella Fase 6.
+- Mancano spruzzi, oggetti bagnati e gocce: Fase 6, con gli effetti dell'acqua.
+- Da lontano gli alberi sono figure piatte: girandoci attorno molto da vicino si nota il passaggio.
+- Dritto dall'alto i ciuffi d'erba svaniscono e resta il prato disegnato, perché visti di taglio sembravano asterischi.
 - Le cinghie molli hanno pieghe un po' spigolose, se guardate da meno di un metro.
 - Se la corda tesa incontra uno spigolo (per esempio di un hangar) la si vede appoggiarsi, ma il tiro continua in linea retta: non si impiglia e non si arrotola.
 - Chinook: con la rampa chiusa resta aperta la parte alta del portello, come nei Chinook veri in volo con il portello superiore riposto. Dei tre ganci lavora quello centrale.
 - Chinook: guardando dritto in basso dall'abitacolo, le maniche del pilota sono tagliate.
-- Le misure sull'iPad qui sopra sono di prima del nuovo Chinook e dei carichi: vanno rifatte.
-- Terreno, alberi e hangar sono di prova: il mondo vero arriva nella Fase 5. Nuvole ancora semplici: il cielo definitivo arriva nella Fase 6.
+- Le misure sull'iPad qui sopra sono di prima del nuovo Chinook, dei carichi e del mondo: vanno rifatte.
+- Nuvole ancora semplici: il cielo definitivo arriva nella Fase 6.
 - Il volo è ancora muto, senza polvere sollevata dal rotore e senza vibrazioni: gli effetti arrivano nella Fase 6, i suoni nella Fase 7.
 - Se la scheda video si interrompe compare un messaggio con "Riprova". Il recupero automatico è rimandato alla Fase 8.
 
 ## Decisioni
 
 - **Leva sinistra in verticale**: in *Realistica* è il collettivo e resta dove la si lascia, come chiede `PROMPT.md`. In *Assistita* torna al centro e la quota si mantiene da sola: è più facile con i pollici.
-- **Mappa senza pulsante** finché non fa qualcosa (niente pulsanti finti).
+- **Mappa anticipata dalla Fase 7 alla 5**: in 10 km senza mappa non si trovano le zone nuove, e la prova sull'iPad sarebbe stata un lungo volo alla cieca.
+- **Le ombre a cascata, il meteo e l'ora che scorre restano alla Fase 6**, come da `PROMPT.md`.
 - **Corda in due parti**: una fisica semplice (due estremi, una molla) che muove elicottero e carico, e una di 32 punti solo per l'aspetto. Così la corda non trema e non esplode mai.
 - **Calata con un tocco solo**: *Gancio* fa scendere la corda da solo fin quasi a terra, al massimo 15 m; il resto si cala con la freccia.
 - **Il caccia è solo un oggetto parcheggiato**: niente combattimento.
@@ -157,5 +180,5 @@ Memoria grafica 230-254 MB, WebGPU attivo, nessun errore. Per i 60 fps ogni foto
 - **Finestre cercate solo nella pelle esterna**: la plancia sfiora il parabrezza e veniva scambiata per la cornice.
 - **Curva colori ACES** al posto di AgX: con AgX la scena delle 17:30 era grigia e piatta.
 - **Rapier caricato solo quando serve**: la pagina si apre prima.
-- **Test di fisica di `PROMPT.md` §18**: 1 e 2 con il volo (Fase 1), 6 con il Chinook (Fase 3, superato), 3, 4, 5 e 8 con corda e carichi (Fase 4, superati), 7 con il terreno vero (Fase 5).
-- **Scene di controllo A-H**: si aggiungono a `tools/foto.mjs` quando esistono i luoghi.
+- **Test di fisica di `PROMPT.md` §18**: 1 e 2 con il volo (Fase 1), 6 con il Chinook (Fase 3, superato), 3, 4, 5 e 8 con corda e carichi (Fase 4, superati), 7 con il terreno vero (Fase 5, superato).
+- **Scene di controllo A-H**: in `tools/foto.mjs` ci sono A, B, C, D, G e H (`controllo_a` e così via). E (ombra sulle dune) e F (abitacoli in virata) si aggiungono nella Fase 6, con le ombre definitive.

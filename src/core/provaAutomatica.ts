@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { CONFIG } from '../config';
 import { ParticelleProva } from '../fx/particelleProva';
-import { ELICOTTERI, ID_ELICOTTERI } from '../vehicles/dati';
+import { ELICOTTERI, type IdElicottero } from '../vehicles/dati';
 import { BASE } from '../world/luoghi';
 import type { Gioco, Misure } from './gioco';
 
@@ -38,43 +38,16 @@ const nuvola = (quante: number) => (g: Gioco) => {
   return { smonta: () => n.libera(), avanza: () => n.avanza() };
 };
 
-/** Copie dei due elicotteri disegnate a istanze, per arrivare al limite di triangoli previsto. */
-function copie(g: Gioco): { smonta: () => void } {
-  const gruppo = new THREE.Group();
-  const n = CONFIG.prova.copie;
-  for (const id of ID_ELICOTTERI) {
-    const radice = g.elicotteri.get(id)!.radice;
-    radice.updateWorldMatrix(true, true);
-    radice.traverse((o) => {
-      if (!(o instanceof THREE.Mesh)) return;
-      const im = new THREE.InstancedMesh(o.geometry as THREE.BufferGeometry, o.material as THREE.Material, n);
-      for (let i = 0; i < n; i++) {
-        const sposta = new THREE.Matrix4().makeTranslation(((i % 3) - 1) * 48, 0, 30 + Math.floor(i / 3) * 27);
-        im.setMatrixAt(i, sposta.multiply(o.matrixWorld));
-      }
-      im.frustumCulled = false;
-      gruppo.add(im);
-    });
-  }
-  g.motore.scena.add(gruppo);
-  return {
-    smonta: () => {
-      gruppo.removeFromParent();
-      for (const o of gruppo.children) (o as THREE.InstancedMesh).dispose();
-    },
-  };
-}
-
-/** Volo guidato vero, con fisica e telecamera esterna: basso tra campi, cipressi e colline. */
-async function voloBasso(g: Gioco): Promise<Pezzi> {
-  const s = await g.vola('seahawk', { x: 420, z: -300, altezza: 28, prua: 240 });
+/** Volo guidato vero, con fisica e telecamera esterna, zigzagando. */
+const volo = (id: IdElicottero, da: { x: number; z: number; altezza: number; prua: number }) => async (g: Gioco): Promise<Pezzi> => {
+  const s = await g.vola(id, da);
   s.telecamere.scegli('esterna');
   g.leggiComandi = null;
   return {
     avanza: (t) => Object.assign(s.volo.comandi, { avanti: 0.85, destra: 0.45 * Math.sin(t * 0.7) }),
     smonta: () => g.atterra(),
   };
-}
+};
 
 /** Corda calata tra gli oggetti del piazzale, con la vista dal gancio accesa: il mondo si disegna due volte. */
 async function cordaCalata(g: Gioco): Promise<Pezzi> {
@@ -100,11 +73,11 @@ const { postoSeahawk: S, postoChinook: C } = CONFIG.vetrina;
 const mila = (n: number) => n.toLocaleString('it-IT');
 
 export const SCENE: readonly Scena[] = [
-  { nome: 'Volo basso sui campi, risoluzione 1,5', risoluzione: 1.5, prepara: voloBasso },
+  { nome: 'Volo basso sui campi, risoluzione 1,5', risoluzione: 1.5, prepara: volo('seahawk', { x: 420, z: -300, altezza: 28, prua: 240 }) },
   { nome: 'Corda calata e vista dal gancio, risoluzione 1,5', risoluzione: 1.5, prepara: cordaCalata },
   { nome: 'Due elicotteri, risoluzione 1,5', risoluzione: 1.5, camera: attorno(0.5, 34, 7, 0.09, -1.7) },
   { nome: `${ELICOTTERI.seahawk.nome} da vicino, risoluzione 2,0`, risoluzione: 2, camera: attorno(S, 7.5, 2.4, 0.16, -2.9, 2) },
-  { nome: `${P.copie * 2 + 2} elicotteri, risoluzione 1,5`, risoluzione: 1.5, prepara: copie, camera: attorno(0, 62, 16, 0.05, -3.3, 0) },
+  { nome: 'Volo sul porto, risoluzione 1,5', risoluzione: 1.5, prepara: volo('ch47', { x: -200, z: 1330, altezza: 45, prua: 318 }) },
   { nome: `${mila(P.particelle)} particelle, risoluzione 1,5`, risoluzione: 1.5, soloWebGPU: true, prepara: nuvola(P.particelle), camera: attorno(C, 30, 5, 0.09, -2.4) },
 ];
 

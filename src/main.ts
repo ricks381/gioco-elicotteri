@@ -43,7 +43,7 @@ async function avvia(): Promise<void> {
   }
   gioco.avvia();
   document.querySelector('.avvio')!.remove();
-  window.__sim = creaSim(gioco);
+  window.__sim = creaSim(gioco, volo);
   controllaVersione();
   if (parametri.diagnosi) await mostraDiagnosi(gioco);
   if (parametri.controller && regia) mostraProvaController(ingressi);

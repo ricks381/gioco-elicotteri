@@ -264,6 +264,17 @@ export class Terreno {
                 alto.addAssign(l.segno.a.mul(quanto));
               });
             }
+            // strati quasi orizzontali, piegati: grigi, chiari e ocra; e canaloni scuri che scendono lungo la parete
+            const piega = media.sub(0.5).mul(24).add(larga.sub(0.5).mul(150)).toVar();
+            const lungo = p.x.add(p.z).toVar();
+            const [lx, ly] = [px.x.add(px.z), py.x.add(py.z)];
+            const vena = (a: number, b: number) => texture(this.grana, vec2(lungo.div(a), p.y.add(piega).div(b))).grad(vec2(lx.div(a), px.y.div(b)), vec2(ly.div(a), py.y.div(b)));
+            const strato = vena(1500, 210).r.toVar();
+            const banco = vena(260, 34).g.toVar();
+            const solco = smoothstep(0.52, 0.3, texture(this.grana, vec2(lungo.div(95), p.y.div(620))).grad(vec2(lx.div(95), px.y.div(620)), vec2(ly.div(95), py.y.div(620))).g).mul(smoothstep(0.93, 0.7, normale.y)).toVar();
+            tinge.mulAssign(mix(vec3(0.5, 0.53, 0.6), vec3(0.96, 0.98, 1.02), smoothstep(0.36, 0.64, strato)));
+            tinge.mulAssign(mix(vec3(0.7, 0.7, 0.72), vec3(1.1, 1.08, 1.04), smoothstep(0.38, 0.6, banco)));
+            tinge.mulAssign(mix(vec3(1), vec3(0.6, 0.61, 0.64), solco));
           } else {
             const l = legge(i, p.xz as Coppia, px.xz as Coppia, py.xz as Coppia, scala);
             tinge.assign(l.colore);

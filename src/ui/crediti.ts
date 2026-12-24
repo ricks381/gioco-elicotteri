@@ -90,6 +90,6 @@ export function mostraCrediti(): void {
     const url = LICENZE[c.licenza];
     lista.append(el('li', '', el('h2', '', collegamento(c.titolo, c.link)), el('p', '', `di ${c.autore} · `, url ? collegamento(c.licenza, url) : c.licenza), el('p', 'nota', c.nota)));
   }
-  pagina.append(lista);
+  pagina.append(lista, el('p', 'nota', 'I suoni sono tutti calcolati dal gioco mentre voli: non c’è nessuna registrazione.'));
   document.body.append(pagina);
 }

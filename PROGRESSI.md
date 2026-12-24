@@ -2,7 +2,7 @@
 
 ## A che punto siamo
 
-**Fase 5 (Mondo) approvata dall'utente il 24 dicembre 2026** ("la fase 5 va bene"), con la prova sull'iPad: 60 fps medi in tutte le scene. **La Fase 6 (Effetti) è finita e pubblicata: si aspetta l'ok dell'utente e la sua prova di 60 secondi.**
+**Fase 6 (Effetti) approvata dall'utente il 24 dicembre 2026**, con la prova sull'iPad (sotto). La Fase 7 si fa in tre parti, e dopo ognuna si aspetta l'ok dell'utente: **7A Suoni è finita e pubblicata, da approvare**; poi 7B (menu, addestramento, missioni 1-3) e 7C (missioni 4-8, salvataggio). La richiesta completa è in `docs/fase7.md`.
 
 | Fase | Stato |
 |---|---|
@@ -13,16 +13,19 @@
 | 4. Corda e carichi | fatta e approvata, fluida su iPad |
 | Controller Xbox | fatto e approvato |
 | 5. Mondo | fatta e approvata, 60 fps su iPad |
-| 6. Effetti | fatta, da approvare |
-| 7. Gioco | da fare |
+| 6. Effetti | fatta e approvata, 60 fps su iPad |
+| 7A. Suoni | fatta, da approvare |
+| 7B. Menu, addestramento, prime missioni | da fare |
+| 7C. Altre missioni e salvataggio | da fare |
 | 8. Rifinitura | da fare |
 
-## Per chi comincia la Fase 7
+## Per chi comincia la 7B
 
-- **Prima cosa: la prova dell'iPad.** Nel cloud gli fps sono falsi, quindi il costo vero di polvere, pioggia e ombre non si conosce ancora. Chiedere i risultati di `?prova=1`: l'ultima scena ora è il Chinook dentro la nuvola di sabbia, la più pesante del gioco. Prima della Fase 6 la grafica usava da 10,9 a 13,5 ms sui 16,7 disponibili.
-- **Se la nuvola pesa troppo**, i valori da toccare sono in `CONFIG.polvere` (`nuvole`, `veli`, `granelli`); il gioco li riduce già da solo quando scende la risoluzione automatica.
-- **Da leggere in `PROMPT.md`**: §15 (audio), §16 (interfaccia e missioni), §17 (prestazioni), §19 (quando la fase è finita).
-- **Spazio per la grafica**: nelle viste peggiori si è vicini a 200 disegni e a 1,2 milioni di triangoli. Il materiale del terreno usa già tutte le 16 immagini permesse.
+- **Da leggere**: `docs/fase7.md` (la richiesta dell'utente, parola per parola) e in `PROMPT.md` §16 (interfaccia e missioni), §19 (quando la fase è finita).
+- **Prima cosa: che cosa ha detto l'utente dei suoni.** Io non posso ascoltarli: il giudice è lui, dalla pagina `?suoni=1`. I valori da toccare sono tutti in `CONFIG.suoni`; dopo ogni modifica `node tools/suoni.mjs cartella` (misure) e `npm test`.
+- **Dove attaccarsi**: gli avvisi stanno in `src/ui/allarmi.ts`, la radio in `src/ui/radio.ts` (`Centralino` decide chi parla; `Radio.dici` fa dire una frase: le missioni useranno quella), gli eventi del volo in `Sessione.alEvento`. Le missioni vanno in `src/missioni`.
+- **Da sistemare per i "casi brutti" della 7C**: in modalità assistita, se i motori si spengono in volo (carburante finito) e i giri scendono sotto l'88%, l'assistenza molla i comandi e l'elicottero cade invece di planare (`Controllo.assistita`, ramo `!s.pronto`). L'avviso invece adesso resta acceso.
+- **Spazio per la grafica**: nelle viste peggiori si è vicini a 200 disegni e a 1,3 milioni di triangoli; la nuvola di sabbia usava 16,6 ms sui 16,7 disponibili prima di essere alleggerita. Indicatori e obiettivi: uno o due disegni in tutto. Il materiale del terreno usa già tutte le 16 immagini permesse.
 - **Attenzioni di Three.js**: in `CLAUDE.md`, "Tecnologia". A ogni modifica della grafica lanciare `node tools/fluido.mjs`.
 - **Blender** non è nel repository e in una macchina nuova può mancare. Versioni usate finora: Python 3.13, `bpy` 5.3.1, `numpy` 2.5.5, `scipy` 1.18.1, `pillow` 13.0.0, `scikit-image` 0.26.0. Serve anche a `npm run mondo` e `npm run piante`.
 - **Controller**: ogni funzione nuova ha bisogno di un comando su controller e touch (`docs/controller.md`, "Aggiungere una funzione nuova"). `npm test` lo controlla.
@@ -152,10 +155,66 @@
 - Le nuvole avevano i bordi "pettinati". Bulloni sospesi accanto al rotore del Seahawk a pale in movimento.
 - La prova di 60 secondi misurava ancora particelle finte: ora misura la nuvola vera.
 
+## Fase 7A: cosa c'è
+
+- **Tutti i suoni sono calcolati**, nessuna registrazione: 37 KB in tutto. Un solo programma (`src/audio/processore.ts`) gira nel filo dell'audio dell'iPad, separato dal disegno, quindi il suono non scatta quando il gioco rallenta. Gli stessi calcoli girano nel cloud, dove si registrano e si misurano.
+- **Elicottero a cinque strati** (pale, coda o secondo rotore, turbina, ingranaggi, vento), mossi da giri, sforzo, carico e velocità veri. Colpi delle pale come impulsi tra 80 e 400 Hz: 17,2 al secondo il Seahawk, 11,25 per rotore il Chinook (22,5 insieme, sfalsati). Schiocco doppio in virata e in discesa.
+- **Spazio**: lato, distanza, Doppler, eco del terreno; da lontano restano solo i colpi bassi; in cabina è ovattato, con portellone o rampa aperti torna il rumore. A pale lente ogni soffio arriva quando si vede passare la pala.
+- **Accensione e spegnimento**: ronzio elettrico e scintille, turbina che sale, prime pale lente, regime; allo spegnimento cala prima la turbina, poi le pale.
+- **Oggetti**: corda che cigola, verricello, gancio, ruote, porte, urti di metallo, legno o sordi (anche quando si posa piano), tuffi, sabbia, pioggia e spruzzi sulla fusoliera.
+- **Luoghi**: onde sulla riva e in mare aperto, gabbiani, vento e fischio in quota, paese con campana, porto con sirena, bosco, torrente, pioggia con tuoni, grilli di notte.
+- **Avvisi** con un suono diverso ciascuno, che si ripete sempre più piano; mentre suonano l'elicottero si abbassa un poco. Nuovo: "Terreno davanti" e "Scendi troppo in fretta". **Radio** di torre e faro: frasi brevi scritte, con fruscio; aspettano se c'è un avviso più importante.
+- **Volumi** separati (generale, elicottero, ambiente, avvisi) in Impostazioni → Suoni, con l'interruttore per suonare o no con l'iPad in silenzioso.
+- **Pagina `?suoni=1`**, anche da Altro → Ascolta i suoni: ogni strato da solo, giri, sforzo, distanza, velocità, cabina, accensione, passaggio veloce, ogni effetto, avviso e luogo. Con le dita e con il controller.
+- **Dopo una chiamata o un cambio di app** l'audio riparte da solo; se Safari dice che suona ma il tempo dell'audio è fermo, il gioco lo ricrea.
+
+### Misure fuori dal tempo reale
+
+Volume in LUFS (più vicino a zero = più forte). La colonna "iPad" toglie le note che i suoi altoparlanti non riproducono.
+
+| Suono | Seahawk | da iPad | Chinook | da iPad |
+|---|---|---|---|---|
+| Fermo in volo, da fuori | −15,2 | −18,1 | −14,0 | −18,4 |
+| Virata stretta | −13,3 | −15,4 | −12,0 | −15,4 |
+| In cabina, porte chiuse | −20,4 | −25,1 | −17,4 | −24,9 |
+| In cabina, porta o rampa aperta | −15,9 | −19,8 | −13,6 | −20,1 |
+| A 500 m | −37,1 | −42,0 | −34,6 | −41,5 |
+
+- Ritmo misurato sul suono registrato: 17,2 colpi al secondo il Seahawk, 11,2 per rotore il Chinook (22,5 insieme).
+- Due voli veri registrati dall'accensione allo spegnimento (`--volo`), con cambi di telecamera, porte, corda e sgancio: nessuno scatto, picco massimo 0,79 e 0,85 su 1, il limitatore non entra mai. Entra solo se si accende tutto insieme, e anche lì il picco resta sotto 0,9.
+- Avvisi tra −21 e −30 LUFS, con note tra 400 e 1.500 Hz, dove l'elicottero è più debole.
+- Il calcolo del suono usa tra il 2 e il 25% di un processore del cloud mentre la macchina è occupata: sull'iPad va controllato a orecchio (se gracchia, è lui).
+
+Controlli: 281 test superati; prove con le dita 147 su 147 e con il controller 178 su 178, un pezzo alla volta; WebGPU e WebGL2 uguali; `tools/fluido.mjs` a posto. Le due prove da 60 secondi vanno lanciate da sole: con altro in corso scadono.
+
+### Difetti trovati e corretti prima di pubblicare
+
+- Pioggia e risacca avevano troppo fruscio acuto, che dopo qualche minuto stanca: ora sopra i 6.500 Hz si spengono.
+- Corda che cigola, tuono, urti sordi e ruote erano quasi muti dagli altoparlanti dell'iPad, che non riproducono le note più basse: energia spostata tra 100 e 400 Hz.
+- Un carico posato piano non faceva nessun suono (si sentivano solo gli urti che danneggiano), e rimbalzando ne faceva sette di fila.
+- L'avviso "Motori spenti" spariva proprio mentre si cadeva.
+- "Giri bassi" suonava a ogni decollo a tutta leva del Seahawk, per un calo di mezzo secondo che è normale: ora avvisa solo se dura (`giriBassiPer`).
+- All'inizio di ogni volo si sentivano una decina di colpi: erano gli oggetti della mappa che si assestavano di qualche centimetro.
+
 ## Richieste dell'utente da ricordare
 
 - Il suo controller è un Xbox Bluetooth. Il gioco deve essere giocabile al 100% da lì, nessuna azione esclusa.
 - iPad dell'utente: Air M2, iPadOS 27.2.1.
+
+## Misure vere sull'iPad con gli effetti (Air M2, 24 dicembre 2026, versione 8aaf732)
+
+Safari 27.2, WebGPU, 1024×1366, densità 2.
+
+| Scena | fps medi | fps minimi | Processore | Grafica | Triangoli | Disegni | Memoria |
+|---|---|---|---|---|---|---|---|
+| Volo basso sui campi, 1,5 | 60 | 45 | 2,7 ms | 13,2 ms | 675.699 | 86 | 372 MB |
+| Corda calata e vista dal gancio, 1,5 | 60 | 46 | 3,3 | 12,7 | 1.303.851 | 190 | 377 |
+| Due elicotteri, 1,5 | 60 | 47 | 2,8 | 14,4 | 964.961 | 180 | 377 |
+| Seahawk da vicino, 2,0 | 60 | 59 | 3,8 | 14,4 | 987.691 | 193 | 406 |
+| Volo sul porto, 1,5 | 60 | 53 | 2,6 | 13,4 | 558.495 | 102 | 380 |
+| Chinook nella nuvola di sabbia, 1,5 | 60 | 51 | 2,4 | 16,6 | 675.091 | 111 | 380 |
+
+Tutte le medie sono a 60. Il punto debole era la nuvola di sabbia, che riempiva da sola tutto il tempo disponibile: è stata alleggerita di circa il 40% (meno sbuffi e meno passi, differenza invisibile nelle foto). Il guadagno vero si vedrà nella prossima prova sull'iPad.
 
 ## Misure vere sull'iPad con il mondo (Air M2, 24 dicembre 2026, versione 6c539a3)
 

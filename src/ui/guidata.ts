@@ -3,7 +3,7 @@ import type { Ingressi } from '../input/ingressi';
 import { salvaGuidate } from '../input/scelte';
 import { avviso } from './avviso';
 import { el, tasto } from './dom';
-import { suona } from './suoni';
+import { suona } from '../audio/motore';
 
 /** Procedura guidata per un controller che non segue la disposizione standard. */
 export function avviaGuidata(ingressi: Ingressi, id: string, rinuncia: () => void): void {

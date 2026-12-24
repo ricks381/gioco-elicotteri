@@ -1,5 +1,5 @@
 // Prova l'interfaccia con tocchi simulati su uno schermo da iPad e salva gli screenshot.
-// Uso: npm run build && node tools/interfaccia.mjs [cartella] [menu | volo | scelte | impianti | rampa | corda | soccorso | mappa | tempo]
+// Uso: npm run build && node tools/interfaccia.mjs [cartella] [menu | volo | scelte | impianti | rampa | corda | soccorso | mappa | tempo | suoni | ascolto]
 import { mkdirSync } from 'node:fs';
 import { apri, IPAD } from './browser.mjs';
 
@@ -699,7 +699,252 @@ async function provaTempo() {
   }
 }
 
-const prove = { menu: provaMenu, volo: provaVolo, scelte: provaScelte, impianti: provaImpianti, rampa: provaRampa, corda: provaCorda, soccorso: provaSoccorso, mappa: provaMappa, tempo: provaTempo };
+/** Attrezzi per l'audio: quanto è forte ciò che esce davvero dagli altoparlanti, in media su mezzo secondo. */
+const orecchio = (p) => ({
+  stato: () => p.evaluate(() => { const { valori, ...a } = window.__sim.audio(); return { ...a, ...valori }; }),
+  livello: () => p.evaluate(async () => {
+    window.__orecchio ??= window.__sim.ascoltatore();
+    const d = new Float32Array(window.__orecchio.fftSize);
+    let somma = 0;
+    for (let i = 0; i < 12; i++) {
+      window.__orecchio.getFloatTimeDomainData(d);
+      somma += d.reduce((t, x) => t + x * x, 0) / d.length;
+      await new Promise((q) => setTimeout(q, 43));
+    }
+    return Math.sqrt(somma / 12);
+  }),
+});
+
+async function provaSuoni() {
+  const { b, p, verifica, foto } = await banco('suoni');
+  // la pagina sta sopra al menu, che ha voci con gli stessi nomi
+  const tocca = (nome) => p.getByRole('button', { name: nome, exact: true }).last().tap();
+  const o = orecchio(p);
+  const cursore = (nome, v) => p.getByLabel(nome, { exact: true }).evaluate((x, y) => { x.value = String(y); x.dispatchEvent(new Event('input')); x.dispatchEvent(new Event('change')); }, v);
+  const attesa = (s) => p.waitForTimeout(s * 1000);
+  try {
+    await b.vai('suoni=1');
+    await p.evaluate(() => window.__sim.imposta({ risoluzione: 0.5 }));
+    verifica('la pagina si apre dall’indirizzo', !!(await p.$('.prova-suoni')));
+    // Safari fa partire l'audio solo dopo un tocco vero; qui la prova stessa conta come tocco, perciò lo si finge
+    await p.evaluate(() => { const vero = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'state'); window.__muto = true; Object.defineProperty(AudioContext.prototype, 'state', { get() { return window.__muto ? 'suspended' : vero.get.call(this); }, configurable: true }); });
+    await attesa(0.3);
+    verifica('finché Safari blocca l’audio la pagina chiede un tocco', /Tocca/.test(await p.$eval('.prova-suoni .centro', (x) => x.textContent)));
+    await p.evaluate(() => { window.__muto = false; });
+    await tocca('Seahawk');
+    await p.waitForFunction(() => window.__sim.audio().pronto && window.__sim.audio().stato === 'running', null, { timeout: 15_000 });
+    await attesa(0.6);
+    const tutti = await o.livello();
+    verifica('dopo un tocco l’elicottero si sente', tutti > 0.03 && tutti < 0.5, tutti.toFixed(3));
+    await foto('suoni_elicottero');
+    const misure = await p.$$eval('.prova-suoni .tasto', (t) => t.map((x) => { const r = x.getBoundingClientRect(); return [x.textContent, Math.round(r.width), Math.round(r.height), r.right <= innerWidth]; }));
+    verifica('tasti di almeno 56 punti', misure.every(([, l, a, dentro]) => l >= 56 && a >= 56 && dentro), JSON.stringify(misure));
+    const soli = {};
+    for (const n of ['Colpi delle pale', 'Rotore di coda', 'Turbina', 'Ingranaggi', 'Vento']) {
+      await tocca(n);
+      await attesa(0.5);
+      soli[n] = await o.livello();
+    }
+    verifica('ogni strato si sente da solo', Object.values(soli).every((x) => x > 0.003), JSON.stringify(soli));
+    await tocca('Tutti insieme');
+    await cursore('Velocità', 0);
+    await cursore('Distanza', 1);
+    await attesa(1);
+    const lontano = await o.livello();
+    verifica('da lontano è molto più piano', lontano < tutti * 0.12, `${tutti.toFixed(3)} -> ${lontano.toFixed(4)}`);
+    await cursore('Distanza', 0.25);
+    await tocca('Chinook');
+    verifica('col Chinook gli strati cambiano nome', await p.getByRole('button', { name: 'Pale dietro', exact: true }).isVisible());
+    const nota = () => p.$eval('.azioni-suoni b', (x) => x.textContent);
+    await attesa(0.3);
+    verifica('11,3 colpi al secondo', (await nota()) === '11,3', await nota());
+    await tocca('Spegni i motori');
+    await attesa(3);
+    const cala = Number((await nota()).replace(',', '.'));
+    verifica('spegnendo i colpi rallentano', cala < 11 && cala > 2, cala);
+    await tocca('Accendi i motori');
+    await attesa(1.5);
+    const avvio = await o.stato();
+    verifica('l’accensione parte dallo starter, con le pale quasi ferme', avvio.starter > 0.7 && avvio.turbina > 0.02 && avvio.giri < 0.1, JSON.stringify([avvio.starter, avvio.turbina, avvio.giri]));
+
+    await tocca('Effetti e avvisi');
+    await foto('suoni_effetti');
+    await attesa(0.4);
+    const zitto = await o.livello();
+    await tocca('Terreno vicino');
+    await attesa(0.1);
+    const avviso = await o.livello();
+    verifica('gli avvisi suonano con un tocco', avviso > 0.02 && avviso > zitto * 4, `${zitto.toFixed(4)} -> ${avviso.toFixed(3)}`);
+    await tocca('Verricello');
+    await attesa(0.4);
+    verifica('i suoni che durano restano accesi', (await o.livello()) > 0.01 && (await p.getByRole('button', { name: 'Verricello', exact: true }).getAttribute('aria-pressed')) === 'true');
+    await tocca('Verricello');
+    await tocca('Luoghi');
+    await tocca('Riva');
+    await foto('suoni_luoghi');
+    await attesa(1.5);
+    verifica('i luoghi si sentono', (await o.livello()) > 0.004);
+
+    // come dopo una telefonata, o tornando da un'altra app
+    await p.evaluate(() => window.__contesto = window.__orecchio.context);
+    await p.evaluate(() => window.__contesto.suspend());
+    await attesa(1);
+    verifica('se iPadOS ferma l’audio, riparte da solo', (await o.stato()).stato === 'running');
+    await tocca('Chiudi');
+    verifica('chiusa la pagina i suoni tornano al gioco', !(await o.stato()).inProva && !(await p.$('.prova-suoni')));
+
+    await tocca('Impostazioni');
+    await tocca('Suoni');
+    await foto('impostazioni_suoni');
+    await cursore('Volume generale', 0);
+    await attesa(0.6);
+    verifica('volume generale a zero = silenzio', (await o.livello()) < 1e-4);
+    await cursore('Volume generale', 1);
+    await cursore('Elicottero', 0.4);
+    await attesa(0.8);
+    const piano = await o.livello();
+    await cursore('Elicottero', 1);
+    await attesa(0.8);
+    const pieno = await o.livello();
+    verifica('muovendo un volume si sente subito la differenza', piano < pieno * 0.4 && piano > 0.001, `${piano.toFixed(3)} / ${pieno.toFixed(3)}`);
+    await cursore('Ambiente', 0.5);
+    verifica('i volumi restano salvati', (await p.evaluate(() => JSON.parse(localStorage.getItem('elicotteri.impostazioni')).volumi.ambiente)) === 0.5);
+    await tocca('Spenti');
+    await attesa(0.5);
+    verifica('suoni spenti: l’audio si ferma', (await o.stato()).stato === 'suspended');
+    await tocca('Accesi');
+    await attesa(0.5);
+    verifica('riaccesi: riparte', (await o.stato()).stato === 'running');
+    await tocca('Chiudi');
+    verifica('nessun errore in console', b.errori.length === 0, b.errori.join(' | '));
+  } finally {
+    await b.chiudi();
+  }
+}
+
+/** In volo: ciò che succede davvero arriva ai suoni, agli avvisi e alla radio. Senza disegnare nulla. */
+async function provaAscolto() {
+  const { b, p, verifica, foto } = await banco('ascolto');
+  const o = orecchio(p);
+  const vivi = (s, fps = 30) => p.evaluate(([t, f]) => window.__sim.vivi(t, { fps: f, disegna: false }), [s, fps]);
+  const sim = (f, x) => p.evaluate(f, x);
+  /** Fa andare il tempo a pezzetti e tiene il massimo di ogni valore. */
+  const massimi = async (s) => {
+    const m = {};
+    for (let t = 0; t < s; t += 0.25) {
+      await vivi(0.25);
+      for (const [k, v] of Object.entries(await o.stato())) if (typeof v === 'number') m[k] = Math.max(m[k] ?? -Infinity, v);
+    }
+    return m;
+  };
+  const numeri = (s, ...chi) => JSON.stringify(Object.fromEntries(chi.map((k) => [k, +(+s[k]).toFixed(3)])));
+  const testi = () => p.evaluate(() => [...document.querySelectorAll('.messaggi > *')].filter((e) => !e.hidden).map((e) => e.textContent).join(' | '));
+  try {
+    await b.vai('heli=seahawk');
+    await sim(() => window.__sim.imposta({ risoluzione: 0.5 }));
+    // dal pulsante, così ci sono anche avvisi e radio
+    await p.getByRole('button', { name: 'Vola col Seahawk', exact: true }).tap();
+    await p.waitForFunction(() => window.__sim.stato().volo && !document.body.classList.contains('in-partenza'), null, { timeout: 60_000 });
+    await sim(() => window.__sim.gioco.arruolata.then(() => {}));
+    await vivi(1.2);
+    let s = await o.stato();
+    verifica('accensione: starter, turbina in salita, prime pale lente', s.starter > 0.8 && s.turbina > s.giri && s.giri < 0.5 && s.segui === 1, numeri(s, 'starter', 'turbina', 'giri', 'segui'));
+    await vivi(8);
+    s = await o.stato();
+    verifica('a regime tutto gira', s.giri > 0.97 && s.turbina > 0.88 && s.starter < 0.05 && s.vivo === 1 && s.tipo === 0, numeri(s, 'starter', 'turbina', 'giri'));
+
+    await sim(() => window.__sim.vola('seahawk', { x: 200, z: -600, altezza: 120, prua: 0 }));
+    await sim(() => window.__sim.comandi({ su: 0, gira: 0, avanti: 1, destra: 0 }));
+    const dritto = await massimi(12);
+    verifica('più va veloce più sente l’aria e lo sforzo', dritto.aria > 35 && dritto.sforzo > 0.35 && dritto.schiocco < 0.4, numeri(dritto, 'aria', 'sforzo', 'schiocco'));
+    await sim(() => window.__sim.comandi({ su: 0, gira: 0, avanti: 0.6, destra: 1 }));
+    const curva = await massimi(6);
+    verifica('in virata le pale schioccano', curva.schiocco > 0.5, numeri(curva, 'schiocco', 'aria', 'spinta'));
+    await sim(() => window.__sim.comandi({ su: -0.5, gira: 0, avanti: 0.3, destra: 0 }));
+    verifica('anche scendendo', (await massimi(6)).schiocco > 0.5);
+
+    await sim(() => { const x = window.__sim; x.vola('seahawk', { x: 0, z: -80, altezza: 25, prua: 0 }); x.inquadra('abitacolo'); });
+    await vivi(1.5);
+    s = await o.stato();
+    verifica('in abitacolo è ovattato', s.dentro === 1 && s.aperto < 0.1 && s.distanza < 6, numeri(s, 'dentro', 'aperto', 'distanza'));
+    await sim(() => (window.__sim.gioco.elicotteri.get('seahawk').impianti.portellone.meta = 1));
+    const porta = await massimi(6);
+    s = await o.stato();
+    verifica('col portellone aperto torna il rumore, e il motorino si sente', s.aperto > 0.9 && porta.motorino > 60 && s.motorino === 0 && s.suonati.includes('fineCorsa'), numeri({ ...s, m: porta.motorino }, 'aperto', 'motorino', 'm'));
+
+    await sim(() => { const x = window.__sim; x.inquadra('esterna'); x.corda({ appendi: 'cassa', cala: 10 }); });
+    await vivi(2);
+    s = await o.stato();
+    verifica('il carico tira la corda', s.tiro > 0.02, numeri(s, 'tiro', 'cigola'));
+    await sim(() => window.__sim.corda({ muovi: 1 }));
+    const giu = await massimi(1.5);
+    verifica('il tamburo gira e si sente', Math.abs(giu.verricello) > 0.2, numeri(giu, 'verricello'));
+    await sim(() => { window.__sim.corda({ muovi: 0 }); window.__sim.corda({ sgancia: true }); });
+    await vivi(5);
+    s = await o.stato();
+    verifica('sgancio e urto a terra', s.suonati.includes('sgancio') && ['legno', 'metallo', 'sordo'].some((x) => s.suonati.includes(x)), s.suonati.join(' '));
+
+    // --- luoghi
+    const posti = await sim(() => window.__sim.luoghi);
+    const luoghi = Object.fromEntries(['faro', 'Paese', 'Rifugio'].map((n) => [n.toLowerCase(), posti.find((l) => l.nome.includes(n))]));
+    const vai = async (l, dy = 30) => { await sim(([q, h]) => window.__sim.vola('seahawk', { x: q.x + 40, z: q.z + 40, altezza: h, prua: 0, mappa: true }), [l, dy]); await vivi(4); return o.stato(); };
+    s = await vai(luoghi.faro);
+    verifica('al faro: onde, gabbiani, vento', s.riva > 0.3 && s.gabbiani > 0.2 && s.fischia > 0.2, numeri(s, 'riva', 'gabbiani', 'fischia', 'paese'));
+    // la frase aspetta il suo turno se c'è un avviso o un suggerimento
+    let frase = '';
+    for (let t = 0; t < 12 && !/Faro/.test(frase); t += 0.5) { await vivi(0.5); frase = await testi(); }
+    verifica('il faro chiama alla radio', /Faro/.test(frase), frase);
+    await foto('radio');
+    s = await vai(luoghi.paese);
+    verifica('al paese: gente, niente onde forti', s.paese > 0.4 && s.riva < 0.6, numeri(s, 'paese', 'riva', 'bosco'));
+    s = await vai(luoghi.rifugio);
+    verifica('al rifugio il vento fischia', s.fischia > 0.5 && s.paese < 0.05 && s.riva < 0.05, numeri(s, 'fischia', 'paese', 'riva'));
+    await sim(() => { window.__sim.imposta({ meteo: 'pioggia', ora: 23 }); window.__sim.vola('seahawk', { x: 0, z: 0, altezza: 12, prua: 0 }); window.__sim.inquadra('abitacolo'); });
+    await vivi(6);
+    s = await o.stato();
+    verifica('pioggia sulla fusoliera', s.gocce > 0.6 && s.pioggia > 0.6, numeri(s, 'gocce', 'pioggia', 'notte'));
+    await sim(() => { window.__sim.imposta({ meteo: 'sereno', ora: 23 }); window.__sim.inquadra('esterna'); });
+    await vivi(8, 10);
+    s = await o.stato();
+    verifica('di notte si sentono i grilli, non i gabbiani', s.notte > 0.1 && s.gabbiani < 0.02, numeri(s, 'notte', 'gabbiani'));
+
+    // --- avvisi
+    // contro la parete più ripida che c'è tra ovest e la cima, a 40 m dal suolo e a tutta velocità
+    await sim(async (l) => {
+      const x = window.__sim;
+      const h = (q) => x.gioco.rilievo.altezza(q, l.z);
+      let da = l.x - 1500;
+      for (let q = da; q < l.x; q += 20) if (h(q + 180) - h(q) > h(da + 180) - h(da)) da = q;
+      x.imposta({ ora: 12 });
+      await x.vola('seahawk', { x: da, z: l.z, altezza: 40, prua: 90, mappa: true });
+      x.gioco.sessione.volo.corpo.setLinvel({ x: 52, y: 0, z: 0 }, true);
+      x.comandi({ su: 0, gira: 0, avanti: 1, destra: 0 });
+    }, posti.find((l) => l.nome === 'Cima'));
+    let detto = '';
+    for (let t = 0; t < 4 && !/Terreno/.test(detto); t += 0.2) { await vivi(0.2); detto = await testi(); }
+    verifica('andando contro il monte avvisa in tempo', /Terreno davanti/.test(detto) && (await o.stato()).suonati.slice(-3).includes('terreno') && !(await sim(() => window.__sim.stato().volo.distrutto)), detto);
+    await sim(async () => { const x = window.__sim; await x.vola('ch47', { x: 0, z: -100, altezza: 80, prua: 0 }); x.comandi({ su: 0, gira: 0, avanti: 0, destra: 0 }); });
+    await vivi(1.5);
+    s = await o.stato();
+    verifica('il Chinook ha la sua voce e due rotori a distanze diverse', s.tipo === 1 && Math.abs(s.dietro) > 1, numeri(s, 'tipo', 'dietro'));
+    await sim(() => { window.__sim.gioco.sessione.volo.carburante = 60; });
+    await vivi(2);
+    s = await o.stato();
+    verifica('carburante quasi finito: scritta e campanello', /Carburante/.test(await testi()) && s.suonati.includes('carburante'), await testi());
+    await sim(() => { window.__sim.gioco.sessione.volo.motore.spegni(); });
+    await vivi(2.5);
+    s = await o.stato();
+    verifica('motori spenti in volo: suono dei giri bassi', s.suonati.includes('giriBassi') && /Motori spenti/.test(await testi()), await testi());
+    await p.getByRole('button', { name: 'Pausa', exact: true }).tap();
+    await vivi(0.1);
+    verifica('in pausa elicottero ed effetti tacciono', (await o.stato()).vivo === 0);
+    verifica('nessun errore in console', b.errori.length === 0, b.errori.join(' | '));
+  } finally {
+    await b.chiudi();
+  }
+}
+
+const prove = { menu: provaMenu, volo: provaVolo, scelte: provaScelte, impianti: provaImpianti, rampa: provaRampa, corda: provaCorda, soccorso: provaSoccorso, mappa: provaMappa, tempo: provaTempo, suoni: provaSuoni, ascolto: provaAscolto };
 const ignote = solo.filter((n) => !prove[n]);
 if (ignote.length) throw new Error(`parti sconosciute: ${ignote.join(', ')}`);
 // due browser alla volta: di più si rallentano a vicenda

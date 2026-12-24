@@ -14,7 +14,8 @@ import { controllaVersione, creaMenu } from './ui/menu';
 import { avviaProva } from './ui/prova';
 import { mostraProvaController } from './ui/provaController';
 import { Regia } from './ui/regia';
-import { preparaSuoni } from './ui/suoni';
+import { preparaSuoni } from './audio/motore';
+import { mostraSuoni } from './ui/suoni';
 import { creaInterfacciaVolo } from './ui/volo';
 
 ascoltaErrori();
@@ -35,7 +36,7 @@ async function avvia(): Promise<void> {
   await gioco.carica((f) => (barra.value = f));
   const volo = regia ? creaInterfacciaVolo(gioco, ingressi) : null;
   if (volo) {
-    preparaSuoni(() => gioco.impostazioni.suoni);
+    preparaSuoni(() => gioco.impostazioni);
     creaMenu(gioco, volo, ingressi);
     regia!.collega(gioco, volo);
   }
@@ -45,6 +46,7 @@ async function avvia(): Promise<void> {
   controllaVersione();
   if (parametri.diagnosi) await mostraDiagnosi(gioco);
   if (parametri.controller && regia) mostraProvaController(ingressi);
+  if (parametri.suoni && volo) mostraSuoni(gioco);
   if (parametri.prova) await avviaProva(gioco);
   // un indirizzo con posizione, altezza o telecamera porta direttamente in volo
   else if (parametri.pos || parametri.alt !== null || parametri.cam || parametri.carico || parametri.corda) {

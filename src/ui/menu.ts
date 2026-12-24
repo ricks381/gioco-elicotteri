@@ -10,6 +10,7 @@ import { mostraImpostazioni } from './impostazioni';
 import { mostraOraMeteo } from './oraMeteo';
 import { avviaProva } from './prova';
 import { mostraProvaController } from './provaController';
+import { mostraSuoni } from './suoni';
 import type { InterfacciaVolo } from './volo';
 
 /** Spazio occupato a sinistra dalla scheda (stile.css), in punti. */
@@ -76,6 +77,7 @@ export function creaMenu(gioco: Gioco, volo: InterfacciaVolo, ingressi: Ingressi
     'altre',
     parti,
     tasto('Le mie foto', '', () => void mostraAlbum()),
+    tasto('Ascolta i suoni', '', () => mostraSuoni(gioco)),
     tasto('Prova del controller', '', () => mostraProvaController(ingressi)),
     tasto('Diagnosi', '', () => void mostraDiagnosi(gioco)),
     tasto('Prova 60 s', '', () => void avviaProva(gioco)),

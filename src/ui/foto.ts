@@ -8,7 +8,7 @@ import type { Ingressi } from '../input/ingressi';
 import { avviso } from './avviso';
 import { condividi, nomeCondividi } from './condivisione';
 import { el, tasto } from './dom';
-import { suona } from './suoni';
+import { suona } from '../audio/motore';
 
 export interface SchermoFoto {
   /** Un'azione della modalità foto da controller o tastiera. */

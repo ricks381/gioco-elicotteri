@@ -2,7 +2,7 @@ import { eliminaFoto, leggiFoto, type Foto } from '../core/album';
 import { registraErrore } from '../core/errori';
 import { condividi, nomeCondividi } from './condivisione';
 import { el, tasto, tastoChiudi } from './dom';
-import { suona } from './suoni';
+import { suona } from '../audio/motore';
 
 /** Foto scattate col controller: si guardano, si condividono con un tocco, si eliminano. */
 export async function mostraAlbum(): Promise<void> {

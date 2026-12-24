@@ -123,11 +123,11 @@ describe('dita e tastiera', () => {
 
 describe('impostazioni salvate', () => {
   it('si rileggono uguali', () => {
-    const i = { ...PREDEFINITE, modalita: 'realistica' as const, sensibilita: 1.3, mancino: true, posti: { sinistra: { x: 0.2, y: 0.7 } } };
+    const i = { ...PREDEFINITE, modalita: 'realistica' as const, sensibilita: 1.3, mancino: true, sempre: false, volumi: { generale: 0.7, elicottero: 0, ambiente: 1, avvisi: 0.4 }, posti: { sinistra: { x: 0.2, y: 0.7 } } };
     expect(leggiImpostazioni(JSON.stringify(i))).toEqual(i);
   });
   it('dati rovinati non rompono il gioco', () => {
-    for (const t of [null, '', '{', '[]', 'null', '7', '{"modalita":"drago","sensibilita":99,"suoni":"si","posti":{"sinistra":{"x":4,"y":0},"destra":null}}']) expect(leggiImpostazioni(t)).toEqual(PREDEFINITE);
+    for (const t of [null, '', '{', '[]', 'null', '7', '{"volumi":3}', '{"modalita":"drago","sensibilita":99,"suoni":"si","volumi":{"generale":9,"elicottero":"forte","avvisi":null},"posti":{"sinistra":{"x":4,"y":0},"destra":null}}']) expect(leggiImpostazioni(t)).toEqual(PREDEFINITE);
   });
 });
 

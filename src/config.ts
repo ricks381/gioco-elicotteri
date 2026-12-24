@@ -18,6 +18,8 @@ export const CONFIG = {
     traslazione: 0.2,
     /** Sotto questi giri (1 = regime) parte l'avviso. */
     giriBassi: 0.93,
+    /** Secondi sotto quel limite prima di avvisare: decollando a tutta leva i giri calano per mezzo secondo, ed è normale. */
+    giriBassiPer: 0.8,
     /** In acqua: velocità di discesa e in avanti che la pancia regge (m/s), secondi prima di affondare, e quanti se è già rotto. */
     acqua: { regge: 4, reggeAvanti: 14, affonda: 90, affondaRotto: 9 },
     /** Limiti di velocità verticale all'atterraggio, in m/s: perfetto, duro, con danni; oltre è un incidente. */
@@ -304,6 +306,62 @@ export const CONFIG = {
     pausaLunga: 120,
     /** Scosse leggere al posto della vibrazione, da 0 a 1. */
     scosse: { aggancio: 0.07, tesa: 0.12, sovraccarico: 0.1 },
+  },
+
+  /** Avviso di terreno vicino: metri di margine, secondi di preavviso scendendo e andando avanti, discesa e velocità sotto cui non serve. */
+  terrenoVicino: { margine: 4, scendendo: 2.6, avanti: 5, discesa: 4.5, velocita: 14 },
+
+  /** Suoni: tutti calcolati al momento, nessun file. Frequenze in Hz, tempi in secondi; le forze sono relative tra loro. */
+  suoni: {
+    /** Forza di tutto l'insieme, e tetto che il suono non supera mai (1 = massimo degli altoparlanti). */
+    livello: 0.62,
+    tetto: 0.89,
+    /** Quanti secondi di suono si preparano in anticipo: di più = nessuno scatto quando l'iPad è impegnato, ma il suono arriva più tardi. */
+    anticipo: 0.02,
+    /** Mentre suona un avviso l'elicottero si abbassa: 0 = per niente, 5 = circa della metà. */
+    spazioAgliAvvisi: 3.5,
+    /** Forza di ogni suono dell'ambiente. */
+    ambiente: { riva: 0.3, largo: 0.12, vento: 0.3, fischio: 0.1, bosco: 0.06, pioggia: 0.12, paese: 0.1, campana: 0.5, gabbiani: 0.6, sirena: 0.5, tuono: 0.8, torrente: 0.1, notte: 0.03 },
+    /** Metri entro cui l'elicottero si sente a piena forza, e a cui turbina e acuti si dimezzano: più lontano restano solo i colpi delle pale. */
+    vicino: 26,
+    turbinaMetri: 130,
+    acutiMetri: 70,
+    /** In cabina: frequenza oltre la quale le pareti fermano il suono con le porte chiuse e aperte, ingranaggi sulla testa, e quanto trapela comunque. */
+    cabina: { chiusa: 620, aperta: 5200, ingranaggi: 0.85, perdite: 0.13 },
+    /** Aria che scorre sulla fusoliera, e aria del rotore che batte a terra. */
+    ventoFusoliera: 0.42,
+    soffioTerra: 0.2,
+
+    /**
+     * Voce di ogni elicottero. Per ogni rotore: colpo basso, colpo medio e schiocco (nota e forza), soffio dopo il colpo (nota di partenza, nota di arrivo, forza),
+     * quanto dura il soffio, distanza tra i due schiocchi, quanto schiocca sempre, risonanza (nota, strettezza, forza), pale non proprio uguali, sfasamento in passaggi di pala.
+     */
+    seahawk: {
+      pale: 4,
+      rotori: [
+        { giri: 258, tonfo: [98, 0.5], botta: [205, 0.42], secco: [520, 0.34], soffio: [1900, 480, 2.1], dura: 0.016, doppio: 0.0095, sempre: 0.05, corpo: [150, 2.2, 0.35], lame: [1, 0.93, 1.05, 0.98], sfasa: 0 },
+      ],
+      /** Rotore di coda: 4 pale a 1.190 giri, un ronzio a 79 Hz e le sue armoniche. */
+      coda: { giri: 1190, pale: 4, forza: 0.13, armoniche: [0.55, 1, 0.85, 0.6, 0.42, 0.3, 0.2, 0.14] },
+      /** Turbine T700: fischi alti (nota a regime, forza), fiato d'aria e rombo degli scarichi (nota, forza). */
+      turbina: { note: [[745, 0.024], [2480, 0.045], [3710, 0.022], [5920, 0.009]], fiato: 0.13, fiatoNota: 3900, rombo: [560, 0.75] },
+      /** Denti degli ingranaggi: 228 denti a 4,3 giri al secondo fanno circa 980 Hz. */
+      trasmissione: [[980, 0.05], [1961, 0.022], [2940, 0.012], [312, 0.03]],
+      cabina: [118, 1.6, 0.55],
+    },
+    ch47: {
+      pale: 3,
+      rotori: [
+        { giri: 225, tonfo: [78, 0.72], botta: [158, 0.5], secco: [360, 0.4], soffio: [1250, 320, 2.2], dura: 0.027, doppio: 0.0125, sempre: 0.12, corpo: [112, 2.6, 0.5], lame: [1, 0.95, 1.04], sfasa: 0 },
+        // quello dietro taglia l'aria smossa dal primo: più secco, sempre
+        { giri: 225, tonfo: [90, 0.58], botta: [182, 0.52], secco: [430, 0.5], soffio: [1600, 380, 1.9], dura: 0.022, doppio: 0.0125, sempre: 0.34, corpo: [128, 2.4, 0.4], lame: [1.03, 0.96, 1], sfasa: 0.5 },
+      ],
+      coda: null,
+      /** Turbine T55: più grandi e lente, un ululato più basso e molto rombo. */
+      turbina: { note: [[318, 0.05], [1590, 0.055], [2230, 0.03], [3820, 0.009]], fiato: 0.09, fiatoNota: 2700, rombo: [370, 0.95] },
+      trasmissione: [[398, 0.05], [1455, 0.045], [2910, 0.014], [225, 0.035]],
+      cabina: [86, 1.8, 0.7],
+    },
   },
 
   incidente: {

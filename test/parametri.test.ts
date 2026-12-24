@@ -18,7 +18,10 @@ describe("parametri nell'indirizzo", () => {
     expect(leggiParametri('?diagnosi=1&prova=1&webgl=1')).toMatchObject({ diagnosi: true, prova: true, webgl: true, controller: false });
   });
   it('riconosce la prova del controller', () => {
-    expect(leggiParametri('?controller=1').controller).toBe(true);
+    expect(leggiParametri('?controller=1')).toMatchObject({ controller: true, suoni: false });
+  });
+  it('riconosce la pagina dei suoni', () => {
+    expect(leggiParametri('?suoni=1').suoni).toBe(true);
   });
 });
 

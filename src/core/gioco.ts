@@ -79,6 +79,8 @@ export class Gioco {
   /** Scrive i comandi del pilota prima di ogni fotogramma, e si aggiorna subito dopo il disegno. */
   leggiComandi: ((dt: number) => void) | null = null;
   dopoIlDisegno: ((dt: number) => void) | null = null;
+  /** Ultimo lavoro del fotogramma, in volo e nella vetrina: racconta ai suoni che cosa sta succedendo. */
+  ascolta: ((dt: number) => void) | null = null;
   /** Avvisa quando il sistema interrompe il gioco. */
   alleInterruzioni: ((m: Motivo) => void) | null = null;
   /** In volo la risoluzione si adatta da sola ai tempi misurati; gli script di prova la fissano. */
@@ -86,8 +88,8 @@ export class Gioco {
 
   private readonly adatta = new RisoluzioneAutomatica();
   private preparata: Promise<Sessione> | null = null;
-  private rilievo!: Rilievo;
-  private cielo!: Cielo;
+  rilievo!: Rilievo;
+  cielo!: Cielo;
   private ombre!: Ombre;
   private monti!: OmbraMonti;
   /** Che tempo fa, ora del giorno (0-24) e quante ore passano ogni minuto. */
@@ -101,6 +103,8 @@ export class Gioco {
   readonly onde = new Onde();
   private campo!: Campo;
   effetti!: Effetti;
+  /** Che cosa c'è in un punto della mappa: lo chiedono polvere, granelli e suoni. */
+  superficie!: LeggiSuolo;
   private pioggia!: Pioggia;
   /** Vero mentre si sceglie nel pannello "Ora e meteo": il volo aspetta, il cielo si muove. */
   sceglieTempo = false;
@@ -189,7 +193,8 @@ export class Gioco {
     campo.ostacoli.forEach((o) => this.costruzioni.pavimenti.ostacolo(o));
     this.erba = new Erba((await piante).rami, this.rilievo, terraVera, this.costruzioni.pavimenti);
     scena.add(this.erba.mesh, this.terreno.gruppo, this.mare.mesh, campo.gruppo, this.costruzioni.gruppo, this.vegetazione.gruppo);
-    this.effetti = new Effetti(await sbuffi, this.composizione, this.leggiSuolo(terraVera), this.terreno.quota);
+    this.superficie = this.leggiSuolo(terraVera);
+    this.effetti = new Effetti(await sbuffi, this.composizione, this.superficie, this.terreno.quota);
     this.pioggia = new Pioggia(this.terreno.quota);
     scena.add(this.effetti.granelli.mesh, this.pioggia.gruppo);
     this.riquadro.superflui = ['granelli', 'pioggia', 'erba', 'orizzonte', 'gabbiani', 'aria', 'maniche', 'barche-largo'].map((n) => scena.getObjectByName(n)!);
@@ -204,7 +209,6 @@ export class Gioco {
     avanzamento(1);
   }
 
-  /** Che cosa c'è sotto il rotore: lo chiedono polvere e granelli. */
   private leggiSuolo(suolo: Suolo): LeggiSuolo {
     const { rilievo, onde } = this;
     const { pavimenti } = this.costruzioni;
@@ -609,6 +613,7 @@ export class Gioco {
     if (disegna) this.disegna();
     else this.applica();
     this.dopoIlDisegno?.(dt);
+    this.ascolta?.(dt);
   }
 
   /** Disegna un fotogramma con lo stato attuale. */

@@ -79,8 +79,11 @@ export class Carico implements Agganciabile {
   private readonly momento = new Vector3();
   private readonly attesa = new Vector3();
   private readonly acquaPrima: (number | null)[] = Array(8).fill(null);
-  private urto = 0;
+  /** Velocità persa toccando qualcosa in questo istante, in m/s: si spegne in un decimo di secondo. */
+  urto = 0;
   private tempo: number;
+  /** Secondi da quando è stato messo lì: nei primi istanti si assesta di qualche centimetro. */
+  messoDa = 0;
   private riposa = false;
 
   constructor(private readonly mondo: MondoFisico, readonly id: string, readonly dati: DatiCarico) {
@@ -128,7 +131,7 @@ export class Carico implements Agganciabile {
     this.corpo.setLinvel({ x: 0, y: 0, z: 0 }, true);
     this.corpo.setAngvel({ x: 0, y: 0, z: 0 }, true);
     this.salute = 1;
-    this.urto = this.colpo = 0;
+    this.urto = this.colpo = this.messoDa = 0;
     this.riposa = false;
     this.prima = this.adesso = this.posa();
     // i raggi vedono i nuovi posti solo dopo un aggiornamento
@@ -188,6 +191,7 @@ export class Carico implements Agganciabile {
     }
     this.riposa = false;
     this.tempo += dt;
+    this.messoDa += dt;
     const volo = this.corda?.volo ?? null;
     const v = v3(c.linvel());
     const q = rotazioneDi(c);

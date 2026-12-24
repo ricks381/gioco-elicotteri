@@ -1,3 +1,6 @@
+import { Ascolto } from '../audio/ascolto';
+import { suonaEvento } from '../audio/eventi';
+import { suona } from '../audio/motore';
 import { CONFIG } from '../config';
 import { quanteFoto } from '../core/album';
 import { daHome } from '../core/dispositivo';
@@ -12,11 +15,11 @@ import type { Motivo } from '../input/fuoco';
 import type { Fonte, Ingressi } from '../input/ingressi';
 import { Pilota } from '../input/pilota';
 import { dove, RUOTA } from '../input/schemi';
-import type { Carico } from '../physics/carico';
 import { mostraAlbum } from './album';
+import { Allarmi } from './allarmi';
 import { AzioniVolo } from './azioniVolo';
 import { mostraComandi } from './comandi';
-import { el, numero, tasto } from './dom';
+import { el, tasto } from './dom';
 import { mostraFoto, type SchermoFoto } from './foto';
 import { ComandiGancio } from './gancio';
 import { glifo } from './glifi';
@@ -25,11 +28,11 @@ import { mostraImpostazioni } from './impostazioni';
 import { Leve, posto } from './leve';
 import { mostraMappa, type SchermoMappa } from './mappa';
 import { mostraOraMeteo, type SchermoTempo } from './oraMeteo';
+import { Radio } from './radio';
 import { Ruota } from './ruota';
 import { Scritta } from './scritte';
 import { Segnali } from './segnali';
 import { Strumenti } from './strumenti';
-import { colpisci, ronza, suona } from './suoni';
 import type { IdElicottero } from '../vehicles/dati';
 
 const NOMI: Record<Telecamera, string> = { esterna: 'Esterna', abitacolo: 'Abitacolo', gancio: 'Gancio', portellone: 'Portellone', cinematica: 'Cinematica', foto: 'Foto' };
@@ -82,6 +85,10 @@ export class InterfacciaVolo {
   private readonly segnali: Segnali;
   private readonly ruota: Ruota;
   private readonly veglia = new Veglia();
+  /** Traduce ciò che succede in suoni, in volo e nella vetrina. */
+  private readonly ascolto: Ascolto;
+  private readonly allarmi = new Allarmi();
+  private readonly radio: Radio;
   private readonly corpo: HTMLElement;
   private readonly hovering: HTMLButtonElement;
   private readonly gancio: ComandiGancio;
@@ -102,13 +109,13 @@ export class InterfacciaVolo {
   private consiglio = this.leggiConsiglio();
   private primaDellaFoto: Telecamera = 'esterna';
   private statoPannello = '';
-  private lavorava = 0;
-  /** Secondi di sforzo eccessivo, per segnalarlo una volta e non di continuo. */
-  private sforzo = 0;
   private inFaro = false;
 
   constructor(private readonly gioco: Gioco, private readonly ingressi: Ingressi) {
     const i = gioco.impostazioni;
+    this.ascolto = new Ascolto(gioco);
+    gioco.ascolta = (dt) => this.ascolto.aggiorna(dt);
+    this.radio = new Radio(this.ascolto);
     this.messaggio = new Scritta(el('p', 'messaggio'), ingressi);
     this.allarme = new Scritta(el('p', 'messaggio allarme'), ingressi);
     this.pilota = new Pilota(i, ingressi);
@@ -140,7 +147,7 @@ export class InterfacciaVolo {
       'volo',
       this.leve.superficie,
       this.strumenti.corpo,
-      el('div', 'messaggi', this.allarme.corpo, this.messaggio.corpo),
+      el('div', 'messaggi', this.allarme.corpo, this.messaggio.corpo, this.radio.corpo),
       this.hovering,
       ...this.gancio.corpi,
       ...this.segnali.corpi,
@@ -181,21 +188,16 @@ export class InterfacciaVolo {
       s.avvisa = (a) => this.avvisa(a);
       s.alEvento = (e) => {
         const { scosse } = CONFIG.controller;
+        suonaEvento(this.ascolto, s, e);
         // niente vibrazione su iPadOS: al suo posto suoni, una scossa leggera e i bordi che si accendono
-        if (e.tipo === 'atterraggio') {
-          suona(e.voto === 'perfetto' ? 'bene' : e.voto === 'duro' ? 'attenzione' : 'grave');
-          if (e.voto !== 'perfetto') this.segnali.bagliore(e.voto === 'duro' ? 'attenzione' : 'grave');
-        } else if (e.tipo === 'incidente' || e.tipo === 'senzaCarburante') suona('grave');
+        if (e.tipo === 'atterraggio' && e.voto !== 'perfetto') this.segnali.bagliore(e.voto === 'duro' ? 'attenzione' : 'grave');
         else if (e.tipo === 'aggancio') {
-          colpisci('aggancio');
           s.telecamere.scuoti(scosse.aggancio);
           this.segnali.bagliore('bene');
-        } else if (e.tipo === 'sgancio') colpisci('sgancio');
-        else if (e.tipo === 'tesa') {
-          colpisci('tesa');
+        } else if (e.tipo === 'tesa') {
           s.telecamere.scuoti(scosse.tesa);
           this.segnali.bagliore('attenzione');
-        } else if (e.tipo === 'botta') colpisci((e.chi as Partial<Carico>).dati?.suono ?? 'metallo', Math.min(1, e.velocita / 6));
+        }
         if (e.tipo === 'incidente') {
           this.pilota.azzera(s.volo);
           this.segnali.bagliore('grave');
@@ -205,6 +207,8 @@ export class InterfacciaVolo {
       await this.gioco.vola(id, dove);
       this.leve.collega(s.volo, s.telecamere);
       this.pilota.fini = false;
+      this.allarmi.azzera();
+      this.radio.zitta();
       this.corpo.hidden = false;
       document.body.classList.add('in-volo');
       this.gioco.leggiComandi = (dt) => this.leggi(dt);
@@ -234,7 +238,7 @@ export class InterfacciaVolo {
     this.corpo.hidden = true;
     document.body.classList.remove('in-volo');
     this.restaMessaggio = 0;
-    ronza((this.lavorava = 0));
+    this.radio.zitta();
     this.veglia.lascia();
   }
 
@@ -390,17 +394,15 @@ export class InterfacciaVolo {
     const acceso = String(s.volo.comandi.hovering);
     if (this.hovering.getAttribute('aria-pressed') !== acceso) this.hovering.setAttribute('aria-pressed', acceso);
     this.buio.style.opacity = s.buio.toFixed(2);
-    const { portellone, porta, pieghe, luci, faro } = s.elicottero.impianti;
-    const lavora = this.gioco.congelato ? 0 : !pieghe.ferma ? 88 : !portellone.ferma || !porta.ferma ? 120 : Math.abs(s.operazioni.corda.velocita) > 0.1 ? 150 : 0;
-    if (lavora !== this.lavorava) ronza((this.lavorava = lavora));
+    const { luci, faro } = s.elicottero.impianti;
     const luce = String(luci || faro);
     if (this.tastoLuci.dataset.acceso !== luce) this.tastoLuci.dataset.acceso = luce;
     this.tastoLuci.hidden = !s.elicottero.haLuci;
     if (!this.gioco.congelato) {
       this.restaMessaggio -= dt;
       if (this.restaMessaggio <= 0) this.suggerisci(s);
-      this.controllaAllarmi(s);
-      this.controllaSforzo(dt, s);
+      this.segnalaPericoli(dt, s);
+      this.radio.passo(dt, this.gioco, s, !this.allarme.adesso && this.messaggio.corpo.dataset.tono !== 'grave');
     }
     if (this.menu?.dataset.tipo === 'pannello' && this.statoPannello !== this.descriviPannello(s)) this.apri('pannello', true);
   }
@@ -411,36 +413,17 @@ export class InterfacciaVolo {
     this.restaMessaggio = dura;
   }
 
-  /** Motore oltre il massimo o carico troppo pesante: scossa leggera e bordi rossi, una volta ogni pochi secondi. */
-  private controllaSforzo(dt: number, s: Sessione): void {
-    const { corda } = s.operazioni;
-    const troppo = !s.volo.distrutto && (s.volo.letture.potenza > 1.02 || (corda.troppo && corda.tensione > corda.capacita * 3));
-    if (!troppo) return void (this.sforzo = 0);
-    const prima = this.sforzo;
-    this.sforzo += dt;
-    // il primo mezzo secondo può essere solo un colpo di vento
-    if (Math.floor((prima - 0.5) / 4) === Math.floor((this.sforzo - 0.5) / 4)) return;
+  /** Pericoli che restano a schermo, e si sentono, finché durano. */
+  private segnalaPericoli(dt: number, s: Sessione): void {
+    if (this.allarmi.passo(dt, s)) {
+      const a = this.allarmi.adesso;
+      this.allarme.corpo.dataset.tono = a?.tono ?? 'grave';
+      this.allarme.scrivi(a?.testo ?? '');
+    }
+    if (!this.allarmi.sforza(dt, s)) return;
+    // scossa leggera e bordi rossi, una volta ogni pochi secondi
     this.segnali.bagliore('grave');
     s.telecamere.scuoti(CONFIG.controller.scosse.sovraccarico);
-    suona('attenzione');
-  }
-
-  /** Pericoli che restano a schermo finché durano. */
-  private controllaAllarmi(s: Sessione): void {
-    const v = s.volo;
-    const l = v.letture;
-    let testo = '';
-    if (v.distrutto) testo = '';
-    else if (s.operazioni.corda.troppo && s.operazioni.corda.tensione > s.operazioni.corda.capacita * 3) testo = `Troppo pesante: il gancio regge ${numero(s.operazioni.corda.capacita)} kg`;
-    else if (l.vortice > 0.25) testo = 'Cadi nella tua stessa aria: {inclina|spingi avanti la leva destra|spingi avanti @}';
-    else if (!v.controllo.posato && l.altezza > 1 && v.motore.stato !== 'acceso') testo = 'Motori spenti: {scendi|abbassa la leva sinistra|tieni @} e plana';
-    else if (!v.controllo.posato && v.giri < CONFIG.volo.giriBassi && l.altezza > 0.5) testo = 'Giri bassi: chiedi meno potenza';
-    else if (v.consumaCarburante && v.carburante < v.carattere.carburante * 0.08) testo = 'Carburante quasi finito: torna alla base';
-    else if (s.rifornisce) testo = 'Rifornimento in corso';
-    if (this.allarme.adesso === testo) return;
-    if (testo && !s.rifornisce) suona('attenzione');
-    this.allarme.corpo.dataset.tono = s.rifornisce ? 'bene' : 'grave';
-    this.allarme.scrivi(testo);
   }
 
   private leggiConsiglio(): number {
@@ -667,7 +650,6 @@ export class InterfacciaVolo {
     this.ingressi.interrompi();
     this.pilota.azzera(s.volo);
     s.operazioni.muovi(0);
-    ronza((this.lavorava = 0));
   }
 
   /** Notifica, cambio di app, iPad girato in verticale: comandi a zero e gioco in pausa. */

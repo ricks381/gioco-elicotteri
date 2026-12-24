@@ -1,5 +1,5 @@
 // Gioca con un controller finto (al posto di navigator.getGamepads) e controlla che tutto si possa fare senza toccare lo schermo.
-// Uso: npm run build && node tools/controller.mjs [cartella] [classico | simulatore | menu | mezzi | pannelli | focus | muto | tempo | prova]
+// Uso: npm run build && node tools/controller.mjs [cartella] [classico | simulatore | menu | mezzi | pannelli | focus | muto | tempo | suoni | prova]
 // Senza nome le parti vanno a due a due: circa un minuto e mezzo. `prova` dura 60 secondi veri.
 import { mkdirSync } from 'node:fs';
 import { AZIONI, ID_AZIONI, TOCCO } from '../src/input/azioni.ts';
@@ -522,6 +522,7 @@ async function provaSimulatore() {
     await premi('Menu');
     await k.scegli('Impostazioni');
     await premi('RB');
+    await premi('RB');
     verifica('Impostazioni: RB passa alla scheda Controller', await p.locator('.impostazioni .disegno-controller').isVisible());
     await foto('impostazioni_controller');
     await k.scegli('Cambia i tasti');
@@ -643,9 +644,9 @@ async function provaMenu() {
     await vivi(1.2);
     await su('Su');
     verifica('tenendo premuto la selezione scorre da sola', !(await evidente()) && (await k.scelto()) !== 'Sensibilità', `${await evidente()} ${await k.scelto()}`);
-    // nessuna voce irraggiungibile, in tutte e due le schede
-    for (const scheda of ['Gioco', 'Controller']) {
-      if (scheda === 'Controller') await premi('RB');
+    // nessuna voce irraggiungibile, in tutte e tre le schede
+    for (const scheda of ['Gioco', 'Suoni', 'Controller']) {
+      if (scheda !== 'Gioco') await premi('RB');
       const nomi = await p.$$eval('.corpo-scheda :is(button, input)', (x) => x.map((e) => e.getAttribute('aria-label') ?? e.textContent));
       let guai = '';
       for (const n of [...new Set(nomi)]) {
@@ -677,6 +678,7 @@ async function provaMenu() {
     await su('B');
     verifica('tenendo B si esce dalla prova, e solo da quella', !(await aperta('.prova-controller')) && (await aperta('.impostazioni')));
     await vivi(0.1);
+    await premi('LB');
     await premi('LB');
     await k.scegli('Sposta le leve');
     await foto('sposta');
@@ -1241,6 +1243,64 @@ async function provaProva() {
 }
 
 /** Ora e meteo dal menu e in volo, senza mai toccare lo schermo. */
+async function provaSuoni() {
+  const k = await banco('suoni');
+  const { p, verifica, vivi, premi, scegli, vaiA, scelto, foto } = k;
+  const audio = () => p.evaluate(() => window.__sim.audio());
+  const titolo = () => p.evaluate(() => [...document.querySelectorAll('.pagina h1')].at(-1)?.textContent ?? null);
+  const accesa = () => p.evaluate(() => [...document.querySelectorAll('.pagina .schede')].at(-1)?.querySelector('[aria-pressed=true]')?.textContent);
+  try {
+    await k.b.vai('heli=seahawk');
+    await p.evaluate(() => window.__sim.imposta({ risoluzione: 0.5 }));
+    await premi('A');
+    await vivi(0.1);
+    if (await p.evaluate(() => !!window.__sim.stato().volo)) throw new Error('il primo tasto ha fatto decollare');
+    await scegli('Impostazioni');
+    for (let i = 0; i < 4 && (await accesa()) !== 'Suoni'; i++) await premi('RB');
+    verifica('LB e RB portano alla scheda Suoni', (await accesa()) === 'Suoni', await accesa());
+    await vaiA('Volume generale');
+    for (let i = 0; i < 4; i++) await premi('Sinistra');
+    const v = await p.evaluate(() => window.__sim.gioco.impostazioni.volumi.generale);
+    verifica('la croce abbassa il volume, un passo alla volta', v < 0.95 && v >= 0.7, v);
+    for (let i = 0; i < 6; i++) await premi('Destra');
+    await foto('suoni_volumi');
+    await scegli('Ascolta i suoni');
+    verifica('si apre la pagina dei suoni', (await titolo()) === 'Suoni' && (await audio()).inProva, await titolo());
+    await scegli('Turbina');
+    await vivi(0.1);
+    verifica('scelto uno strato la selezione resta lì', (await scelto()) === 'Turbina' && (await p.getByRole('button', { name: 'Turbina', exact: true }).getAttribute('aria-pressed')) === 'true', await scelto());
+    await scegli('Tutti insieme');
+    await vaiA('Sforzo');
+    for (let i = 0; i < 5; i++) await premi('Destra');
+    await p.waitForTimeout(150);
+    verifica('la croce muove lo sforzo', (await audio()).valori.sforzo > 0.58, (await audio()).valori.sforzo);
+    await foto('suoni_pagina');
+    await premi('RB');
+    verifica('RB passa a Effetti e avvisi', (await accesa()) === 'Effetti e avvisi', await accesa());
+    await scegli('Terreno vicino');
+    verifica('A fa sentire l’avviso', (await audio()).suonati.includes('terreno'));
+    await premi('RB');
+    await scegli('Paese');
+    await p.waitForTimeout(150);
+    verifica('un luogo si accende', (await audio()).valori.paese === 1);
+    await premi('B');
+    await vivi(0.1);
+    verifica('B chiude e torna alle Impostazioni', (await titolo()) === 'Impostazioni' && !(await audio()).inProva, await titolo());
+    await premi('B');
+    await vivi(0.1);
+    await scegli('Altro');
+    await scegli('Ascolta i suoni');
+    verifica('anche dal menu Altro', (await titolo()) === 'Suoni');
+    await premi('B');
+    await vivi(0.1);
+    verifica('B torna al menu', (await titolo()) === null);
+    k.finito();
+  } finally {
+    await k.b.chiudi();
+  }
+}
+
+/** Cambia ora e meteo. */
 async function provaTempo() {
   const k = await banco('tempo');
   const { p, verifica, volo, vivi, premi, scegli, vaiA, ruota, foto } = k;
@@ -1281,7 +1341,7 @@ async function provaTempo() {
   }
 }
 
-const prove = { classico: provaClassico, mezzi: provaMezzi, menu: provaMenu, focus: provaFocus, muto: provaMuto, simulatore: provaSimulatore, pannelli: provaPannelli, tempo: provaTempo, prova: provaProva };
+const prove = { classico: provaClassico, mezzi: provaMezzi, menu: provaMenu, focus: provaFocus, muto: provaMuto, simulatore: provaSimulatore, pannelli: provaPannelli, suoni: provaSuoni, tempo: provaTempo, prova: provaProva };
 const ignote = solo.filter((n) => !prove[n]);
 if (ignote.length) throw new Error(`parti sconosciute: ${ignote.join(', ')}`);
 // due browser alla volta: di più si rallentano a vicenda

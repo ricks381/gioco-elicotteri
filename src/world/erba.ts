@@ -1,6 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { attribute, cameraPosition, float, max, mix, normalLocal, positionWorld, property, smoothstep, texture, transformNormalToView, uniform, uv, varying, vec3, Fn } from 'three/tsl';
 import { CONFIG } from '../config';
+import { onda as ondaScia, raso } from '../fx/scia';
+import type { Coppia } from '../fx/tipi';
 import type { Ostacolo } from '../physics/mondo';
 import { luceFaro } from './faro';
 import { MaterialeOpaco } from './opaco';
@@ -151,6 +153,13 @@ export class Erba {
       const q = vec3(p.x.mul(c).add(p.z.mul(s)).mul(largo), p.y.mul(alto), p.z.mul(c).sub(p.x.mul(s)).mul(largo)).toVar();
       const onda = this.tempo.mul(2.1).add(posto.x.mul(0.35)).add(posto.z.mul(0.22)).sin().mul(0.5).add(this.tempo.mul(5.3).add(posto.x.mul(1.9)).sin().mul(0.18)).add(0.6);
       q.addAssign(vec3(this.vento.x, 0, this.vento.z).mul(onda.mul(p.y).mul(alto).mul(0.035)));
+      // sotto il rotore si stende verso l'esterno, a onde che corrono via
+      const via = raso(posto.xz as Coppia).toVar();
+      const forte = via.length().toVar();
+      const piega = smoothstep(0.5, 17, forte).mul(1.32).mul(ondaScia(posto.xz as Coppia, 3.4, 9).mul(0.2).add(0.86).add(this.tempo.mul(23).add(posto.x.mul(5)).sin().mul(0.09))).toVar();
+      const lungo = p.y.mul(alto).toVar();
+      q.addAssign(vec3(via.x, 0, via.y).div(forte.max(0.01)).mul(piega.sin().mul(lungo)));
+      q.y.subAssign(lungo.mul(piega.cos().oneMinus()));
       normalLocal.assign(vec3(0, 1, 0));
       return q.add(posto.xyz);
     })();

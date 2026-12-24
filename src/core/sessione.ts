@@ -7,7 +7,6 @@ import type { Comandi } from '../physics/controllo';
 import type { Onde } from '../physics/onde';
 import { MondoFisico, type Ostacolo } from '../physics/mondo';
 import { gradino, limita } from '../physics/numeri';
-import { soffioATerra } from '../physics/soffio';
 import { Volo, type Evento, type Partenza } from '../physics/volo';
 import type { IdElicottero } from '../vehicles/dati';
 import type { Elicottero } from '../vehicles/elicottero';
@@ -225,7 +224,7 @@ export class Sessione {
   /** Come lo vede chi sta a terra: auto, gabbiani, segnalatore. */
   get visitatore(): Visitatore {
     const v = this.volo;
-    return { p: this.elicottero.radice.position, prua: v.letture.prua, alto: v.letture.altezza, gira: v.giri > 0.25, soffio: (x, z) => soffioATerra(v, x, z), mondo: this.mondo };
+    return { p: this.elicottero.radice.position, prua: v.letture.prua, alto: v.letture.altezza, gira: v.giri > 0.25, soffio: (x, z) => v.scia.soffia(x, z), mondo: this.mondo };
   }
 
   private pulisci(): void {

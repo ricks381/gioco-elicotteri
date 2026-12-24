@@ -2,6 +2,9 @@ import * as THREE from 'three/webgpu';
 import { attribute, cameraPosition, clamp, dFdx, dFdy, distance, float, Fn, If, int, ivec2, max, mix, normalize, positionLocal, positionWorld, property, smoothstep, texture, textureLoad, transformNormalToView, uniform, varying, vec2, vec3 } from 'three/tsl';
 import { CONFIG } from '../config';
 import { contatto } from '../fx/contatto';
+import { leggiImpronta } from '../fx/nuvola';
+import { dalCentro, raso, scia } from '../fx/scia';
+import { FONDI } from '../fx/superfici';
 import { limita } from '../physics/numeri';
 import type { MondoAperto } from './genera';
 import { luceFaro } from './faro';
@@ -55,6 +58,13 @@ export function creaGrana(): THREE.DataTexture {
   return t;
 }
 
+/** Due mappe da due numeri per punto in una sola da quattro: una scheda video legge al massimo 16 immagini per materiale, e il terreno le usa tutte. */
+function affianca(a: Uint8Array, b: Uint8Array): Uint8Array {
+  const esce = new Uint8Array(a.length * 2);
+  for (let i = 0; i < a.length; i += 2) esce.set([a[i]!, a[i + 1]!, b[i]!, b[i + 1]!], i * 2);
+  return esce;
+}
+
 export function immagine(dati: Uint8Array, n: number, formato: THREE.PixelFormat, morbida = true): THREE.DataTexture {
   const t = new THREE.DataTexture(dati as Uint8Array<ArrayBuffer>, n, n, formato);
   // righe di lunghezza dispari: senza questo i dati si leggerebbero sfalsati
@@ -93,16 +103,19 @@ export class Terreno {
   private readonly scelti: Riquadri;
   private readonly occhio = uniform(new THREE.Vector3());
   private readonly grana = creaGrana();
+  /** Le altezze del terreno, come le legge la scheda video. */
+  private readonly quote: THREE.DataTexture;
 
   constructor(private readonly mondo: MondoAperto, private readonly superfici: Superfici) {
     const { rilievo, suolo } = mondo;
     const n = rilievo.celle + 1;
     const quote = new THREE.DataTexture(rilievo.griglia as Float32Array<ArrayBuffer>, n, n, THREE.RedFormat, THREE.FloatType);
     quote.needsUpdate = true;
+    this.quote = quote;
     const materiale = new MaterialeOpaco({ name: 'terreno' });
     this.forma(materiale, quote, n);
     // le immagini si creano qui, una volta sola: la funzione qui sotto riparte ogni volta che la scheda video prepara un programma nuovo
-    const mappe = [immagine(mondo.pendenze, n, THREE.RGFormat), immagine(suolo.duri, n, THREE.RGBAFormat), immagine(suolo.verdi, suolo.mezzi, THREE.RGBAFormat), immagine(suolo.vie, n, THREE.RGFormat), immagine(suolo.colture, n, THREE.RedFormat, false)] as const;
+    const mappe = [immagine(affianca(mondo.pendenze, suolo.vie), n, THREE.RGBAFormat), immagine(suolo.duri, n, THREE.RGBAFormat), immagine(suolo.verdi, suolo.mezzi, THREE.RGBAFormat), immagine(suolo.colture, n, THREE.RedFormat, false)] as const;
     this.aspetto(materiale, () => this.pesi(...mappe, n));
 
     const { foglia, livelli, dettaglio } = CONFIG.terreno;
@@ -124,6 +137,18 @@ export class Terreno {
     this.gruppo.add(mesh, this.orizzonte());
   }
 
+  /** Quota del terreno in un punto (x, z), per ciò che vola rasoterra. Da usare nei vertici. */
+  readonly quota = (p: Coppia): Numero => {
+    const { lato, passo, celle } = this.mondo.rilievo;
+    return Fn(() => {
+      const c = p.add(lato / 2).div(passo).clamp(0, celle - 0.01).toVar();
+      const n = ivec2(c.floor()).toVar();
+      const f = c.fract().toVar();
+      const q = (a: number, b: number) => textureLoad(this.quote, n.add(ivec2(a, b))).r;
+      return mix(mix(q(0, 0), q(1, 0), f.x), mix(q(0, 1), q(1, 1), f.x), f.y);
+    })() as unknown as Numero;
+  };
+
   /** Posizione dei vertici: quota letta dalla mappa, che verso il bordo del livello diventa quella del livello più grosso. */
   private forma(m: THREE.MeshStandardNodeMaterial, quote: THREE.DataTexture, n: number): void {
     const { lato, passo } = this.mondo.rilievo;
@@ -143,7 +168,7 @@ export class Terreno {
   }
 
   /** Legge le mappe del terreno e decide i materiali. */
-  private pesi(pendenze: THREE.DataTexture, duri: THREE.DataTexture, verdi: THREE.DataTexture, vie: THREE.DataTexture, colture: THREE.DataTexture, n: number): Pesi {
+  private pesi(pendenzeVie: THREE.DataTexture, duri: THREE.DataTexture, verdi: THREE.DataTexture, colture: THREE.DataTexture, n: number): Pesi {
     const { lato, passo } = this.mondo.rilievo;
     const p = positionWorld.xz;
     // i dati stanno al centro dei punti dell'immagine
@@ -151,14 +176,15 @@ export class Terreno {
     const uv = nodo.div(n);
     const { mezzi } = this.mondo.suolo;
     const uvMezzi = p.add(lato / 2).div(passo * 2).add(0.5).div(mezzi);
-    const xz = texture(pendenze, uv).rg.mul(255).sub(128).div(127).toVar();
+    const prima = texture(pendenzeVie, uv).toVar();
+    const xz = prima.rg.mul(255).sub(128).div(127).toVar();
     const normale = vec3(xz.x, xz.dot(xz).oneMinus().max(0.01).sqrt(), xz.y).toVar();
 
     const fine = texture(this.grana, p.div(23)).g.toVar();
     const media = texture(this.grana, p.div(131)).r.toVar();
     const d = texture(duri, uv).toVar();
     const v = texture(verdi, uvMezzi).toVar();
-    const via = texture(vie, uv).toVar();
+    const via = prima.ba.toVar();
     // i bordi tra due materiali diventano irregolari
     const sbava = fine.sub(0.5).mul(0.9).add(media.sub(0.5).mul(0.5)).toVar();
     const rompi = (x: Numero): Numero => x.add(sbava.mul(x).mul(x.oneMinus()).mul(2.2)).clamp().toVar() as Numero;
@@ -299,12 +325,38 @@ export class Terreno {
       ruvidoFinito.assign(r.div(totale).mul(0.4).add(0.6).sub(bagnato.mul(0.5)));
       normaleFinita.assign(normalize(vec3(normale.x.add(n.x.mul(vicino).mul(1.5)), normale.y, normale.z.sub(n.y.mul(vicino).mul(1.5)))));
       tintaFinita.assign(c.mul(CONFIG.terreno.chiarezza).mul(tinta).mul(larga.mul(0.55).add(media.mul(0.25)).add(0.62)).mul(scuro.mul(0.6).oneMinus()).mul(bagnato.oneMinus()));
+      // solo il terreno vicino: quello all'orizzonte non si soffia
+      if (strati.neve && strati.terra) this.soffiato(strati, p as unknown as Terna, d as unknown as Numero, tintaFinita as never);
       return tintaFinita;
     })();
     m.emissiveNode = tintaFinita.mul(luceFaro(positionWorld));
     m.normalNode = transformNormalToView(normaleFinita);
     m.aoNode = contatto();
     m.roughnessNode = ruvidoFinito;
+  }
+
+  /** Sabbia, neve e terra sotto il rotore: veli che corrono via rasoterra, e per un po' il segno del soffio. */
+  private soffiato(strati: Pesi['strati'], p: Terna, d: Numero, tinta: Terna & { assign(v: unknown): void; mulAssign(v: unknown): void }): void {
+    If(d.lessThan(260), () => {
+      const sciolta = strati.sabbia!.add(strati.neve!).add(strati.terra!.mul(0.5)).clamp().toVar();
+      const segno = leggiImpronta(p.xz as Coppia).y.mul(sciolta).toVar();
+      If(segno.greaterThan(0.01), () => {
+        // pulita a chiazze: dove il vento ha tolto lo strato di sopra la sabbia è più scura e compatta
+        const chiazze = texture(this.grana, p.xz.div(9)).g.mul(0.65).add(texture(this.grana, p.xz.div(2.6)).r.mul(0.35)).toVar();
+        tinta.mulAssign(mix(float(1), mix(float(0.72), float(1.1), smoothstep(0.36, 0.62, chiazze)), segno.mul(0.85)));
+      });
+      const v = raso(p.xz as Coppia).length().toVar();
+      If(v.greaterThan(5).and(sciolta.greaterThan(0.05)), () => {
+        // strisce allungate nel verso del vento, che scorrono via a due velocità
+        const q = dalCentro(p.xz as Coppia).toVar();
+        const lungo = q.length().toVar();
+        const giro = q.y.atan(q.x).div(Math.PI * 2).toVar();
+        const striscia = (n: number, passo: number, corre: number) => texture(this.grana, vec2(giro.mul(n), lungo.div(passo).sub(scia.tempo.mul(corre / passo)))).level(float(1)).g;
+        const veli = smoothstep(0.44, 0.66, striscia(5, 34, 13).mul(0.6).add(striscia(11, 17, 19).mul(0.4))).mul(smoothstep(5, 17, v)).mul(sciolta).toVar();
+        const chiara = mix(vec3(...FONDI.sabbia.tinta), vec3(...FONDI.neve.tinta), strati.neve!.clamp()).mul(0.8);
+        tinta.assign(mix(tinta, chiara, veli.mul(0.62)));
+      });
+    });
   }
 
   /** Fin dove arriva l'occhio: poca geometria, stesse superfici, materiali scelti da pendenza e quota. */

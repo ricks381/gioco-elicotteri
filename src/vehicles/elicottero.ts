@@ -8,6 +8,7 @@ import { gradino, limita } from '../physics/numeri';
 import { Cruscotto, type Lettura } from './cruscotto';
 import { ELICOTTERI, type GruppoParti, type IdElicottero } from './dati';
 import { fase, Impianti, rampa } from './impianti';
+import type { FaroAcceso } from '../fx/nuvola';
 import { Luci } from './luci';
 import { materiale, Stato } from './materiali';
 import { Piloti } from './piloti';
@@ -173,6 +174,11 @@ export class Elicottero {
     this.quale = s;
     this.pezzi = length;
     strato(this.radice, s);
+  }
+
+  /** Il faro di atterraggio, se è acceso. */
+  get faroAcceso(): FaroAcceso | null {
+    return this.luci.faroAcceso();
   }
 
   get haLuci(): boolean {

@@ -1,0 +1,349 @@
+import * as THREE from 'three/webgpu';
+import {
+  attribute, cameraPosition, cameraProjectionMatrix, cameraProjectionMatrixInverse, cameraViewMatrix, cameraWorldMatrix, float, Fn, If, Loop, mix, screenCoordinate, screenUV, smoothstep, texture, texture3D, uniform, varying, vec2, vec3, vec4,
+} from 'three/tsl';
+import { CONFIG } from '../config';
+import { scarica } from '../core/errori';
+import { luce } from '../world/luce';
+import type { Fondo as Profondita } from './composizione';
+import { CAMPO, GRIGLIA, IMPRONTA, presenza, type Polvere } from './polvere';
+import type { Coppia, Numero, Quaterna, Terna } from './tipi';
+
+const { nx, ny, nz, largo, alto } = GRIGLIA;
+/** La fittezza sta in un byte: si scrive la sua radice, così anche la foschia più leggera non fa gradini. */
+const PIENA = 0.7;
+
+/** Faro di atterraggio che illumina la polvere: posizione, direzione, colore già con la sua forza. */
+export interface FaroAcceso {
+  p: THREE.Vector3;
+  verso: THREE.Vector3;
+  colore: THREE.Color;
+  /** Coseno del bordo del cono. */
+  bordo: number;
+}
+
+/** Ombra della nuvola e segni soffiati: un'immagine piccola ferma sul terreno, che si ripete ogni 160 m. */
+const impronta = new THREE.DataTexture(new Uint8Array(IMPRONTA.lato ** 2 * 2).fill(255), IMPRONTA.lato, IMPRONTA.lato, THREE.RGFormat);
+impronta.wrapS = impronta.wrapT = THREE.RepeatWrapping;
+impronta.magFilter = impronta.minFilter = THREE.LinearFilter;
+impronta.name = 'impronta';
+/** Centro della zona in cui l'impronta vale, altezza del suolo lì sotto, e 1 se c'è qualcosa da leggere. */
+const zona = uniform(new THREE.Vector4(0, 0, 0, 0));
+
+/** Legge l'impronta a terra in un punto: luce che passa (x) e terreno soffiato via (y). */
+export const leggiImpronta = (p: Coppia): Coppia =>
+  Fn(() => {
+    const m = IMPRONTA.lato * IMPRONTA.passo;
+    const v = texture(impronta, p.div(m)).level(float(0)).rg;
+    const d = p.sub(zona.xy).abs();
+    const dentro = smoothstep(m / 2 - 4, m / 2 - 22, d.x.max(d.y)).mul(zona.w);
+    return vec2(mix(float(1), v.x, dentro), v.y.mul(dentro));
+  })() as unknown as Coppia;
+
+/** Quanta luce del sole lascia passare la polvere: piena a terra, sempre meno ombra salendo. Va tra le `altre` di `Ombre`. */
+export const ombraPolvere = (p: Terna): Numero => mix(leggiImpronta(p.xz as Coppia).x, float(1), smoothstep(2, 16, p.y.sub(zona.z))) as unknown as Numero;
+
+/**
+ * Disegna la polvere a metà risoluzione, nella scena `Composizione.aria`: una foschia continua letta dalla griglia
+ * più nuvolette con i loro grumi, illuminate dal lato da cui arriva il sole.
+ */
+export class Nuvola {
+  readonly gruppo = new THREE.Group();
+  private readonly griglia: THREE.Data3DTexture;
+  private readonly byte = new Uint8Array(nx * ny * nz * 4);
+  private readonly origine = uniform(new THREE.Vector3());
+  /** Parte occupata della griglia, in metri del mondo. */
+  private readonly basso = uniform(new THREE.Vector3());
+  private readonly alta = uniform(new THREE.Vector3());
+  private readonly tinta = uniform(new THREE.Vector3(1, 1, 1));
+  private readonly tempo = uniform(0);
+  /** Quanto splende la polvere: sotto il sole e sotto il cielo. */
+  private readonly rende = uniform(new THREE.Vector2(1, 1));
+  private readonly faroP = uniform(new THREE.Vector3());
+  private readonly faroV = uniform(new THREE.Vector3(0, -1, 0));
+  private readonly faroC = uniform(new THREE.Color(0, 0, 0));
+  private readonly faroB = uniform(0.9);
+  private readonly quanti = CONFIG.polvere.nuvole + CONFIG.polvere.veli;
+  private readonly attributi: Record<'posto' | 'modo' | 'colore' | 'spinta', THREE.InstancedBufferAttribute>;
+  private readonly sprite: THREE.Mesh;
+  private readonly foschia: THREE.Mesh;
+  private readonly ordine: { k: number; d: number }[] = [];
+
+  constructor(immagini: readonly [THREE.Texture, THREE.Texture], private readonly fondo: Profondita) {
+    this.gruppo.name = 'polvere';
+    this.griglia = new THREE.Data3DTexture(this.byte, nx, ny, nz);
+    this.griglia.format = THREE.RGBAFormat;
+    this.griglia.magFilter = this.griglia.minFilter = THREE.LinearFilter;
+    this.griglia.name = 'polvere';
+    this.griglia.needsUpdate = true;
+    const crea = () => new THREE.InstancedBufferAttribute(new Float32Array(this.quanti * 4), 4);
+    this.attributi = { posto: crea(), modo: crea(), colore: crea(), spinta: crea() };
+    this.foschia = this.faiFoschia();
+    this.sprite = this.faiSprite(immagini);
+    this.gruppo.add(this.foschia, this.sprite);
+  }
+
+  static async scarica(): Promise<[THREE.Texture, THREE.Texture]> {
+    const loader = new THREE.TextureLoader();
+    const [a, b] = await Promise.all(['luce', 'forma'].map(async (n) => {
+      const t = await scarica(`le nuvole di polvere (${n})`, loader.loadAsync(`${import.meta.env.BASE_URL}effetti/sbuffi-${n}.webp`));
+      t.colorSpace = THREE.NoColorSpace;
+      t.name = `sbuffi-${n}`;
+      return t;
+    }));
+    return [a!, b!];
+  }
+
+  /** Fittezza (1/m), sole e cielo in un punto del mondo. */
+  private leggi(p: Terna): Terna {
+    const uvw = p.sub(this.origine).div(vec3(nx * largo, ny * alto, nz * largo));
+    const v = texture3D(this.griglia, uvw).level(float(0) as never);
+    return vec3(v.r.mul(v.r).mul(PIENA), v.g, v.b) as unknown as Terna;
+  }
+
+  /** Luce del faro in un punto: cono morbido che cala con il quadrato della distanza. */
+  private faro(p: Terna): Terna {
+    const v = p.sub(this.faroP);
+    const d2 = v.dot(v).max(0.6);
+    const c = v.div(d2.sqrt()).dot(this.faroV);
+    return this.faroC.mul(smoothstep(this.faroB, this.faroB.mul(0.35).add(0.65), c)).div(d2) as unknown as Terna;
+  }
+
+  /** Quanta luce rimanda verso l'occhio la polvere attraversata dal sole: di più in controluce. Media 1 su tutte le direzioni. */
+  private fase(vista: Terna): Numero {
+    const g = 0.5;
+    const c = vista.dot(luce.verso);
+    const hg = float(1 - g * g).div(float(1 + g * g).sub(c.mul(2 * g)).pow(1.5));
+    return mix(float(1), hg, 0.55) as unknown as Numero;
+  }
+
+  private static miscela(m: THREE.NodeMaterial): void {
+    Object.assign(m, { transparent: true, depthTest: false, depthWrite: false, fog: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
+  }
+
+  /** Foschia: si cammina lungo lo sguardo dentro la griglia e si somma la luce che la polvere rimanda. */
+  private faiFoschia(): THREE.Mesh {
+    const m = new THREE.NodeMaterial();
+    m.name = 'foschia';
+    Nuvola.miscela(m);
+    const angolo = attribute<'vec3'>('position', 'vec3');
+    m.vertexNode = vec4(angolo.xy, 0.5, 1);
+    const PASSI = 18;
+    m.fragmentNode = Fn(() => {
+      const v = cameraProjectionMatrixInverse.mul(vec4(screenUV.x.mul(2).sub(1), screenUV.y.mul(-2).add(1), 0.5, 1)).toVar();
+      // direzione che avanza di un metro lungo lo sguardo: così la distanza si confronta con la profondità
+      const dir = cameraWorldMatrix.mul(vec4(v.xyz.div(v.z.negate()), 0)).xyz.toVar();
+      const metri = dir.length().toVar();
+      const inverso = vec3(1).div(dir.add(vec3(1e-5))).toVar();
+      const a = this.basso.sub(cameraPosition).mul(inverso).toVar();
+      const b = this.alta.sub(cameraPosition).mul(inverso).toVar();
+      const [mi, ma] = [a.min(b).toVar(), a.max(b).toVar()];
+      const da = mi.x.max(mi.y).max(mi.z).max(0.2).toVar();
+      const fino = ma.x.min(ma.y).min(ma.z).min(this.fondo(screenUV as unknown as Coppia)).toVar();
+      const somma = vec3(0).toVar();
+      const passa = float(1).toVar();
+      If(fino.greaterThan(da), () => {
+        const salto = screenCoordinate.xy.dot(vec2(0.06711056, 0.00583715)).fract().mul(52.9829189).fract().toVar();
+        const lungo = fino.sub(da).toVar();
+        const vista = dir.div(metri).toVar();
+        const sole = luce.diretta.mul(this.fase(vista as unknown as Terna)).mul(this.rende.x).mul(0.3).toVar();
+        const prima = da.toVar();
+        Loop({ start: 0, end: PASSI, type: 'int', condition: '<' }, ({ i }) => {
+          // passi corti vicino all'occhio, lunghi in fondo
+          const f = float(i as never).add(1).div(PASSI).toVar();
+          const t = da.add(lungo.mul(f.mul(f.mul(0.6).add(0.4)))).toVar();
+          const dt = t.sub(prima).toVar();
+          const p = cameraPosition.add(dir.mul(prima.add(dt.mul(salto.mul(0.4).add(0.3))))).toVar();
+          prima.assign(t);
+          const q = this.leggi(p as unknown as Terna).toVar();
+          If(q.x.greaterThan(0.0004), () => {
+            const resta = q.x.mul(dt).mul(metri).negate().exp().toVar();
+            const qui = sole.mul(q.y).add(luce.cielo.mul(q.z).mul(this.rende.y)).add(this.faro(p as unknown as Terna).mul(0.12));
+            somma.addAssign(qui.mul(passa).mul(resta.oneMinus()));
+            passa.mulAssign(resta);
+          });
+        });
+      });
+      return vec4(somma.mul(this.tinta), passa.oneMinus());
+    })() as never;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+    const o = new THREE.Mesh(g, m);
+    o.frustumCulled = false;
+    o.renderOrder = 0;
+    return o;
+  }
+
+  /** Nuvolette: rettangoli rivolti all'occhio con dentro uno sbuffo vero, visto con la luce che arriva dalla parte giusta. */
+  private faiSprite([luci, forme]: readonly [THREE.Texture, THREE.Texture]): THREE.Mesh {
+    const m = new THREE.NodeMaterial();
+    m.name = 'nuvolette';
+    Nuvola.miscela(m);
+    const [posto, modo, colore, spinta] = [attribute<'vec4'>('posto', 'vec4'), attribute<'vec4'>('modo', 'vec4'), attribute<'vec4'>('colore', 'vec4'), attribute<'vec4'>('spinta', 'vec4')];
+    const angolo = attribute<'vec3'>('position', 'vec3').xy;
+    // modo: giro, tessera, velo, età da 0 a 1; colore.a = massa che resta; spinta: velocità, seme
+    const raggio = posto.w;
+    const vista = cameraViewMatrix.mul(vec4(posto.xyz, 1)).xyz;
+    // si stira nella direzione in cui corre: i veli molto, le nuvole appena
+    const corre = cameraViewMatrix.mul(vec4(spinta.xyz, 0)).xy;
+    const quanto = corre.length();
+    const assi = Fn(() => {
+      const v = corre.div(quanto.max(0.01));
+      const libero = vec2(modo.x.cos(), modo.x.sin());
+      const d = mix(libero, v, modo.z.mul(smoothstep(0.5, 3, quanto)));
+      return d.div(d.length().max(0.01));
+    })();
+    const destra = assi as unknown as Coppia;
+    const lungo = mix(float(1), quanto.mul(0.24).add(1.2).min(5.5), modo.z);
+    const stretto = mix(float(1), float(0.42), modo.z);
+    const locale = destra.mul(angolo.x.mul(lungo)).add(vec2(destra.y.negate(), destra.x).mul(angolo.y.mul(stretto)));
+    const punto = vista.add(vec3(locale.mul(raggio), 0));
+    m.vertexNode = cameraProjectionMatrix.mul(vec4(punto, 1)) as never;
+
+    const vQ = varying(angolo, 'vSbuffoQ') as unknown as Coppia;
+    const vZ = varying(vista.z.negate(), 'vSbuffoZ') as unknown as Numero;
+    const vR = varying(raggio, 'vSbuffoR') as unknown as Numero;
+    const vModo = varying(modo, 'vSbuffoModo') as unknown as Quaterna;
+    const vColore = varying(colore, 'vSbuffoColore') as unknown as Quaterna;
+    const vSeme = varying(spinta.w, 'vSbuffoSeme') as unknown as Numero;
+    // luce del sole nel riferimento dello sbuffo, che è girato
+    const soleVista = cameraViewMatrix.mul(vec4(luce.verso, 0)).xyz;
+    const vSole = varying(vec3(soleVista.xy.dot(destra), soleVista.xy.dot(vec2(destra.y.negate(), destra.x)), soleVista.z), 'vSbuffoSole') as unknown as Terna;
+    // quanto è già dentro la nuvola: ogni angolo legge la griglia per conto suo, così il passaggio è morbido
+    const nelMondo = cameraWorldMatrix.mul(vec4(punto, 1)).xyz;
+    const vLuce = varying(Fn(() => {
+      const q = this.leggi(nelMondo as unknown as Terna);
+      return vec3(q.y, q.z, 0);
+    })(), 'vSbuffoLuce') as unknown as Terna;
+    const vFaro = varying(this.faro(posto.xyz as unknown as Terna), 'vSbuffoFaro') as unknown as Terna;
+    // la foschia che c'è tra l'occhio e la nuvoletta la copre
+    const vPassa = varying(Fn(() => {
+      const via = posto.xyz.sub(cameraPosition).toVar();
+      const d = via.length().toVar();
+      const t = float(0).toVar();
+      for (const f of [0.12, 0.38, 0.62, 0.86]) t.addAssign(this.leggi(cameraPosition.add(via.mul(f)) as unknown as Terna).x);
+      return t.mul(d.sub(raggio.mul(0.5)).max(0)).mul(0.25).negate().exp();
+    })(), 'vSbuffoPassa') as unknown as Numero;
+    const vFase = varying(this.fase(posto.xyz.sub(cameraPosition).normalize() as unknown as Terna), 'vSbuffoFase') as unknown as Numero;
+
+    m.fragmentNode = Fn(() => {
+      // si rimescola piano: le stesse sedici forme non si riconoscono
+      const t = this.tempo.mul(0.55).add(vSeme.mul(40));
+      const q = vQ.add(vec2(vQ.y.mul(4.1).add(t).sin(), vQ.x.mul(3.7).sub(t.mul(0.83)).sin()).mul(0.055)).toVar();
+      const dentro = smoothstep(1, 0.8, q.length());
+      const tessera = vec2(vModo.y.mod(4).add(0.02).floor(), vModo.y.div(4).add(0.004).floor());
+      const uv = tessera.add(vec2(q.x.mul(0.5).add(0.5), q.y.mul(-0.5).add(0.5)).clamp(0.004, 0.996)).div(4).toVar();
+      // i veli sono fumo steso: dello sbuffo si usa solo il mezzo, e i bordi svaniscono da soli
+      uv.assign(mix(uv, tessera.add(q.mul(vec2(0.26, 0.2)).add(0.5)).div(4), vModo.z));
+      const steso = q.mul(q).oneMinus().max(0).toVar();
+      const forma = texture(forme, uv).toVar();
+      const lati = texture(luci, uv).toVar();
+      // invecchiando si strappa: resta sempre meno dei bordi
+      const strappo = smoothstep(0.35, 1, vModo.w).mul(0.5);
+      const a = forma.b.sub(0.03).sub(strappo).div(strappo.oneMinus()).clamp().toVar();
+      const copre = a.mul(mix(float(1), steso.x.mul(steso.y).mul(steso.y).mul(0.55), vModo.z)).mul(vColore.w).negate().exp().oneMinus().toVar();
+      // non taglia terreno e fusoliera, e sparisce prima di toccare l'occhio
+      const z = this.fondo(screenUV as unknown as Coppia);
+      const morbido = z.sub(vZ).add(vR.mul(0.45)).div(vR.mul(0.9)).clamp();
+      const vicino = smoothstep(0.25, 1.1, vZ.div(vR));
+      const alfa = copre.mul(dentro).mul(morbido.mul(morbido).mul(float(3).sub(morbido.mul(2)))).mul(vicino).mul(vPassa).toVar();
+      const s = vSole.mul(vSole).toVar();
+      const diLato = mix(lati.g, lati.r, vSole.x.greaterThan(0).toFloat()).mul(s.x).add(mix(forma.r, lati.b, vSole.y.greaterThan(0).toFloat()).mul(s.y));
+      const dietro = a.mul(-1.6).exp().mul(0.85).add(0.1);
+      const sole = diLato.add(mix(dietro, forma.g, vSole.z.greaterThan(0).toFloat()).mul(s.z));
+      const cielo = lati.b.mul(0.55).add(forma.g.mul(0.3)).add(0.2);
+      const c = luce.diretta.mul(sole).mul(vLuce.x).mul(vFase).mul(this.rende.x).mul(0.42).add(luce.cielo.mul(cielo).mul(vLuce.y).mul(this.rende.y)).add(vFaro.mul(forma.g).mul(0.16));
+      return vec4(c.mul(vColore.rgb).mul(alfa), alfa);
+    })() as never;
+
+    const g = new THREE.InstancedBufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+    g.setIndex([0, 1, 2, 0, 2, 3]);
+    for (const [n, a] of Object.entries(this.attributi)) g.setAttribute(n, a);
+    g.instanceCount = 1;
+    const o = new THREE.Mesh(g, m);
+    o.frustumCulled = false;
+    o.renderOrder = 1;
+    return o;
+  }
+
+  /** Vero se c'è qualcosa da disegnare. `avanti` = secondi passati dall'ultimo passo della polvere. */
+  aggiorna(p: Polvere, camera: THREE.PerspectiveCamera, tempo: number, avanti: number, suolo: THREE.Vector3, faro: FaroAcceso | null): boolean {
+    zona.value.set(suolo.x, suolo.z, suolo.y, p.totale > 0.02 || p.segnata ? 1 : 0);
+    if (p.cambiata) {
+      p.cambiata = false;
+      const orma = impronta.image.data as unknown as Uint8Array;
+      for (let i = 0; i < orma.length; i++) orma[i] = Math.round(p.impronta[i]! * 255);
+      impronta.needsUpdate = true;
+      if (p.totale > 0.02) this.carica(p);
+    }
+    this.gruppo.visible = p.totale > 0.02;
+    if (!this.gruppo.visible) return false;
+    this.tempo.value = tempo % 4096;
+    this.tinta.value.copy(p.tinta);
+    this.rende.value.set(CONFIG.polvere.luceSole, CONFIG.polvere.luceCielo);
+    if (faro) {
+      this.faroP.value.copy(faro.p);
+      this.faroV.value.copy(faro.verso);
+      this.faroC.value.copy(faro.colore);
+      this.faroB.value = faro.bordo;
+    } else this.faroC.value.setRGB(0, 0, 0);
+    this.ordina(p, camera, avanti);
+    return true;
+  }
+
+  private carica(p: Polvere): void {
+    const { byte } = this;
+    const [mi, ma]: [number[], number[]] = [[nx, ny, nz], [-1, -1, -1]];
+    for (let k = 0, i = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let x = 0; x < nx; x++, i++) {
+      const f = p.fitta[i]!;
+      byte[i * 4] = Math.min(255, Math.round(Math.sqrt(f / PIENA) * 255));
+      byte[i * 4 + 1] = Math.round(p.sole[i]! * 255);
+      byte[i * 4 + 2] = Math.round(p.cielo[i]! * 255);
+      if (f < 5e-4) continue;
+      const q = [x, j, k];
+      for (let a = 0; a < 3; a++) (mi[a] = Math.min(mi[a]!, q[a]!)), (ma[a] = Math.max(ma[a]!, q[a]!));
+    }
+    this.griglia.needsUpdate = true;
+    this.origine.value.copy(p.origine);
+    this.basso.value.set((mi[0]! - 0.5) * largo, (mi[1]! - 0.5) * alto, (mi[2]! - 0.5) * largo).add(p.origine);
+    this.alta.value.set((ma[0]! + 1.5) * largo, (ma[1]! + 1.5) * alto, (ma[2]! + 1.5) * largo).add(p.origine);
+  }
+
+  /** Riempie gli attributi dalla più lontana alla più vicina. */
+  private ordina(p: Polvere, camera: THREE.PerspectiveCamera, avanti: number): void {
+    const C = CAMPO;
+    const d = p.dati;
+    const e = camera.matrixWorldInverse.elements;
+    this.ordine.length = 0;
+    for (let i = 0; i < p.quante; i++) {
+      const k = i * C.quanti;
+      const z = -(e[2]! * d[k]! + e[6]! * d[k + 1]! + e[10]! * d[k + 2]! + e[14]!);
+      if (z > -d[k + C.R]!) this.ordine.push({ k, d: z });
+    }
+    this.ordine.sort((a, b) => b.d - a.d);
+    const [posto, modo, colore, spinta] = [this.attributi.posto.array, this.attributi.modo.array, this.attributi.colore.array, this.attributi.spinta.array] as Float32Array[] as [Float32Array, Float32Array, Float32Array, Float32Array];
+    const { grumi } = CONFIG.polvere;
+    this.ordine.forEach(({ k }, i) => {
+      const j = i * 4;
+      const [vx, vy, vz] = [d[k + C.VX]!, d[k + C.VY]!, d[k + C.VZ]!];
+      const r = d[k + C.R]!;
+      const velo = d[k + C.VELO]!;
+      const eta = d[k + C.ETA]! + avanti;
+      posto.set([d[k]! + vx * avanti, d[k + 1]! + vy * avanti, d[k + 2]! + vz * avanti, r * 1.35], j);
+      modo.set([d[k + C.GIRO]!, d[k + C.TESSERA]!, velo, eta / d[k + C.VITA]!], j);
+      // spessore ottico al centro: la massa si spande sulla superficie che copre
+      const massa = (d[k + C.MASSA]! * presenza(eta, d[k + C.VITA]!) * grumi) / (4 * r * r + 14);
+      colore.set([d[k + C.TR]!, d[k + C.TG]!, d[k + C.TB]!, massa], j);
+      spinta.set([vx, vy, vz, (d[k + C.GIRA]! + 0.45) / 0.9], j);
+    });
+    const g = this.sprite.geometry as THREE.InstancedBufferGeometry;
+    g.instanceCount = Math.max(1, this.ordine.length);
+    if (!this.ordine.length) colore.fill(0, 0, 4);
+    for (const a of Object.values(this.attributi)) {
+      a.clearUpdateRanges();
+      a.addUpdateRange(0, g.instanceCount * 4);
+      a.needsUpdate = true;
+    }
+  }
+}

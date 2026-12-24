@@ -9,7 +9,10 @@ import { Funi } from '../loads/funi';
 import { Modelli } from '../loads/modelli';
 import { Composizione } from '../fx/composizione';
 import { premi } from '../fx/contatto';
+import { Effetti } from '../fx/effetti';
+import { Nuvola, ombraPolvere } from '../fx/nuvola';
 import { type Corpo, type DiscoOmbra, Ombre, STRATI, vedeTutto } from '../fx/ombre';
+import type { LeggiSuolo } from '../fx/superfici';
 import { Campo } from '../world/campo';
 import { Cielo } from '../world/cielo';
 import { Costruzioni } from '../world/costruzioni';
@@ -96,6 +99,7 @@ export class Gioco {
   private mare!: Mare;
   readonly onde = new Onde();
   private campo!: Campo;
+  effetti!: Effetti;
   costruzioni!: Costruzioni;
   private vegetazione!: Vegetazione;
   private erba!: Erba;
@@ -153,6 +157,7 @@ export class Gioco {
     const pila = (p: 'terreno' | 'edifici') => caricaSuperfici(p, renderer, (i) => letto(FILE_SUPERFICI[p][i]!));
     const suolo = pila('terreno');
     let terraVera!: Suolo;
+    const sbuffi = Nuvola.scarica();
     const piante = caricaPiante(renderer, (i) => letto(FILE_PIANTE[i]!));
     const [campo, muri, terra] = await Promise.all([
       Campo.crea(),
@@ -173,12 +178,14 @@ export class Gioco {
     ]);
     this.campo = campo;
     this.monti = new OmbraMonti(this.rilievo);
-    this.ombre = new Ombre(this.cielo.sole, [(p) => this.cielo.ombraNubi(p), (p) => this.monti.luce(p)]);
+    this.ombre = new Ombre(this.cielo.sole, [(p) => this.cielo.ombraNubi(p), (p) => this.monti.luce(p), ombraPolvere]);
     this.costruzioni = new Costruzioni(muri, terra, campo, this.rilievo);
     campo.ostacoli.forEach((o) => this.costruzioni.pavimenti.ostacolo(o));
     this.erba = new Erba((await piante).rami, this.rilievo, terraVera, this.costruzioni.pavimenti);
     scena.add(this.erba.mesh, this.terreno.gruppo, this.mare.mesh, campo.gruppo, this.costruzioni.gruppo, this.vegetazione.gruppo);
-    this.riquadro.superflui = ['erba', 'orizzonte', 'gabbiani', 'aria', 'maniche', 'barche-largo'].map((n) => scena.getObjectByName(n)!);
+    this.effetti = new Effetti(await sbuffi, this.composizione, this.leggiSuolo(terraVera), this.terreno.quota);
+    scena.add(this.effetti.granelli.mesh);
+    this.riquadro.superflui = ['granelli', 'erba', 'orizzonte', 'gabbiani', 'aria', 'maniche', 'barche-largo'].map((n) => scena.getObjectByName(n)!);
     for (const id of ID_ELICOTTERI) scena.add(this.elicotteri.get(id)!.radice);
     this.alPosto();
     this.cielo.imposta(this.oraGiorno, this.meteo);
@@ -188,6 +195,28 @@ export class Gioco {
     await this.composizione.sulMondo(() => renderer.compileAsync(scena, camera));
     await this.composizione.prepara(camera);
     avanzamento(1);
+  }
+
+  /** Che cosa c'è sotto il rotore: lo chiedono polvere e granelli. */
+  private leggiSuolo(suolo: Suolo): LeggiSuolo {
+    const { rilievo, onde } = this;
+    const { pavimenti } = this.costruzioni;
+    return {
+      quota: (x, z) => {
+        const terra = rilievo.altezza(x, z);
+        return terra > onde.massima ? terra : Math.max(terra, onde.altezza(x, z, -terra));
+      },
+      che: (x, z) => {
+        const terra = rilievo.altezza(x, z);
+        if (terra < 0) return 'acqua';
+        if (pavimenti.coperto(x, z)) return 'cemento';
+        const m = suolo.materiale(x, z);
+        if (m !== 'erba') return m;
+        const campo = suolo.campo(x, z);
+        if (campo) return campo === 'arato' ? 'terra' : campo === 'grano' ? 'secca' : 'erba';
+        return suolo.bosco(x, z) ? 'sottobosco' : 'erba';
+      },
+    };
   }
 
   /** Mette i due elicotteri ai loro posti sul piazzale. */
@@ -241,7 +270,7 @@ export class Gioco {
         const scena = await Squadra.scarica(this.motore.renderer);
         s.operazioni.arruola(scena, this.elicotteri.get('seahawk')!);
         s.operazioni.squadra!.tutteVisibili(true);
-        await this.motore.renderer.compileAsync(this.motore.scena, this.motore.camera);
+        await this.composizione.sulMondo(() => this.motore.renderer.compileAsync(this.motore.scena, this.motore.camera));
         s.operazioni.squadra!.tutteVisibili(false);
       } catch (e) {
         this.arruolata = null;
@@ -260,6 +289,7 @@ export class Gioco {
     this.controlli.enabled = false;
     this.motore.spostaCentro(0);
     s.inizia(id, dove);
+    this.effetti.svuota();
     this.congelato = false;
     this.rallenta = 1;
     this.sessione = s;
@@ -382,6 +412,8 @@ export class Gioco {
     this.onde.passo(dt);
     if (this.sessione) {
       this.sessione.passo(dt);
+      const { volo } = this.sessione;
+      this.effetti.passo(dt, volo.scia, volo.letture.vento, this.cielo.direzione, volo.adesso.posizione);
       return;
     }
     this.rotazione.prima = this.rotazione.ora;
@@ -446,10 +478,13 @@ export class Gioco {
     this.faiOmbre(alto, dt);
     this.terreno.aggiorna(camera);
     this.mare.aggiorna(camera, this.cielo.sole, this.cielo.direzione);
-    this.campo.aggiorna(vento, ora);
+    const scia = this.sessione?.volo.scia ?? null;
+    const abbondanza = this.risoluzioneAutomatica && this.adatta.valore <= CONFIG.disegno.risoluzioneMinima ? 0.5 : 1;
+    this.effetti.aggiorna(camera, ora, scia, abbondanza, this.sessione?.elicottero.faroAcceso ?? null);
+    this.campo.aggiorna(vento, ora, scia && ((x, z) => scia.raso(x, z)));
     this.costruzioni.aggiorna(camera.position, this.cielo.altezzaSole, ora, this.congelato ? 0 : dt, vento, this.onde, this.sessione?.visitatore ?? null);
     this.vegetazione.aggiorna(camera, vento, ora, this.cielo.sole, this.cielo.direzione);
-    this.erba.aggiorna(camera.position, vento, ora, this.cielo.sole, this.cielo.direzione, this.risoluzioneAutomatica && this.adatta.valore <= CONFIG.disegno.risoluzioneMinima ? 0.5 : 1);
+    this.erba.aggiorna(camera.position, vento, ora, this.cielo.sole, this.cielo.direzione, abbondanza);
     if (this.sessione) this.vegetazione.solide(this.sessione.visitatore.mondo, centro);
     Funi.guarda(camera, this.motore.renderer.domElement.height);
     this.cortile?.aggiorna(camera);

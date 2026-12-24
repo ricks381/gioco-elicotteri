@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { CONFIG } from '../config';
 import type { IdMeteo } from '../world/meteo';
 import type { IdCarico } from '../loads/dati';
 import type { IdElicottero } from '../vehicles/dati';
@@ -56,6 +57,8 @@ export function creaSim(gioco: Gioco) {
   return {
     versione: __VERSIONE__,
     gioco,
+    /** Tutti i valori regolabili: gli script di prova li cambiano al volo. */
+    config: CONFIG,
     stato: () => {
       return {
         vista: gioco.vista,

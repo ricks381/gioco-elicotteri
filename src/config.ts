@@ -489,6 +489,62 @@ export const CONFIG = {
     isolotto: { raffiche: 0.45, raggio: 320, scossoni: 0.55, assistita: 0.3 },
   },
 
+  /** Aria spinta a terra dai rotori: vale per polvere, erba, acqua, persone e bandiere. */
+  scia: {
+    /** Fin da quale altezza la scia si sente a terra, in diametri del rotore. */
+    tocca: 1.5,
+    /** Chinook: quanto l'aria esce più forte dai lati che da davanti e dietro (0,3 = ±30%). */
+    lati: 0.3,
+    /** Il bordo che si arrotola: distanza dal centro, altezza e larghezza in raggi del rotore, forza rispetto al vento a terra, e quanto si stacca dal suolo. */
+    rotolo: { dove: 2, alto: 0.5, largo: 0.5, forza: 0.5, alza: 0.09 },
+  },
+
+  /** Polvere, neve e spruzzi che il rotore alza da terra. */
+  polvere: {
+    /** Quante nuvole e quanti veli bassi al massimo, e quanti granelli. */
+    nuvole: 280,
+    veli: 150,
+    granelli: 30_000,
+    /** Vita delle nuvole e dei veli in secondi (minima e massima). */
+    vita: [5, 12],
+    vitaVeli: [0.9, 1.9],
+    /** Raggio appena nate e quanto crescono al secondo, in metri. */
+    nasce: 1.7,
+    cresce: 1.5,
+    /** Metri quadri che una nuvoletta basta a coprire: più alto = polvere più fitta. Divisi tra foschia continua e grumi disegnati. */
+    foschia: 8.5,
+    grumi: 44,
+    /** Quanto splende sotto il sole e quanto sotto il cielo. */
+    luceSole: 0.62,
+    luceCielo: 0.5,
+    /** Quanta luce lascia passare di lato: più alto = lato in ombra più scuro. */
+    ombra: 0.9,
+    /** Turbolenza che rimescola le nuvole, rispetto alla velocità dell'aria lì attorno. */
+    turbina: 0.2,
+    /** Quanto resta sospesa: metri al secondo verso l'alto fuori dalla scia. */
+    sale: 0.45,
+    /** Secondi in cui i segni soffiati sulla sabbia si cancellano. */
+    segni: 60,
+    /**
+     * Che cosa si alza da ogni terreno. `quanta` = da 0 a 1; `soglia` = vento a terra da cui comincia (m/s);
+     * `alta` = quanto sale rispetto alla sabbia; `colore` = tinta della polvere (sRGB); `grani` = che cosa vola via rasoterra e quanto.
+     */
+    superfici: {
+      sabbia: { quanta: 1, soglia: 5, alta: 1, colore: 0xd8b887, grani: 'sabbia', quanti: 1 },
+      terra: { quanta: 0.55, soglia: 6, alta: 0.7, colore: 0xb0906a, grani: 'sassolini', quanti: 0.35 },
+      secca: { quanta: 0.24, soglia: 7, alta: 0.55, colore: 0xb9a37a, grani: 'fili', quanti: 0.22 },
+      erba: { quanta: 0.05, soglia: 9, alta: 0.5, colore: 0xa39a78, grani: 'fili', quanti: 0.14 },
+      sottobosco: { quanta: 0.07, soglia: 8, alta: 0.6, colore: 0x8d7c5c, grani: 'foglie', quanti: 0.3 },
+      neve: { quanta: 0.95, soglia: 4.5, alta: 1.05, colore: 0xf4f7fb, grani: 'neve', quanti: 1 },
+      roccia: { quanta: 0.09, soglia: 9, alta: 0.4, colore: 0x9d968a, grani: 'sassolini', quanti: 0.16 },
+      ghiaia: { quanta: 0.2, soglia: 8, alta: 0.45, colore: 0xada596, grani: 'sassolini', quanti: 0.45 },
+      fango: { quanta: 0.05, soglia: 10, alta: 0.4, colore: 0x8a7558, grani: 'sassolini', quanti: 0.12 },
+      asfalto: { quanta: 0.05, soglia: 8, alta: 0.35, colore: 0xb5ab9a, grani: 'carta', quanti: 0.02 },
+      cemento: { quanta: 0.05, soglia: 8, alta: 0.35, colore: 0xb8b0a2, grani: 'carta', quanti: 0.02 },
+      acqua: { quanta: 0.8, soglia: 8, alta: 0.62, colore: 0xf2f6f8, grani: 'gocce', quanti: 0.9 },
+    },
+  },
+
   /** Disegno del terreno: riquadri che si dividono in quattro avvicinandosi. La forma viene da `npm run mondo`, i luoghi da `src/world/luoghi.json`. */
   terreno: {
     /** Celle per lato del riquadro più piccolo (una cella = 5 metri) e numero di livelli: il più grosso copre 2.560 metri. */

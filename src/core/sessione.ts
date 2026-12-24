@@ -1,6 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three/webgpu';
 import { CONFIG } from '../config';
+import { STRATI, strato } from '../fx/ombre';
 import type { Agganciabile } from '../physics/carico';
 import type { Comandi } from '../physics/controllo';
 import type { Onde } from '../physics/onde';
@@ -344,6 +345,7 @@ export class Sessione {
       corpo.setLinvel(via, true);
       corpo.setAngvel(giro, true);
       this.motore.scena.add(oggetto);
+      strato(oggetto, STRATI.mondo);
       this.detriti.push({ corpo, oggetto });
     });
   }

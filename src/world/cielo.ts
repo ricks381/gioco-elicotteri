@@ -7,7 +7,7 @@ import { direzioneSole } from './sole';
 /** Intensità del disco del sole: a 1 supera il massimo dei colori a 16 bit e al centro esce un buco nero. */
 const DISCO = 0.12;
 
-/** Cielo, sole con le ombre, riflessi e foschia. */
+/** Cielo, sole, riflessi e foschia. Le ombre stanno in `src/fx/ombre.ts`. */
 export class Cielo {
   readonly sole = new THREE.DirectionalLight(0xffffff, 1);
   /** Direzione verso il sole. */
@@ -35,10 +35,6 @@ export class Cielo {
     this.cielo.showSunDisc.value = DISCO;
     this.nuvole(c.velocitaNuvole);
 
-    const o = CONFIG.ombre;
-    this.sole.castShadow = true;
-    this.sole.shadow.mapSize.setScalar(o.risoluzione);
-    this.sole.shadow.radius = o.raggio;
     this.gruppo.add(this.cielo, this.sole, this.sole.target);
     scena.add(this.gruppo);
   }
@@ -48,40 +44,9 @@ export class Cielo {
     this.cielo.cloudSpeed.value = velocita;
   }
 
-  /**
-   * Tiene il cielo attorno alla telecamera e le ombre attorno all'elicottero.
-   * `alto` = altezza dal suolo: da lontano l'ombra a terra deve restare dentro la mappa.
-   * `vicino` = si guarda un elicottero da pochi metri: la mappa si stringe e l'ombra diventa più nitida.
-   */
-  segui(camera: THREE.Vector3, centro: THREE.Vector3, alto: number, vicino: boolean): void {
+  /** Tiene il cielo attorno alla telecamera. */
+  segui(camera: THREE.Vector3): void {
     this.cielo.position.copy(camera);
-    const o = CONFIG.ombre;
-    const area = vicino ? o.areaVicina : o.area;
-    const cam = this.sole.shadow.camera;
-    const lunga = Math.min(1500, Math.max(0, alto) / Math.max(0.12, this.direzione.y));
-    // col sole basso il terreno attraversa la mappa in lungo: fuori dalla sua profondità sarebbe tutto in ombra
-    const dietro = Math.min(1100, (area * 0.75) / Math.max(0.12, this.direzione.y) + 60);
-    // la mappa si sposta a scatti di un pixel, così i bordi delle ombre non tremano
-    const passo = area / o.risoluzione;
-    const z = this.direzione;
-    const x = new THREE.Vector3(0, 1, 0).cross(z).normalize();
-    const y = new THREE.Vector3().crossVectors(z, x);
-    const a = Math.round(centro.dot(x) / passo) * passo;
-    const b = Math.round(centro.dot(y) / passo) * passo;
-    const c = Math.round(centro.dot(z));
-    const p = new THREE.Vector3().addScaledVector(x, a).addScaledVector(y, b).addScaledVector(z, c);
-    this.sole.target.position.copy(p);
-    this.sole.position.copy(p).addScaledVector(z, dietro);
-    const lontano = Math.ceil((dietro * 2 + lunga) / 50) * 50;
-    if (cam.far !== lontano || cam.right !== area / 2) {
-      cam.left = cam.bottom = -area / 2;
-      cam.right = cam.top = area / 2;
-      cam.near = 1;
-      cam.far = lontano;
-      cam.updateProjectionMatrix();
-      this.sole.shadow.bias = -0.09 / lontano;
-      this.sole.shadow.normalBias = vicino ? 0.03 : 0.05;
-    }
   }
 
   /** Sposta il sole all'ora indicata e aggiorna luce, riflessi e foschia. */
@@ -89,6 +54,7 @@ export class Cielo {
     const d = this.direzione.set(...direzioneSole(ora));
     const c = CONFIG.cielo;
     this.cielo.sunPosition.value.copy(d);
+    this.sole.position.copy(d);
     const alto = Math.max(0, d.y);
     // basso sull'orizzonte: più debole e più caldo
     this.sole.intensity = c.forzaSole * THREE.MathUtils.smoothstep(alto, -0.02, 0.35);

@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { positionGeometry, texture, uniform, uv, vec2, vec4 } from 'three/tsl';
 import { CONFIG } from '../config';
+import { vedeTutto } from '../fx/ombre';
 import { limita } from '../physics/numeri';
 import type { Corda } from '../physics/corda';
 import type { Motore } from './motore';
@@ -32,6 +33,7 @@ export class Riquadro {
   private pronta = false;
 
   constructor(private readonly motore: Motore) {
+    vedeTutto(this.camera);
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false, depthWrite: false, fog: false, name: 'riquadro' });
     // un rettangolo incollato allo schermo: niente telecamera, solo la sua zona
     const p = positionGeometry.xy.mul(0.5).add(0.5);
@@ -78,10 +80,7 @@ export class Riquadro {
       this.camera.aspect = l / a;
       this.camera.updateProjectionMatrix();
       this.camera.updateMatrixWorld();
-      // le ombre sono già quelle dell'immagine grande: rifarle costerebbe il doppio
-      const luci: THREE.DirectionalLight[] = [];
-      if (this.pronta) scena.traverseVisible((o) => o instanceof THREE.DirectionalLight && o.castShadow && o.shadow.autoUpdate && luci.push(o));
-      for (const s of luci) s.shadow.autoUpdate = false;
+      // le ombre sono quelle dell'immagine grande: ogni mappa si disegna una volta sola per fotogramma
       const prima = renderer.getRenderTarget();
       renderer.setRenderTarget(this.immagine);
       const tolti = this.superflui.filter((o) => o.visible);
@@ -89,7 +88,6 @@ export class Riquadro {
       renderer.render(scena, this.camera);
       for (const o of tolti) o.visible = true;
       renderer.setRenderTarget(prima);
-      for (const s of luci) s.shadow.autoUpdate = true;
       this.pronta = true;
     }
     this.quadro.visible = true;

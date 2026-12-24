@@ -7,6 +7,8 @@ import { Elicottero } from '../vehicles/elicottero';
 import { Cortile } from '../loads/cortile';
 import { Funi } from '../loads/funi';
 import { Modelli } from '../loads/modelli';
+import { premi } from '../fx/contatto';
+import { type Corpo, type DiscoOmbra, Ombre, STRATI, vedeTutto } from '../fx/ombre';
 import { Campo } from '../world/campo';
 import { Cielo } from '../world/cielo';
 import { Costruzioni } from '../world/costruzioni';
@@ -78,6 +80,7 @@ export class Gioco {
   private preparata: Promise<Sessione> | null = null;
   private rilievo!: Rilievo;
   private cielo!: Cielo;
+  private ombre!: Ombre;
   private terreno!: Terreno;
   private mare!: Mare;
   readonly onde = new Onde();
@@ -110,6 +113,7 @@ export class Gioco {
   constructor(readonly motore: Motore, private readonly parametri: Parametri) {
     const { camera, renderer } = motore;
     this.timer = new THREE.GPUTimer(renderer);
+    vedeTutto(camera);
     this.riquadro = new Riquadro(motore);
     this.controlli = new OrbitControls(camera, renderer.domElement);
     const v = CONFIG.vetrina;
@@ -131,6 +135,7 @@ export class Gioco {
       avanzamento((0.9 * letti.reduce((a, b) => a + b, 0)) / totale);
     };
     this.cielo = new Cielo(renderer, scena);
+    this.ombre = new Ombre(this.cielo.sole);
     const pila = (p: 'terreno' | 'edifici') => caricaSuperfici(p, renderer, (i) => letto(FILE_SUPERFICI[p][i]!));
     const suolo = pila('terreno');
     let terraVera!: Suolo;
@@ -416,8 +421,8 @@ export class Gioco {
     }
     camera.updateMatrixWorld();
     for (const [id, e] of this.elicotteri) e.guardatoDa(camera, this.congelato ? 0 : dt, this.sessione?.attivo === id && this.sessione.telecamere.tipo === 'abitacolo');
-    const daVicino = (!this.sessione || this.sessione.telecamere.tipo === 'foto') && [...this.elicotteri.values()].some((e) => e.radice.visible && camera.position.distanceTo(e.radice.position) < CONFIG.ombre.vicino);
-    this.cielo.segui(camera.position, centro, alto, daVicino);
+    this.cielo.segui(camera.position);
+    this.faiOmbre(alto, dt);
     this.terreno.aggiorna(camera);
     this.mare.aggiorna(camera, this.cielo.sole, this.cielo.direzione);
     this.campo.aggiorna(vento, ora);
@@ -428,6 +433,28 @@ export class Gioco {
     Funi.guarda(camera, this.motore.renderer.domElement.height);
     this.cortile?.aggiorna(camera);
     this.sessione?.operazioni.squadra?.guardataDa(camera);
+  }
+
+  /** Decide chi va nella mappa dedicata delle ombre: in volo l'elicottero attivo con corda e carico, in vetrina tutti e due. */
+  private faiOmbre(alto: number, dt: number): void {
+    const { camera } = this.motore;
+    const s = this.sessione;
+    const corpi: Corpo[] = [];
+    const dischi: DiscoOmbra[] = [];
+    for (const [id, e] of this.elicotteri) {
+      const suo = !s || id === s.attivo;
+      const portato = !!s?.operazioni.porta(id);
+      e.inStrato(suo || portato ? STRATI.elicottero : STRATI.mondo);
+      if (suo) corpi.push(e.corpo());
+      if (suo) dischi.push(...e.dischiOmbra());
+    }
+    const altro = s?.operazioni.corpo();
+    if (altro) corpi.push(altro);
+    const vicini = [...this.elicotteri.values()].filter((e) => e.radice.visible && e.radice.position.distanceTo(camera.position) < 160).flatMap((e) => e.contatti());
+    if (altro && altro.raggio > 1) vicini.push([...altro.centro.toArray(), altro.raggio * 0.7]);
+    premi(vicini);
+    const { x, z } = camera.position;
+    this.ombre.aggiorna(camera, this.cielo.direzione, corpi, dischi, alto, Math.max(0, this.rilievo.altezza(x, z)), dt);
   }
 
   avvia(): void {

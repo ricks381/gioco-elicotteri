@@ -615,15 +615,22 @@ export const CONFIG = {
   },
 
   ombre: {
-    /** Lato dell'immagine dell'ombra, in pixel. */
-    risoluzione: 4096,
-    /** Lato dell'area coperta dall'ombra, in metri. */
-    area: 190,
-    /** In vetrina e nelle foto, a meno di questi metri da un elicottero si copre un'area più piccola: ombre più nitide. */
-    vicino: 18,
-    areaVicina: 72,
-    /** Morbidezza del bordo. */
-    raggio: 1.6,
+    /** Lato delle tre immagini delle ombre, in puntini: elicottero con corda e carico, mondo vicino, mondo lontano. */
+    elicottero: 2048,
+    vicina: 2048,
+    larga: 2048,
+    /** Lato dell'area coperta dalle due mappe del mondo, in metri. */
+    areaVicina: 120,
+    areaLarga: 820,
+    /** Ogni quanti secondi si rifà comunque la mappa lontana, anche stando fermi. */
+    ogniLarga: 12,
+    /** Morbidezza del bordo delle ombre del mondo, in puntini. */
+    bordo: 1.5,
+    /** Quanto si allarga il bordo, in metri, per ogni metro tra l'elicottero e la sua ombra: il sole è largo mezzo grado. */
+    sfuma: 0.0093,
+    /** Quanta luce tolgono le pale in rotazione rispetto a quella vera, e quanto si intuisce ogni pala. */
+    disco: 3,
+    sfarfallio: 0.7,
   },
 
   piazzale: {

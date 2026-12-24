@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, cameraPosition, cross, float, Fn, int, mix, normalLocal, normalMap, normalWorldGeometry, positionGeometry, positionLocal, positionWorld, property, select, smoothstep, texture, uniform, uniformArray, uv, vec2, vec3 } from 'three/tsl';
 import { CONFIG } from '../config';
+import { contatto } from '../fx/contatto';
 import { LISCE } from './cantiere';
 import { luceFaro } from './faro';
 import { STRATI, type Superfici } from './superfici';
@@ -88,6 +89,7 @@ export class Muratura {
       return select(vetro, vec3(0.012, 0.016, 0.018), pieno);
     })();
     m.roughnessNode = ruvido;
+    m.aoNode = contatto();
     m.metalnessNode = metallo;
     m.emissiveNode = accesa;
     const z = float(1).sub(pende.dot(pende)).max(0.05).sqrt();

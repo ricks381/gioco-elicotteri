@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { atan, color, cos, float, fract, max, mix, positionLocal, positionViewDirection, pow, sin, smoothstep, transformNormalToView, uniform, varying, vec3 } from 'three/tsl';
 import { CONFIG } from '../config';
 import { gradino, limita } from '../physics/numeri';
+import type { DiscoOmbra } from '../fx/ombre';
 import { allinea, fase as avanti, piegaPala } from './impianti';
 
 /** Assetto del disco di un rotore, come lo calcola la fisica. */
@@ -31,9 +32,6 @@ const SU = new THREE.Vector3(0, 1, 0);
 /** Il rotore di coda gira attorno all'asse X. */
 const DI_FIANCO = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.PI / 2);
 
-/** Materiale che non si vede ma fa ombra: sostituisce le pale quando girano veloci. */
-const FANTASMA = new THREE.MeshStandardNodeMaterial({ colorWrite: false, depthWrite: false });
-
 /** Un rotore visto dagli occhi: pale ferme e pendenti, poi tese, poi disco sfocato. */
 export class RotoreVisivo {
   private readonly disco: THREE.Mesh;
@@ -42,8 +40,8 @@ export class RotoreVisivo {
   private readonly pieno = uniform(0);
   private readonly cono = uniform(0);
   private readonly quanto = uniform(0);
-  private readonly mesh: { mesh: THREE.Mesh; materiale: THREE.Material | THREE.Material[] }[] = [];
-  private fantasma = false;
+  /** A regime le pale vere non si disegnano: c'è solo il disco, che ha anche la sua ombra (vedi `ombra`). */
+  private soloDisco = false;
   private nascosto = false;
 
   constructor(
@@ -51,7 +49,7 @@ export class RotoreVisivo {
     private readonly riposo: THREE.Quaternion,
     private readonly pale: Pala[],
     private readonly raggio: number,
-    corda: number,
+    private readonly corda: number,
     private readonly giriMinuto: number,
     /** 1 = antiorario visto dall'alto (o dal lato destro per il rotore di coda). */
     private readonly senso: 1 | -1,
@@ -60,7 +58,6 @@ export class RotoreVisivo {
     private readonly battimento = 0,
     private readonly piatto: Piatto | null = null,
   ) {
-    for (const p of pale) p.nodo.traverse((o) => o instanceof THREE.Mesh && this.mesh.push({ mesh: o, materiale: o.material }));
     this.disco = new THREE.Mesh(new THREE.RingGeometry(raggio * 0.1, raggio, 96, 8).rotateX(-Math.PI / 2), this.materiale(corda));
     this.disco.renderOrder = 5;
     this.disco.visible = false;
@@ -123,7 +120,7 @@ export class RotoreVisivo {
 
   nascondi(si: boolean): void {
     this.nascosto = si;
-    for (const p of this.pale) p.nodo.visible = !si;
+    this.mostraPale();
     if (si) this.disco.visible = false;
   }
 
@@ -161,10 +158,32 @@ export class RotoreVisivo {
     t.nodo.quaternion.setFromUnitVectors(SU, new THREE.Vector3(-x, 1, -z).normalize()).multiply(t.riposo);
   }
 
-  private aspetto(fantasma: boolean): void {
-    if (fantasma === this.fantasma) return;
-    this.fantasma = fantasma;
-    for (const { mesh, materiale } of this.mesh) mesh.material = fantasma ? FANTASMA : materiale;
+  private aspetto(soloDisco: boolean): void {
+    if (soloDisco === this.soloDisco) return;
+    this.soloDisco = soloDisco;
+    this.mostraPale();
+  }
+
+  private mostraPale(): void {
+    for (const p of this.pale) p.nodo.visible = !this.nascosto && !this.soloDisco;
+  }
+
+  /** L'ombra del disco, o niente se il rotore è fermo. Da chiamare con le posizioni nel mondo già aggiornate. */
+  ombra(): DiscoOmbra | null {
+    if (!this.disco.visible) return null;
+    const m = this.disco.matrixWorld;
+    const f = this.fase.value;
+    const prima = new THREE.Vector3(Math.sin(f), 0, Math.cos(f)).transformDirection(m);
+    return {
+      centro: new THREE.Vector3().setFromMatrixPosition(m),
+      normale: new THREE.Vector3().setFromMatrixColumn(m, 1).normalize(),
+      raggio: this.raggio,
+      pale: this.pale.length,
+      corda: this.corda,
+      quanto: this.quanto.value,
+      fase: Math.atan2(prima.x, prima.z),
+      piano: !this.coda,
+    };
   }
 
   /** `fase` = angolo percorso; `giri` = 1 a regime; `piega` = 0 aperto, 1 ripiegato (solo da fermo). */

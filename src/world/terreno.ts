@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, cameraPosition, clamp, dFdx, dFdy, distance, float, Fn, If, int, ivec2, max, mix, normalize, positionLocal, positionWorld, property, smoothstep, texture, textureLoad, transformNormalToView, uniform, varying, vec2, vec3 } from 'three/tsl';
 import { CONFIG } from '../config';
+import { contatto } from '../fx/contatto';
 import { limita } from '../physics/numeri';
 import type { MondoAperto } from './genera';
 import { luceFaro } from './faro';
@@ -302,6 +303,7 @@ export class Terreno {
     })();
     m.emissiveNode = tintaFinita.mul(luceFaro(positionWorld));
     m.normalNode = transformNormalToView(normaleFinita);
+    m.aoNode = contatto();
     m.roughnessNode = ruvidoFinito;
   }
 

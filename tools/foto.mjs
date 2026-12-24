@@ -41,11 +41,14 @@ const SCENE = {
   volo_cinematica: { volo: ['seahawk', { x: -200, z: 330, altezza: 30, prua: 300 }], inquadra: 'cinematica', manovre: [[{ avanti: 0.8 }, 900]] },
   volo_collina: { volo: ['seahawk', { x: 3300, z: 2950, altezza: 9, prua: 30, mappa: true }], manovre: [[{}, 480]] },
   volo_alto: { volo: ['seahawk', { x: 300, z: 700, altezza: 380, prua: 330 }], manovre: [[{ avanti: 0.5 }, 600]] },
-  // scene di controllo A-H di PROMPT.md (la E, le ombre sulle dune, è della Fase 6; la F sono volo_abitacolo e volo_abitacolo_ch47)
+  // scene di controllo A-H di PROMPT.md (la E sono controllo_e2, e20, e100: ombre sulle dune a tre altezze; la F sono volo_abitacolo e volo_abitacolo_ch47)
   controllo_a: { ora: 18.5, volo: ['ch47', { x: 3360, z: 3120, altezza: 5, prua: 20, mappa: true }], hovering: true, manovre: [[{}, 480]], da: 'eli', vicino: [[-21, -1.5, -9], [0, 0.4, 0]] },
   controllo_b: { volo: ['seahawk', { x: -2800, z: -400, prua: 90, mappa: true }], manovre: [[{}, 60]], da: 'eli', vicino: [[5.5, -0.4, 5.2], [0, -0.3, 0]] },
   controllo_c: { volo: ['ch47', { x: -450, z: 880, altezza: 60, prua: 330, mappa: true }], hovering: true, corda: { appendi: 'container', cala: 14 }, manovre: [[{}, 360]], da: 'eli', vicino: [[24, 26, 24], [0, -8, 0]] },
   controllo_d: { ora: 17.9, volo: ['seahawk', { x: -1500, z: 300, altezza: 4, prua: 350, mappa: true }], hovering: true, manovre: [[{}, 480]], da: 'eli', vicino: [[14, 0.8, -4], [0, 0.2, 0]] },
+  controllo_e2: { ora: 16.5, volo: ['seahawk', { x: 3360, z: 3120, altezza: 2, prua: 60, mappa: true }], hovering: true, manovre: [[{}, 360]], da: 'eli', vicino: [[-13, 9, 15], [-3, -2, 0]] },
+  controllo_e20: { ora: 16.5, volo: ['seahawk', { x: 3360, z: 3120, altezza: 20, prua: 60, mappa: true }], hovering: true, manovre: [[{}, 360]], da: 'eli', vicino: [[-10, 16, 34], [16, -20, 0]] },
+  controllo_e100: { ora: 16.5, volo: ['seahawk', { x: 3360, z: 3120, altezza: 100, prua: 60, mappa: true }], hovering: true, manovre: [[{}, 360]], da: 'eli', vicino: [[-20, 30, 60], [60, -100, 0]] },
   controllo_g: { ora: 9, volo: ['seahawk', { x: 2280, z: -1360, altezza: 70, prua: 45, mappa: true }], manovre: [[{ avanti: 0.3 }, 480]] },
   controllo_h: { ora: 19.4, volo: ['ch47', { x: 60, z: 330, altezza: 40, prua: 20 }], hovering: true, manovre: [[{}, 480]] },
   // corda e carichi: `corda` come in __sim.corda, `vicino` = telecamera e punto guardato rispetto al gancio (o all'elicottero, con `da: 'eli'`)

@@ -54,7 +54,8 @@ export class Ruota {
   punta({ x, y }: Coppia): boolean {
     if (Math.hypot(x, y) < CONFIG.controller.ruota.soglia) return false;
     const giro = Math.atan2(x, y);
-    this.ago.style.transform = `rotate(${giro.toFixed(3)}rad)`;
+    // segue il bordo ovale del mozzo, così non tocca il testo
+    this.ago.style.transform = `translate(${(Math.sin(giro) * 146).toFixed(1)}px, ${(-Math.cos(giro) * 70).toFixed(1)}px) rotate(${giro.toFixed(3)}rad)`;
     const n = this.voci.length;
     const v = this.voci[((Math.round((giro / (2 * Math.PI)) * n) % n) + n) % n]!;
     if (v === this.scelta) return false;

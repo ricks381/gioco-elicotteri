@@ -464,7 +464,7 @@ a.scelto { border-radius: 6px; }
 .mozzo > span { font-size: 16px; color: var(--tenue); text-wrap: balance; }
 .mozzo > span.no { color: var(--segnale); }
 .mozzo .lancetta { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
-.mozzo .lancetta::before { content: ''; position: absolute; left: -9px; top: -104px; border: 9px solid transparent; border-bottom: 13px solid var(--segnale); border-top: 0; }
+.mozzo .lancetta::before { content: ''; position: absolute; left: -9px; top: -7px; border: 9px solid transparent; border-bottom: 13px solid var(--segnale); border-top: 0; }
 
 /* dietro la ruota resta solo il mondo */
 .volo:has(> .ruota-azioni:not([hidden])) > :not(.ruota-azioni, .tocco) { opacity: 0; }

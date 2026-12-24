@@ -1,5 +1,6 @@
 import type { Gioco } from '../core/gioco';
 import { AZIONI } from '../input/azioni';
+import { Fuoco, type Motivo } from '../input/fuoco';
 import type { Ingressi } from '../input/ingressi';
 import { avviso } from './avviso';
 import { avviaGuidata } from './guidata';
@@ -15,6 +16,7 @@ export class Regia {
   private volo: InterfacciaVolo | null = null;
   private readonly navigazione: Navigazione;
   private readonly dita = new Set<number>();
+  private readonly fuoco: Fuoco;
   /** Ultima volta che il gioco ha chiesto i comandi. */
   private ultimo = 0;
   private visto = false;
@@ -76,8 +78,26 @@ export class Regia {
       ingressi.dita = 0;
       ingressi.interrompi();
     };
-    addEventListener('blur', via);
-    document.addEventListener('visibilitychange', via);
+    const interruzione = (m: Motivo) => {
+      via();
+      this.gioco?.alleInterruzioni?.(m);
+    };
+    let togliFocus: (() => void) | null = null;
+    this.fuoco = new Fuoco(() => {
+      const testo = `iPadOS si è preso il controller${ingressi.premuti && ` (${ingressi.premuti})`}`;
+      interruzione({ testo, rubato: true });
+      // nei menu e nelle foto non c'è la pausa a spiegarlo
+      if (!document.querySelector('.pausa .nota')) togliFocus = avviso(['iPadOS si è preso il controller: tocca lo schermo per continuare'], 15);
+    });
+    addEventListener('focus', () => togliFocus?.());
+    addEventListener('blur', () => {
+      if (!document.hidden && ingressi.inUso) this.fuoco.perso();
+      else interruzione({ testo: 'un’altra app o un pannello di iPadOS' });
+    });
+    document.addEventListener('visibilitychange', () => {
+      this.fuoco.lascia();
+      via();
+    });
     // il gioco non è ancora partito, o si è rotto: il controller si legge lo stesso
     ingressi.riserva(() => !this.gioco || (!this.gioco.inPausa && performance.now() - this.ultimo > 300), (dt) => this.passo(dt));
   }
@@ -93,6 +113,7 @@ export class Regia {
 
   private passo(dt: number): void {
     const c = this.ingressi;
+    this.fuoco.passo(dt);
     c.passo(dt);
     this.navigazione.passo(dt);
     this.volo?.segui(dt);

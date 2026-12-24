@@ -1,5 +1,6 @@
 import { CONFIG } from '../config';
 import { quanteFoto } from '../core/album';
+import { daHome } from '../core/dispositivo';
 import { erroreGrave, registraErrore } from '../core/errori';
 import type { Gioco } from '../core/gioco';
 import type { Avviso, Sessione } from '../core/sessione';
@@ -7,6 +8,7 @@ import type { Telecamera } from '../core/telecamere';
 import { Veglia } from '../core/veglia';
 import { AZIONI, esiste, type IdAzione } from '../input/azioni';
 import { curva, curvaCoppia } from '../input/curve';
+import type { Motivo } from '../input/fuoco';
 import type { Fonte, Ingressi } from '../input/ingressi';
 import { Pilota } from '../input/pilota';
 import { dove, RUOTA } from '../input/schemi';
@@ -29,6 +31,8 @@ import { colpisci, ronza, suona } from './suoni';
 import type { IdElicottero } from '../vehicles/dati';
 
 const NOMI: Record<Telecamera, string> = { esterna: 'Esterna', abitacolo: 'Abitacolo', gancio: 'Gancio', portellone: 'Portellone', cinematica: 'Cinematica', foto: 'Foto' };
+
+const IN_VERTICALE: Motivo = { testo: 'iPad in verticale' };
 
 /** Pulsante da usare in volo: risponde appena il dito tocca, anche mentre altre dita tengono le leve (in Safari "click" allora non arriva). */
 function tastoVolo(contenuto: string | Node, nome: string, classe: string, tocco: () => void, azione?: IdAzione): HTMLButtonElement {
@@ -113,7 +117,7 @@ export class InterfacciaVolo {
       inquadra: (t) => this.inquadra(t),
       pausa: () => this.mettiInPausa(),
       comandi: () => {
-        this.mettiInPausa(true);
+        this.mettiInPausa(null, true);
         mostraComandi(this.ingressi);
       },
       cambiate: () => this.cambiate(),
@@ -154,8 +158,8 @@ export class InterfacciaVolo {
     };
     ingressi.alCambio.add((f) => this.cambiaMezzo(f));
     addEventListener('resize', () => this.disponi());
-    matchMedia('(orientation: portrait)').addEventListener('change', (e) => e.matches && this.interrotto());
-    gioco.alleInterruzioni = () => this.interrotto();
+    matchMedia('(orientation: portrait)').addEventListener('change', (e) => e.matches && this.interrotto(IN_VERTICALE));
+    gioco.alleInterruzioni = (m) => this.interrotto(m);
     this.disponi();
   }
 
@@ -198,7 +202,7 @@ export class InterfacciaVolo {
       this.gioco.dopoIlDisegno = (dt) => this.aggiorna(dt);
       this.disponi();
       this.aggiorna(0);
-      if (this.verticale()) this.interrotto();
+      if (this.verticale()) this.interrotto(IN_VERTICALE);
     } catch (e) {
       erroreGrave('Il volo non può cominciare', e);
     } finally {
@@ -257,7 +261,16 @@ export class InterfacciaVolo {
     if (a === 'ruota') return da === 'tastiera' ? this.apri('pannello') : undefined;
     if (a === 'zoom') return;
     this.chiudiMenu();
+    if (a === 'pausa') return this.mettiInPausa(this.perchePausa(da));
     this.azioni.fai(a);
+  }
+
+  /** Una pausa chiesta davvero non va spiegata; una arrivata mentre si premeva altro sì. */
+  private perchePausa(da: Fonte): Motivo | null {
+    const { premuti, collegato, schema } = this.ingressi;
+    if (da === 'tastiera') return collegato ? { testo: 'tasto Esc o P di una tastiera' } : null;
+    const suo = dove(schema.tasti, 'pausa')?.tasto;
+    return premuti.split(', ').every((t) => !t || t.startsWith(`${suo} `)) ? null : { testo: 'azione Pausa dal controller' };
   }
 
   scattaFoto(a: IdAzione): void {
@@ -602,17 +615,19 @@ export class InterfacciaVolo {
   }
 
   /** Notifica, cambio di app, iPad girato in verticale: comandi a zero e gioco in pausa. */
-  private interrotto(): void {
+  private interrotto(m: Motivo): void {
     const s = this.gioco.sessione;
     if (!s) return this.ingressi.interrompi();
     this.fermaTutto(s);
-    if (s.telecamere.tipo !== 'foto') this.mettiInPausa(true);
+    if (s.telecamere.tipo !== 'foto') this.mettiInPausa(m, true);
   }
 
-  private mettiInPausa(silenzio = false): void {
+  /** `motivo` = perché, se non è stato un dito sul pulsante: si legge in fondo, così uno screenshot basta a capire una pausa inattesa. */
+  private mettiInPausa(motivo: Motivo | null = null, silenzio = false): void {
     const s = this.gioco.sessione;
     if (this.pausa || !s) return;
     if (!silenzio) suona('tocco');
+    const { premuti } = this.ingressi;
     this.fermaTutto(s);
     this.gioco.congelato = true;
     const riprendi = tasto('Riprendi', 'primario', () => this.togliPausa());
@@ -623,6 +638,21 @@ export class InterfacciaVolo {
     const foto = tasto('Le mie foto', '', () => void mostraAlbum());
     foto.hidden = true;
     void quanteFoto().then((n) => (foto.hidden = n === 0), () => {});
+    const perche: HTMLElement[] = [];
+    if (motivo?.rubato) {
+      perche.push(el('p', 'nota', `iPadOS si è preso il controller${premuti && ` mentre premevi ${premuti.replace(/ [\d,]+/g, '')}`}. Tocca Riprendi per continuare.`));
+      // via d'uscita se succede sempre: le levette non danno questo problema
+      const { schema } = this.ingressi;
+      const suGrilletti = ['sali', 'scendi'].some((a) => ['LT', 'RT'].includes(dove(schema.tasti, a as IdAzione)?.tasto ?? ''));
+      if (suGrilletti) {
+        perche.push(tasto('Sali con la levetta sinistra', '', () => {
+          this.ingressi.scelte.schema = 'simulatore';
+          this.ingressi.cambiate();
+          this.togliPausa();
+          this.avvisa({ testo: 'Schema Simulatore: a sinistra sali e ruoti, a destra inclini. Si cambia nelle impostazioni', tono: 'normale', dura: 7 });
+        }));
+      }
+    }
     this.pausa = el(
       'section',
       'pausa',
@@ -630,7 +660,9 @@ export class InterfacciaVolo {
         'div',
         '',
         el('h1', '', 'In pausa'),
+        ...perche.slice(0, 1),
         riprendi,
+        ...perche.slice(1),
         tasto('Riparti dalla base', '', () => {
           this.togliPausa();
           this.azioni.fai('riparti');
@@ -639,6 +671,7 @@ export class InterfacciaVolo {
         comandi,
         foto,
         tasto('Torna al menu', '', () => this.esci()),
+        ...(motivo ? [el('p', 'motivo', `Fermato da: ${motivo.testo}${premuti && !motivo.rubato ? ` · premuti ${premuti}` : ''} · ${daHome() ? 'dalla Home' : 'dal browser'}`)] : []),
       ),
     );
     document.body.append(this.pausa);

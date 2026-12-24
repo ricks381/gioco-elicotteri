@@ -7,9 +7,10 @@ const TASTI_DOPPI = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter',
  * Finché si usa il controller questi doppioni si fermano; un gesto fatto davvero con le dita o con la tastiera funziona come sempre.
  */
 export function proteggiDaSafari(ingressi: Ingressi): void {
+  // basta l'inizio della corsa: un grilletto premuto piano non conta ancora come `pressed`
   const premutoAdesso = () => {
     try {
-      return [...(navigator.getGamepads?.() ?? [])].some((g) => g?.connected && g.buttons.some((b) => b.pressed));
+      return [...(navigator.getGamepads?.() ?? [])].some((g) => g?.connected && g.buttons.some((b) => b.pressed || b.value > 0.1));
     } catch {
       return false;
     }

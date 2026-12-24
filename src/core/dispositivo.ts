@@ -19,15 +19,17 @@ export function riconosci(ua: string, tocchi: number): { dispositivo: string; si
   return { dispositivo: /Android/.test(ua) ? 'Android' : 'Computer', sistema: /(?:Chrome|Firefox|Version)\/[\d.]+/.exec(ua)?.[0] ?? '' };
 }
 
+/** Aperto dall'icona nella schermata Home: niente barre di Safari attorno. */
+export const daHome = (): boolean => matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+
 const mega = (b: number) => `${Math.round(b / 1048576).toLocaleString('it-IT')} MB`;
 
 export async function leggiCapacita(m: Motore): Promise<Capacita> {
   const { dispositivo, sistema } = riconosci(navigator.userAgent, navigator.maxTouchPoints);
-  const daHome = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
   const base = {
     dispositivo,
     sistema,
-    schermata: `${screen.width} × ${screen.height} punti, densità ${devicePixelRatio}${daHome ? ', aperto da Home' : ''}`,
+    schermata: `${screen.width} × ${screen.height} punti, densità ${devicePixelRatio}${daHome() ? ', aperto da Home' : ''}`,
   };
   // i limiti veri sono quelli della scheda: il dispositivo creato da Three.js dichiara solo i minimi garantiti
   const d = m.webgpu ? await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }) : null;

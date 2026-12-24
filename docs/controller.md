@@ -143,8 +143,19 @@ Fatto il 24 dicembre 2026, tra la Fase 4 e la Fase 5.
 - **Foto**: col controller vanno in "Le mie foto", nel menu e nella pausa. Si condividono poi con un tocco, perché Safari lo pretende. Con le dita resta tutto come prima.
 - **Controller a riposo male**: se una levetta sta ferma fuori posto oltre la zona morta, si alza la zona morta nelle Impostazioni. La pagina di prova mostra di quanto.
 - **"Indietro" di Safari**: una pagina di guardia nella cronologia assorbe il comando, se B dovesse provocarlo.
+- **iPadOS che si prende il controller** (`src/input/fuoco.ts`): vedi sotto.
 - **Link nei crediti**: Safari può rifiutare di aprirli dal controller. In quel caso il gioco scrive l'indirizzo e chiede un tocco.
+
+## Il focus: perché RT e LT mettevano in pausa
+
+Segnalato dall'utente il 24 dicembre 2026: "quando utilizzo RT e LT il gioco va in pausa e non sale".
+
+- **Cosa si sa di certo**: nel gioco nessuna strada porta dai grilletti alla pausa. Restano solo gli eventi che arrivano da fuori. Nel codice di WebKit, quando la pagina non è più quella che riceve i tasti arriva `blur` e da quel momento Safari non le passa più nulla del controller. Il gioco trattava ogni `blur` come una notifica: pausa e tasti bloccati. Imitando questo comportamento il difetto si riproduce uguale.
+- **Cosa è un'ipotesi**: che sull'iPad a spostare il focus siano proprio RT e LT. Da iPadOS 26 il sistema usa il controller anche per i suoi pulsanti, e altri giocatori segnalano lo stesso difetto con B. Dal cloud non si può vedere.
+- **Cosa fa ora il gioco**: con il controller in mano un `blur` non è subito una pausa. Si richiede il focus ogni 0,1 s (`CONFIG.controller.fuoco`) e intanto si continua a volare. Se torna, nessuno se ne accorge. Se dopo mezzo secondo non è tornato il controller è muto davvero: pausa, spiegazione, e il pulsante "Sali con la levetta sinistra" (schema Simulatore), che non usa i grilletti per volare. Un tocco sulla pagina ridà sempre il focus.
+- **Per capire una pausa inattesa**: in fondo alla schermata di pausa c'è "Fermato da: …" con i tasti premuti e se il gioco è aperto dal browser o dalla Home. La pagina di prova conta le volte in cui il controller è stato tolto, e con quale tasto.
+- **Prova**: `node tools/controller.mjs cartella focus`.
 
 ## Cosa si può sapere solo sull'iPad vero
 
-Nel cloud non c'è Safari né un controller. Sono da confermare: nome e disposizione del controller Xbox, audio senza toccare lo schermo, schermo che resta acceso, B e croce senza effetti di Safari, sensazione delle curve.
+Nel cloud non c'è Safari né un controller. Sono da confermare: nome e disposizione del controller Xbox, audio senza toccare lo schermo, schermo che resta acceso, B e croce senza effetti di Safari, se Safari ridà il focus quando la pagina lo chiede (`window.focus()`), sensazione delle curve.

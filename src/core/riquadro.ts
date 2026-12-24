@@ -17,6 +17,8 @@ export interface Zona {
 export class Riquadro {
   /** Dove mostrarlo; null = spento. Lo decide l'interfaccia. */
   zona: Zona | null = null;
+  /** Ciò che qui non si vede o non serve (erba vista di taglio, orizzonte, gabbiani…): si salta, vale 200.000 triangoli. */
+  superflui: THREE.Object3D[] = [];
   readonly camera = new THREE.PerspectiveCamera(45, 4 / 3, CONFIG.disegno.vicino, 3000);
   /**
    * Deve avere le stesse caratteristiche dell'immagine grande, spazio colore compreso: se ne cambia anche una sola,
@@ -82,7 +84,10 @@ export class Riquadro {
       for (const s of luci) s.shadow.autoUpdate = false;
       const prima = renderer.getRenderTarget();
       renderer.setRenderTarget(this.immagine);
+      const tolti = this.superflui.filter((o) => o.visible);
+      for (const o of tolti) o.visible = false;
       renderer.render(scena, this.camera);
+      for (const o of tolti) o.visible = true;
       renderer.setRenderTarget(prima);
       for (const s of luci) s.shadow.autoUpdate = true;
       this.pronta = true;

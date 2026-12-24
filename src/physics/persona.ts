@@ -78,12 +78,26 @@ export class Persona implements Agganciabile {
     this.corpo.wakeUp();
   }
 
+  /** In acqua resta a galla con la testa fuori. */
+  private nuota(): void {
+    const p = this.corpo.translation();
+    const livello = this.mondo.acqua?.(p.x, p.z) ?? null;
+    const sotto = livello === null ? 0 : livello - p.y;
+    this.inAcqua = sotto > 0.4;
+    if (sotto <= 0) return;
+    const v = this.corpo.linvel();
+    const m = this.massa;
+    this.forza.add(new Vector3(-v.x * m * 0.8, m * 9.81 * Math.min(1.25, sotto / 1.35) - v.y * m * 2.5, -v.z * m * 0.8));
+  }
+  inAcqua = false;
+
   /** `verso` = prua a cui l'addetto la fa voltare quando è quasi arrivata; altrimenti gira piano da sola. */
   passo(dt: number, verso: number | null): void {
     this.prima = this.adesso;
     const c = this.corpo;
     if (!c.isEnabled()) return;
-    if (!this.corda && c.isSleeping()) return;
+    if (!this.corda && c.isSleeping() && !this.inAcqua) return;
+    this.nuota();
     const volo = this.corda?.volo;
     if (volo) {
       this.tempo += dt;

@@ -13,7 +13,7 @@ const LEGGERI = [
 ];
 
 /** Compressore di texture (binari del progetto Basis Universal, licenza Apache 2.0): si scarica una volta nella cartella di lavoro. */
-function compressore(lavoro) {
+export function compressore(lavoro) {
   const dove = `${lavoro}/strumenti`;
   const file = `${dove}/node_modules/basisu/bin/linux/x64/basisu`;
   if (!existsSync(file)) {
@@ -80,7 +80,7 @@ export async function finitura(doc, lavoro, texture, { magro = 0, leggere = [], 
   const fatte = new Map();
   const immagine = (tipo, nome, perdita) => {
     if (!nome) return null;
-    if (!fatte.has(nome)) fatte.set(nome, doc.createTexture(nome).setMimeType('image/ktx2').setImage(new Uint8Array(ktx2(basisu, `${lavoro}/${nome}.png`, tipo === 'colore', perdita, leggere.includes(tipo)))));
+    if (!fatte.has(nome)) fatte.set(nome, doc.createTexture(nome).setMimeType('image/ktx2').setImage(new Uint8Array(ktx2(basisu, `${lavoro}/${nome}.png`, tipo === 'colore', perdita, leggere.some((l) => l === tipo || l === nome)))));
     return fatte.get(nome);
   };
   for (const m of doc.getRoot().listMaterials()) {

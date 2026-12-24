@@ -2,8 +2,11 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three/webgpu';
 import { CONFIG } from '../config';
 import type { Agganciabile } from '../physics/carico';
-import { MondoFisico } from '../physics/mondo';
+import type { Comandi } from '../physics/controllo';
+import type { Onde } from '../physics/onde';
+import { MondoFisico, type Ostacolo } from '../physics/mondo';
 import { gradino, limita } from '../physics/numeri';
+import { soffioATerra } from '../physics/soffio';
 import { Volo, type Evento, type Partenza } from '../physics/volo';
 import type { IdElicottero } from '../vehicles/dati';
 import type { Elicottero } from '../vehicles/elicottero';
@@ -11,7 +14,9 @@ import type { Cortile } from '../loads/cortile';
 import { Operazioni, type EventoCarico } from '../loads/operazioni';
 import { Sagoma } from '../loads/sagoma';
 import type { EventoSoccorso } from '../loads/soccorso';
-import type { Campo } from '../world/campo';
+import type { Visitatore } from '../world/costruzioni';
+import { FARO } from '../world/faro';
+import { BASE, LUOGHI, postoElicottero, type Luogo } from '../world/luoghi';
 import type { Rilievo } from '../world/rilievo';
 import type { Impostazioni } from './impostazioni';
 import type { Motore } from './motore';
@@ -37,9 +42,15 @@ export class Sessione {
   alEvento: (e: Evento | EventoCarico) => void = () => {};
   /** Da 0 a 1: quanto coprire lo schermo durante la ripartenza. */
   buio = 0;
+  /** Dove si vuole andare, scelto sulla mappa. */
+  destinazione: { x: number; z: number; nome: string } | null = null;
+  /** Da dove si è partiti l'ultima volta, se non dal piazzale di casa: lì si torna dopo un incidente. */
+  private partenza: Partenza | null = null;
   private detriti: Detrito[] = [];
   private dopoIncidente: number | null = null;
   private avvisatoLimite = 0;
+  /** Fuori dai confini i comandi li tiene il gioco. */
+  private mano = false;
   private fermo = 0;
 
   private constructor(
@@ -47,13 +58,15 @@ export class Sessione {
     private readonly motore: Motore,
     private readonly elicotteri: ReadonlyMap<IdElicottero, Elicottero>,
     readonly rilievo: Rilievo,
-    campo: Campo,
+    ostacoli: readonly Ostacolo[],
     cortile: Cortile,
     private readonly impostazioni: Impostazioni,
     seme: number,
   ) {
-    for (const o of campo.ostacoli) mondo.aggiungi(o);
-    this.telecamere = new Telecamere(motore, rilievo, mondo);
+    for (const o of ostacoli) mondo.aggiungi(o);
+    // da qui i raggi trovano piazzale e moli: serve a posare elicotteri e oggetti alla quota giusta
+    mondo.aggiorna();
+    this.telecamere = new Telecamere(motore, mondo);
     this.voli = new Map([...elicotteri.keys()].map((id) => [id, new Volo(mondo, id, seme)]));
     this.operazioni = new Operazioni(mondo, this.voli, cortile);
     this.operazioni.alEvento = (e) => this.evento(e);
@@ -67,8 +80,13 @@ export class Sessione {
     this.applicaImpostazioni();
   }
 
-  static async crea(motore: Motore, elicotteri: ReadonlyMap<IdElicottero, Elicottero>, rilievo: Rilievo, campo: Campo, cortile: Cortile, impostazioni: Impostazioni, seme: number): Promise<Sessione> {
-    return new Sessione(await MondoFisico.crea(rilievo), motore, elicotteri, rilievo, campo, cortile, impostazioni, seme);
+  static async crea(motore: Motore, elicotteri: ReadonlyMap<IdElicottero, Elicottero>, rilievo: Rilievo, ostacoli: readonly Ostacolo[], cortile: Cortile, impostazioni: Impostazioni, seme: number, onde: Onde): Promise<Sessione> {
+    const mondo = await MondoFisico.crea(rilievo, BASE);
+    mondo.acqua = (x, z) => {
+      const fondo = -rilievo.altezza(x, z);
+      return fondo < -onde.massima ? null : onde.altezza(x, z, fondo);
+    };
+    return new Sessione(mondo, motore, elicotteri, rilievo, ostacoli, cortile, impostazioni, seme);
   }
 
   get volo(): Volo {
@@ -82,9 +100,9 @@ export class Sessione {
   /** Rimette un elicottero al suo posto sul piazzale, parcheggiato. */
   private posto(id: IdElicottero): void {
     const v = this.voli.get(id)!;
-    const x = id === 'seahawk' ? CONFIG.vetrina.postoSeahawk : CONFIG.vetrina.postoChinook;
-    this.operazioni.libera(x, 0, 12);
-    v.riparti({ x, z: 0 });
+    const { x, z } = postoElicottero(id);
+    this.operazioni.libera(x, z, 12);
+    v.riparti({ x, z });
     v.parcheggia(true);
   }
 
@@ -93,6 +111,8 @@ export class Sessione {
     const i = this.impostazioni;
     for (const v of this.voli.values()) {
       v.vento.velocita = CONFIG.vento.scelte[i.vento];
+      v.vento.scossoni = i.modalita === 'assistita' ? CONFIG.vento.isolotto.assistita : 1;
+      v.vento.faro = { x: FARO.x, z: FARO.z, base: FARO.base, alto: 26 };
       v.consumaCarburante = i.carburante;
       v.motore.durataAvvio = i.avvioRapido ? CONFIG.volo.avvioRapido : CONFIG.volo.avvioCompleto;
     }
@@ -130,7 +150,23 @@ export class Sessione {
 
   /** Riporta tutti alla base. */
   allaBase(): void {
+    this.partenza = null;
     this.inizia(this.attivo);
+  }
+
+  /** Comincia da terra in un luogo della mappa. */
+  partiDa(l: Luogo): void {
+    this.partenza = l.parti && l.parti !== 'casa' ? l.parti : null;
+    if (this.partenza) this.operazioni.libera(this.partenza.x, this.partenza.z, 14);
+    this.inizia(this.attivo, this.partenza ?? undefined);
+  }
+
+  private controllaArrivo(): void {
+    const d = this.destinazione;
+    const p = this.volo.adesso.posizione;
+    if (!d || Math.hypot(d.x - p.x, d.z - p.z) > CONFIG.mappa.arrivo) return;
+    this.avvisa({ testo: d.nome === 'Destinazione' ? 'Sei arrivato' : `Sei arrivato: ${d.nome}`, tono: 'bene' });
+    this.destinazione = null;
   }
 
   /** Passa all'altro elicottero: quello lasciato resta dov'è. */
@@ -173,15 +209,22 @@ export class Sessione {
     return !this.volo.distrutto && this.volo.controllo.posato && this.volo.letture.suolo < 0.5 && this.volo.letture.appoggio > 0.5;
   }
 
-  /** Fermo e posato sul cemento del campo di volo. */
+  /** Fermo e posato in una delle due basi: tutto l'aeroporto, o la piazzola dell'isolotto. */
   get sulPiazzale(): boolean {
     const p = this.volo.adesso.posizione;
-    return this.puoCambiare && Math.abs(p.x) < CONFIG.piazzale.lunghezza / 2 && Math.abs(p.z) < CONFIG.piazzale.larghezza / 2;
+    const { aeroporto: a, faro } = LUOGHI;
+    return this.puoCambiare && ((p.x > a.x0 && p.x < a.x1 && p.z > a.z0 && p.z < a.z1) || Math.hypot(p.x - faro.x, p.z - faro.z) < faro.raggio);
   }
 
   /** Fermo alla base da un po': il serbatoio si riempie da solo. */
   get rifornisce(): boolean {
     return this.sulPiazzale && this.fermo > 1.5 && this.volo.carburante < this.volo.carattere.carburante - 1;
+  }
+
+  /** Come lo vede chi sta a terra: auto, gabbiani, segnalatore. */
+  get visitatore(): Visitatore {
+    const v = this.volo;
+    return { p: this.elicottero.radice.position, prua: v.letture.prua, alto: v.letture.altezza, gira: v.giri > 0.25, soffio: (x, z) => soffioATerra(v, x, z), mondo: this.mondo };
   }
 
   private pulisci(): void {
@@ -194,22 +237,30 @@ export class Sessione {
     this.buio = 0;
     this.fermo = 0;
     this.avvisatoLimite = 0;
+    this.mano = false;
   }
 
   passo(dt: number): void {
     this.operazioni.prima(dt);
+    const suoi = this.guida();
     for (const [id, v] of this.voli) {
       const { impianti } = this.elicotteri.get(id)!;
       impianti.passo(dt);
       v.ripiegato(impianti.pieghe.t > 0.6);
       v.passo(dt);
     }
+    if (suoi) Object.assign(this.volo.comandi, suoi);
     this.mondo.passo();
     for (const v of this.voli.values()) v.dopo(dt);
     this.operazioni.dopo(dt);
     const v = this.volo;
     this.fermo = v.letture.suolo < 0.5 && v.letture.appoggio > 0.5 ? this.fermo + dt : 0;
     if (this.rifornisce) v.carburante = Math.min(v.carattere.carburante, v.carburante + CONFIG.volo.rifornimento * dt);
+    // in una base aggiustano anche il motore
+    if (this.sulPiazzale && this.fermo > 1.5 && v.motore.salute < 1) {
+      v.motore.salute = Math.min(1, v.motore.salute + CONFIG.volo.riparazione * dt);
+      if (v.motore.salute === 1) this.avvisa({ testo: 'Motore riparato', tono: 'bene' });
+    }
     for (const e of v.eventi.splice(0)) this.evento(e);
     for (const altro of this.voli.values()) {
       if (altro === v) continue;
@@ -217,13 +268,15 @@ export class Sessione {
       for (const e of altro.eventi.splice(0)) if (e.tipo === 'incidente') this.avvisa({ testo: `${altro.dati.nome} distrutto. Con Riparti dalla base torna intero`, tono: 'grave', dura: 6 });
     }
     this.confini(dt);
+    this.controllaArrivo();
+    if (v.bagnato > 0 && !v.distrutto && v.bagnato - dt <= 0.5 && v.bagnato > 0.5) this.avvisa({ testo: 'Sei in acqua: risali subito, la fusoliera si riempie', tono: 'grave', dura: 5 });
     if (this.dopoIncidente !== null) {
       this.dopoIncidente += dt;
       const { attesa, dissolvenza } = CONFIG.incidente;
       this.buio = gradino(this.dopoIncidente, attesa, attesa + dissolvenza);
       if (this.buio >= 1) {
         const buio = this.buio;
-        this.allaBase();
+        this.inizia(this.attivo, this.partenza ?? undefined);
         this.buio = buio;
       }
     } else if (this.buio > 0) this.buio = Math.max(0, this.buio - dt / CONFIG.incidente.dissolvenza);
@@ -237,7 +290,7 @@ export class Sessione {
       else this.avvisa({ testo: `Danni: hai toccato a ${kmh(e.velocita)} m/s. Il motore ha perso potenza`, tono: 'grave', dura: 5 });
       this.telecamere.scuoti(limita((e.velocita - 0.8) / 5, 0, 0.8));
     } else if (e.tipo === 'incidente') {
-      this.avvisa({ testo: e.causa === 'pale' ? 'Le pale hanno urtato un ostacolo' : 'Impatto troppo violento', tono: 'grave', dura: 4 });
+      this.avvisa({ testo: { pale: 'Le pale hanno urtato un ostacolo', schianto: 'Impatto troppo violento', acqua: 'Finito in acqua' }[e.causa], tono: 'grave', dura: 4 });
       this.telecamere.scuoti(1);
       this.dopoIncidente = 0;
       this.operazioni.sgancia();
@@ -295,19 +348,41 @@ export class Sessione {
     });
   }
 
-  /** La zona di prova finisce: prima un avviso, poi si torna alla base. */
+  /** Al bordo della mappa: prima un avviso, poi una mano invisibile gira l'elicottero e lo riporta piano verso il centro. */
   private confini(dt: number): void {
-    const p = this.volo.adesso.posizione;
+    const v = this.volo;
+    const p = v.adesso.posizione;
     const lontano = Math.max(Math.abs(p.x), Math.abs(p.z));
-    const mezzo = CONFIG.terreno.lato / 2;
-    if (lontano > mezzo - 200) {
-      this.avvisatoLimite -= dt;
-      if (this.avvisatoLimite <= 0) {
-        this.avvisa({ testo: 'La zona di prova finisce qui: torna verso il campo', tono: 'attenzione', dura: 4 });
-        this.avvisatoLimite = 6;
+    const { avviso, ritorno } = CONFIG.confini;
+    const manca = LUOGHI.lato / 2 - lontano;
+    this.avvisatoLimite = manca < avviso ? this.avvisatoLimite - dt : 0;
+    if (manca >= ritorno || this.dopoIncidente !== null) {
+      if (this.mano && manca > ritorno * 1.6) {
+        this.mano = false;
+        this.applicaImpostazioni();
       }
-      if (lontano > mezzo - 10 && this.dopoIncidente === null) this.dopoIncidente = CONFIG.incidente.attesa;
-    } else this.avvisatoLimite = 0;
+    } else if (!this.mano && !v.controllo.posato) {
+      this.mano = true;
+      this.avvisatoLimite = 0;
+    }
+    if (this.avvisatoLimite < 0 || (manca < avviso && this.avvisatoLimite === 0)) {
+      this.avvisa(this.mano ? { testo: 'Fine della mappa: ti riporto indietro', tono: 'attenzione', dura: 4 } : { testo: 'La mappa finisce qui vicino: torna indietro', tono: 'attenzione', dura: 4 });
+      this.avvisatoLimite = 6;
+    }
+  }
+
+  /** Comandi della mano invisibile: velocità verso il centro della mappa, muso che ci si gira. Restituisce quelli del pilota, da rimettere. */
+  private guida(): Comandi | null {
+    if (!this.mano) return null;
+    const v = this.volo;
+    const suoi = { ...v.comandi };
+    const p = v.adesso.posizione;
+    const verso = Math.atan2(-p.x, p.z);
+    const prua = v.letture.prua;
+    const scarto = Math.atan2(Math.sin(verso - prua), Math.cos(verso - prua));
+    v.controllo.modalita = 'assistita';
+    Object.assign(v.comandi, { avanti: 0.45 * Math.cos(scarto), destra: 0.45 * Math.sin(scarto), gira: limita(scarto, -0.5, 0.5), su: suoi.su });
+    return suoi;
   }
 
   /** Posizione interpolata tra gli ultimi due passi, animazioni e telecamera. */

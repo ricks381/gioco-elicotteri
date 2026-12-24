@@ -23,6 +23,7 @@ import { glifo } from './glifi';
 import { icona } from './icone';
 import { mostraImpostazioni } from './impostazioni';
 import { Leve, posto } from './leve';
+import { mostraMappa, type SchermoMappa } from './mappa';
 import { Ruota } from './ruota';
 import { Scritta } from './scritte';
 import { Segnali } from './segnali';
@@ -94,6 +95,7 @@ export class InterfacciaVolo {
   private pausaMuta = false;
   private scollegato: HTMLElement | null = null;
   private foto: SchermoFoto | null = null;
+  private mappa: SchermoMappa | null = null;
   private restaMessaggio = 0;
   private consiglio = this.leggiConsiglio();
   private primaDellaFoto: Telecamera = 'esterna';
@@ -122,6 +124,7 @@ export class InterfacciaVolo {
         this.mettiInPausa(null, true);
         mostraComandi(this.ingressi);
       },
+      mappa: () => this.apriMappa(),
       cambiate: () => this.cambiate(),
       ricollega: () => this.ricollega(),
       orientaFaro: () => this.orientaFaro(),
@@ -144,6 +147,7 @@ export class InterfacciaVolo {
         'angolo',
         tastoVolo(icona('pannello'), 'Motore ed elicottero', 'piccolo', () => this.apri('pannello'), 'ruota'),
         this.tastoLuci,
+        tastoVolo(icona('mappa'), 'Mappa', 'piccolo', () => this.azioni.fai('mappa'), 'mappa'),
         tastoVolo(icona('telecamera'), 'Telecamera', 'piccolo', () => this.apri('telecamere'), 'telecamera'),
         tastoVolo(icona('pausa'), 'Pausa', 'piccolo', () => this.mettiInPausa(), 'pausa'),
       ),
@@ -214,6 +218,7 @@ export class InterfacciaVolo {
 
   /** Torna alla vetrina. */
   esci(): void {
+    this.mappa?.chiudi();
     this.togliPausa();
     this.chiudiMenu();
     this.chiudiRuota(false);
@@ -275,6 +280,10 @@ export class InterfacciaVolo {
     return premuti.split(', ').every((t) => !t || t.startsWith(`${suo} `)) ? null : { testo: 'azione Pausa dal controller' };
   }
 
+  scattaMappa(a: IdAzione): void {
+    this.mappa?.scatta(a);
+  }
+
   scattaFoto(a: IdAzione): void {
     this.foto?.scatta(a);
   }
@@ -286,6 +295,7 @@ export class InterfacciaVolo {
     const c = this.ingressi;
     this.veglia.passo(dt, !this.pausa && !this.scollegato);
     if (c.situazione === 'foto') return this.foto?.segui(dt);
+    if (c.situazione === 'mappa') return this.mappa?.segui(dt);
     this.seguiRuota(s);
     if (c.situazione !== 'volo') return;
     const g = c.sguardo();
@@ -598,7 +608,32 @@ export class InterfacciaVolo {
   private riprendi(): void {
     this.scollegato?.remove();
     this.scollegato = null;
-    this.gioco.congelato = !!this.pausa || this.gioco.sessione?.telecamere.tipo === 'foto';
+    this.gioco.congelato = this.fermo;
+  }
+
+  // --- mappa
+
+  private apriMappa(): void {
+    const s = this.gioco.sessione;
+    if (!s || this.mappa) return;
+    suona('tocco');
+    this.fermaTutto(s);
+    this.gioco.congelato = true;
+    document.body.classList.add('ferma');
+    this.mappa = mostraMappa(this.gioco, s, this.ingressi, (l) => {
+      s.partiDa(l);
+      this.ricollega();
+      if (l.parti !== 'casa') this.avvisa({ testo: `${l.nome}: avvio dei motori…`, tono: 'normale', dura: s.volo.motore.durataAvvio });
+    }, () => {
+      this.mappa = null;
+      document.body.classList.toggle('ferma', !!this.pausa);
+      this.gioco.congelato = this.fermo;
+    });
+  }
+
+  /** Il tempo di gioco sta fermo: pausa, mappa o telecamera delle foto. */
+  private get fermo(): boolean {
+    return !!this.pausa || !!this.mappa || this.gioco.sessione?.telecamere.tipo === 'foto';
   }
 
   // --- pausa
@@ -621,7 +656,8 @@ export class InterfacciaVolo {
     const s = this.gioco.sessione;
     if (!s) return this.ingressi.interrompi();
     this.fermaTutto(s);
-    if (s.telecamere.tipo !== 'foto') this.mettiInPausa(m, true);
+    // foto e mappa sono già a gioco fermo
+    if (!this.fermo) this.mettiInPausa(m, true);
   }
 
   /** `motivo` = perché, se non è stato un dito sul pulsante: si legge in fondo, così uno screenshot basta a capire una pausa inattesa. */
@@ -676,7 +712,7 @@ export class InterfacciaVolo {
     this.pausa.remove();
     this.pausa = null;
     document.body.classList.remove('ferma');
-    this.gioco.congelato = this.gioco.sessione?.telecamere.tipo === 'foto';
+    this.gioco.congelato = this.fermo;
   }
 
   /** Mostra le leve sopra qualunque schermata per spostarle. */

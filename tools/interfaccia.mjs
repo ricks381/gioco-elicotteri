@@ -1,11 +1,11 @@
 // Prova l'interfaccia con tocchi simulati su uno schermo da iPad e salva gli screenshot.
-// Uso: npm run build && node tools/interfaccia.mjs [cartella] [menu | volo | scelte | impianti | rampa | corda | soccorso]
+// Uso: npm run build && node tools/interfaccia.mjs [cartella] [menu | volo | scelte | impianti | rampa | corda | soccorso | mappa]
 import { mkdirSync } from 'node:fs';
 import { apri, IPAD } from './browser.mjs';
 
 const cartella = process.argv[2] ?? 'foto';
 mkdirSync(cartella, { recursive: true });
-const solo = process.argv[3];
+const solo = process.argv.slice(3);
 const esiti = [];
 
 /** Browser con gli attrezzi comuni alle due prove. */
@@ -95,7 +95,8 @@ async function provaMenu() {
     verifica('crediti con autore e licenza', (await p.locator('.crediti').innerText()).includes('Muhamad Mirza Arrafi') && (await p.locator('.crediti').innerText()).includes('CC BY 4.0'));
     await tocca('Chiudi');
 
-    await p.evaluate(() => window.__sim.pausa(false));
+    // a tempo fermo: senza scheda video un fotogramma dura secondi, e i tocchi farebbero la fila
+    await p.evaluate(() => window.__sim.vivi(0.5));
     await tocca('Diagnosi');
     await p.waitForFunction(() => /casse in/.test(document.querySelector('.diagnosi')?.textContent ?? ''), null, { timeout: 30_000 });
     const zona = await p.locator('.dita').boundingBox();
@@ -104,7 +105,6 @@ async function provaMenu() {
     verifica('sente 5 dita insieme', (await p.locator('.dita').innerText()).includes('massimo 5'), await p.locator('.dita').innerText());
     await dito('touchEnd', []);
     await p.waitForTimeout(1200);
-    await p.evaluate(() => window.__sim.pausa(true));
     await foto('diagnosi');
     const alta = await p.$eval('.diagnosi', (x) => [x.scrollHeight, x.clientHeight]);
     verifica('diagnosi tutta in una schermata', alta[0] <= alta[1] + 1, alta.join(' / '));
@@ -131,7 +131,7 @@ async function provaVolo() {
     await vivi(6);
 
     const misure = await p.$$eval('.volo .tasto', (t) => t.filter((x) => x.offsetParent).map((x) => { const r = x.getBoundingClientRect(); return { nome: x.textContent || x.ariaLabel, l: r.width, a: r.height, x: r.left, dx: r.right, su: r.top, giu: r.bottom }; }));
-    verifica('pulsanti di almeno 56 punti e lontani dai bordi', misure.length === 8 && misure.every((m) => m.l >= 56 && m.a >= 56 && m.x >= 16 && m.dx <= IPAD.width - 16 && m.su >= 16 && m.giu <= IPAD.height - 16), JSON.stringify(misure.map((m) => [m.nome, Math.round(m.l), Math.round(m.a)])));
+    verifica('pulsanti di almeno 56 punti e lontani dai bordi', misure.length === 9 && misure.every((m) => m.l >= 56 && m.a >= 56 && m.x >= 16 && m.dx <= IPAD.width - 16 && m.su >= 16 && m.giu <= IPAD.height - 16), JSON.stringify(misure.map((m) => [m.nome, Math.round(m.l), Math.round(m.a)])));
     // gli strumenti non devono finire sotto i pollici, nemmeno con le leve più grandi
     for (const [grandezza, l, a] of [[1, 1180, 820], [1.4, 1180, 820], [1, 1180, 730], [1, 1366, 1024]]) {
       await p.setViewportSize({ width: l, height: a });
@@ -201,7 +201,7 @@ async function provaScelte() {
   const volo = () => p.evaluate(() => window.__sim.stato().volo);
   try {
     // un indirizzo con posizione e altezza porta direttamente in volo
-    await b.vai('heli=ch47&pos=40,60&alt=20&hdg=30');
+    await b.vai('heli=ch47&pos=1170,1960&alt=20&hdg=30');
     await p.evaluate(() => window.__sim.imposta({ risoluzione: 0.6 }));
     await vivi(1);
     const via = await volo();
@@ -316,7 +316,7 @@ async function provaImpianti() {
     await vivi(9);
     verifica('si parte con il portellone che si chiude', (await stato()).portellone === 0);
     const misure = await p.$$eval('.volo .tasto', (t) => t.filter((x) => x.offsetParent).map((x) => { const r = x.getBoundingClientRect(); return [x.textContent || x.ariaLabel, r.width, r.height]; }));
-    verifica('col Seahawk c\'è anche il pulsante delle luci, grande abbastanza', misure.length === 8 && misure.every(([, l, a]) => l >= 56 && a >= 56), JSON.stringify(misure));
+    verifica('col Seahawk c\'è anche il pulsante delle luci, grande abbastanza', misure.length === 9 && misure.every(([, l, a]) => l >= 56 && a >= 56), JSON.stringify(misure));
     await tocca('Luci');
     await tocca('Luci di posizione');
     await tocca('Faro');
@@ -417,7 +417,7 @@ async function provaCorda() {
   };
   try {
     // sopra la cassa di legno, gancio ancora a bordo
-    await b.vai('pos=33,15&alt=10&hdg=20');
+    await b.vai('pos=1163,1915&alt=10&hdg=20');
     await p.waitForFunction(() => window.__sim.stato().volo, null, { timeout: 60_000 });
     await p.evaluate(() => window.__sim.imposta({ risoluzione: 0.6 }));
     await tocca('Hovering');
@@ -494,7 +494,7 @@ async function provaSoccorso() {
   const volo = () => p.evaluate(() => window.__sim.stato().volo);
   const testo = (s) => p.$eval(s, (e) => (e.hidden ? '' : e.innerText.replace(/\s+/g, ' ')));
   try {
-    await b.vai('heli=seahawk&pos=-119.3,62.3&alt=15&hdg=0');
+    await b.vai('heli=seahawk&pos=1010.7,1962.3&alt=15&hdg=0');
     await p.waitForFunction(() => window.__sim.stato().volo, null, { timeout: 60_000 });
     await p.evaluate(() => window.__sim.imposta({ risoluzione: 0.6 }));
     await p.evaluate(() => window.__sim.gioco.arruolata);
@@ -539,7 +539,7 @@ async function provaSoccorso() {
     await p.evaluate(() => {
       const v = window.__sim.gioco.sessione.volo;
       v.comandi.hovering = false;
-      v.riparti({ x: 0, z: 0 });
+      v.riparti({ x: v.mondo.base.x, z: v.mondo.base.z });
     });
     await vivi(2.5);
     await tocca('Motore ed elicottero');
@@ -556,7 +556,109 @@ async function provaSoccorso() {
   }
 }
 
-const prove = { menu: provaMenu, volo: provaVolo, scelte: provaScelte, impianti: provaImpianti, rampa: provaRampa, corda: provaCorda, soccorso: provaSoccorso };
-const finite = await Promise.allSettled(Object.entries(prove).filter(([n]) => !solo || n === solo).map(([, f]) => f()));
-for (const f of finite) if (f.status === 'rejected') (esiti.push(false), console.log('NO ', f.reason.message));
+/** La mappa: luoghi, destinazione, spostamento con le dita, e la partenza da ogni luogo con tutti e due gli elicotteri. */
+async function provaMappa() {
+  const { b, p, verifica, foto, tocca, dito } = await banco('mappa');
+  const vivi = (secondi) => p.evaluate((s) => window.__sim.vivi(s, { fps: 30, disegna: false }), secondi);
+  const scheda = () => p.$eval('.scheda-mappa', (x) => x.innerText.replace(/\s+/g, ' ').trim());
+  const schermata = async (n) => { await p.waitForTimeout(150); await p.screenshot({ path: `${cartella}/ui_${n}.jpg`, type: 'jpeg', quality: 88 }); };
+  /** Tocca un punto della mappa, dato in metri, appena aperta. */
+  const punto = (x, z, centro, scala = 0.13) => p.touchscreen.tap(IPAD.width / 2 + (x - centro[0]) * scala, IPAD.height / 2 + (z - centro[1]) * scala);
+  /** Si apre sull'elicottero, ma senza uscire dal foglio. */
+  const attorno = (x, z) => [Math.min(x, 5120 - IPAD.width / 0.13 / 2), Math.min(z, 5120 - IPAD.height / 0.13 / 2)];
+  try {
+    await b.vai('heli=seahawk&pos=900,1500&alt=60&hdg=300');
+    await p.evaluate(() => window.__sim.imposta({ risoluzione: 0.6 }));
+    await vivi(0.3);
+    const posizione = () => p.evaluate(() => JSON.stringify(window.__sim.stato().volo.posizione));
+    const prima = await posizione();
+    await tocca('Mappa');
+    await p.waitForTimeout(500);
+    await vivi(2);
+    verifica('la mappa si apre a gioco fermo', prima === (await posizione()) && !(await p.locator('.volo .hovering').isVisible()));
+    const centro = attorno(900, 1500);
+    await punto(-2800, -400, centro);
+    verifica('un tocco vicino a un nome sceglie il luogo', /^Isolotto del faro a 4,2 km da te Parti da qui Metti la destinazione Chiudi$/.test(await scheda()), await scheda());
+    const tasti = await p.$$eval('.mappa .tasto', (t) => t.filter((x) => x.offsetParent).map((x) => { const r = x.getBoundingClientRect(); return [x.textContent, r.width, r.height]; }));
+    verifica('pulsanti della mappa di almeno 56 punti', tasti.length === 3 && tasti.every(([, l, a]) => l >= 56 && a >= 56), JSON.stringify(tasti));
+    await tocca('Metti la destinazione');
+    await schermata('mappa');
+    verifica('la destinazione si può togliere', /Togli la destinazione/.test(await scheda()));
+    await punto(-2000, 1500, centro);
+    verifica('un punto qualunque si può scegliere, ma non ci si parte', /^Punto sulla mappa .* Metti la destinazione Chiudi$/.test(await scheda()) && !/Parti/.test(await scheda()), await scheda());
+    // un dito sposta, due ingrandiscono: nessuno dei due sceglie qualcosa
+    const era = await scheda();
+    await dito('touchStart', [[600, 300]]);
+    for (let i = 1; i <= 6; i++) await dito('touchMove', [[600, 300 + i * 30]]);
+    await dito('touchEnd', []);
+    await dito('touchStart', [[540, 400], [640, 400]]);
+    for (let i = 1; i <= 8; i++) await dito('touchMove', [[540 - i * 20, 400], [640 + i * 20, 400]]);
+    await dito('touchEnd', []);
+    verifica('trascinare e ingrandire non cambia la scelta', (await scheda()) === era);
+    await schermata('mappa_vicino');
+    await tocca('Chiudi');
+    await vivi(0.3);
+    const meta = () => p.$eval('.meta', (x) => (x.hidden ? '' : x.textContent));
+    verifica('in volo si legge dove andare', /^Isolotto del faro · 4,2 km$/.test(await meta()), await meta());
+    await foto('destinazione');
+    await p.evaluate(() => { const s = window.__sim.gioco.sessione; const c = s.volo.adesso.posizione; s.destinazione = { x: c.x + 50, z: c.z, nome: 'Qui vicino' }; });
+    await vivi(0.3);
+    const detto = await p.$eval('.messaggi', (x) => x.textContent);
+    verifica('arrivando la destinazione si toglie da sola', (await meta()) === '' && /Sei arrivato: Qui vicino/.test(detto), detto);
+
+    // il porto dalla mappa, con il dito; poi tutti i luoghi, uno dopo l'altro
+    await tocca('Mappa');
+    await punto(-482, 1022, centro);
+    await tocca('Parti da qui');
+    await vivi(2);
+    const v = await p.evaluate(() => { const { x, z } = window.__sim.gioco.sessione.volo.adesso.posizione; return { x, z, posato: window.__sim.stato().volo.posato }; });
+    verifica('Parti da qui: a terra nel porto', Math.hypot(v.x + 482, v.z - 1022) < 1 && v.posato && !(await p.locator('.mappa').count()), JSON.stringify(v));
+    await foto('parti_porto');
+    for (const id of ['seahawk', 'ch47']) {
+      const male = await p.evaluate(async (id) => {
+        const s = window.__sim;
+        await s.vola(id);
+        const g = s.gioco.sessione;
+        const esce = [];
+        for (const l of s.luoghi.filter((l) => l.parti)) {
+          g.partiDa(l);
+          await s.vivi(2.5, { fps: 30, disegna: false });
+          const { giri } = g.volo;
+          const q = g.volo.adesso.rotazione;
+          const pende = (Math.acos(Math.min(1, 1 - 2 * (q.x * q.x + q.z * q.z))) * 180) / Math.PI;
+          // motori pronti e si sale diritti: non si deve toccare nulla
+          g.volo.motore.pronto();
+          s.comandi({ su: 1 });
+          await s.vivi(6, { fps: 30, disegna: false });
+          const { distrutto, letture } = g.volo;
+          if (distrutto || pende > 5 || letture.altezza < 8 || !(giri > 0)) esce.push(`${l.nome}: giri ${giri.toFixed(2)}, pende ${pende.toFixed(1)}°, poi ${letture.altezza.toFixed(1)} m${distrutto ? ', distrutto' : ''}`);
+        }
+        return esce;
+      }, id);
+      if (id === 'ch47') {
+        for (const n of ['Segheria', 'Deserto', 'Rifugio']) {
+          await p.evaluate((n) => { const s = window.__sim; s.gioco.sessione.partiDa(s.luoghi.find((l) => l.nome === n)); }, n);
+          await vivi(2);
+          await foto(`parti_${n.toLowerCase()}`);
+        }
+      }
+      verifica(`si parte e si decolla da ogni luogo, ${id}`, male.length === 0, male.join(' | '));
+    }
+    verifica('nessun errore in console', b.errori.length === 0, b.errori.join(' | '));
+  } finally {
+    await b.chiudi();
+  }
+}
+
+const prove = { menu: provaMenu, volo: provaVolo, scelte: provaScelte, impianti: provaImpianti, rampa: provaRampa, corda: provaCorda, soccorso: provaSoccorso, mappa: provaMappa };
+const ignote = solo.filter((n) => !prove[n]);
+if (ignote.length) throw new Error(`parti sconosciute: ${ignote.join(', ')}`);
+// due browser alla volta: di più si rallentano a vicenda
+const coda = Object.entries(prove).filter(([n]) => !solo.length || solo.includes(n));
+const fatte = coda.map(([n]) => n).join(', ');
+const fila = async () => {
+  for (let x = coda.shift(); x; x = coda.shift()) await x[1]().catch((e) => (esiti.push(false), console.log(`NO  ${x[0]}: ${e.message}`)));
+};
+await Promise.all([fila(), fila()]);
+console.log(`${esiti.filter(Boolean).length} su ${esiti.length} (${fatte})`);
 if (esiti.includes(false)) process.exitCode = 1;

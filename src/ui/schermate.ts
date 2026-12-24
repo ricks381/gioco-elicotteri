@@ -22,5 +22,6 @@ export function doveSono(sessione: Sessione | null | undefined): Situazione {
   const { classList: c } = document.body;
   if (c.contains('in-prova') || c.contains('in-partenza') || document.querySelector('.avvio')) return 'niente';
   if (!sessione) return document.querySelector('.interfaccia') ? 'vetrina' : 'niente';
+  if (document.querySelector('.mappa')) return 'mappa';
   return sessione.telecamere.tipo === 'foto' ? 'foto' : 'volo';
 }

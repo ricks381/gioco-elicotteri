@@ -18,6 +18,8 @@ export const CONFIG = {
     traslazione: 0.2,
     /** Sotto questi giri (1 = regime) parte l'avviso. */
     giriBassi: 0.93,
+    /** In acqua: velocità di discesa e in avanti che la pancia regge (m/s), secondi prima di affondare, e quanti se è già rotto. */
+    acqua: { regge: 4, reggeAvanti: 14, affonda: 90, affondaRotto: 9 },
     /** Limiti di velocità verticale all'atterraggio, in m/s: perfetto, duro, con danni; oltre è un incidente. */
     atterraggio: { perfetto: 1.5, duro: 3, danni: 6 },
     /** Anello di vortice nella modalità realistica: quanta spinta si perde e quanto scuote. */
@@ -25,6 +27,8 @@ export const CONFIG = {
     /** Carburante consumato, in kg per kWh, e rifornimento in kg al secondo. */
     consumo: 0.3,
     rifornimento: 15,
+    /** Quanto si aggiusta il motore ogni secondo stando fermi in una base: 0,05 = da 60% a sano in 8 secondi. */
+    riparazione: 0.05,
 
     seahawk: {
       /** Peso totale che il rotore regge a quota zero, lontano dal suolo, con tutto il passo: kg. */
@@ -181,12 +185,17 @@ export const CONFIG = {
     /** Entro quanti metri si usa il modello completo; più lontano, quello leggero; oltre la seconda distanza, quello minimo. */
     dettaglio: 26,
     lontano: 240,
-    /** Dove si trovano all'inizio, sul lato est del piazzale: metri a est, metri a sud, prua in gradi. */
+    /** Oltre questi metri non si disegnano proprio. */
+    invisibili: 1400,
+    /** Metri (e radianti) entro cui un oggetto posato si sta solo assestando: le sue cinghie restano ferme e non si ricalcolano. */
+    assesta: 0.03,
+    /** Quelli sul lato est del piazzale di casa: metri a est e a sud del suo centro, prua in gradi. */
     posti: {
       barile: [33, 24, 0],
       cassa: [33, 15, 12],
       rete: [33, 5, 0],
       tronchi: [34, -7, 74],
+      aereo: [37, -26, 250],
       auto: [45, 23, 200],
       fuoristrada: [46, 11, 188],
       masso: [45, -1, 40],
@@ -195,6 +204,41 @@ export const CONFIG = {
       containerPieno: [62, 2, 4],
       caccia: [62, -24, 236],
     },
+    /** Quelli sparsi per la mappa: cosa, x, z (metri dal centro della mappa) e prua. Il nome serve a ritrovarli nei salvataggi. */
+    sparsi: {
+      'gommone-porto': ['gommone', -531, 986, 24],
+      'rete-porto': ['rete', -521, 1001, 0],
+      'barile-porto': ['barile', -517, 996, 0],
+      'container-porto': ['container', -526, 936, 0],
+      'containerPieno-porto': ['containerPieno', -517, 936, 0],
+      'cassa-faro': ['cassa', -2808, -377, 15],
+      'barile-faro': ['barile', -2812, -373, 0],
+      'gommone-faro': ['gommone', -2806, -428, 75],
+      'autobus-paese': ['autobus', 308, -719, 90],
+      'furgone-paese': ['furgone', 319, -690, 200],
+      'auto-paese': ['auto', 312, -688, 185],
+      'tronchi-bosco': ['tronchi', 1680, -640, 78],
+      'tronchi-segheria': ['tronchi', 1690, -630, 96],
+      'fuoristrada-deserto': ['fuoristrada', 3526, 3226, 130],
+      'camion-deserto': ['camion', 3444, 3240, 62],
+      'barile-deserto': ['barile', 3551, 3243, 0],
+      'masso-montagna': ['masso', 2737, -2594, 20],
+      'barile-rifugio': ['barile', 2722, -2603, 0],
+    },
+  },
+  /** Mappa a schermo intero. Le grandezze sono in punti dello schermo per metro di terreno. */
+  mappa: {
+    /** Appena aperta, attorno all'elicottero; e il massimo ingrandimento. */
+    apertura: 0.13,
+    massimo: 0.9,
+    /** Da quale ingrandimento si vedono gli oggetti da sollevare, e i loro nomi. */
+    oggetti: 0.1,
+    nomi: 0.4,
+    /** Col controller: velocità del cursore in punti al secondo, e dello zoom. */
+    cursore: 620,
+    zoom: 1.5,
+    /** Entro questi metri la destinazione è raggiunta. */
+    arrivo: 60,
   },
   /** Leve a schermo e tastiera. */
   comandi: {
@@ -285,6 +329,8 @@ export const CONFIG = {
     verricello: [0.75, 0.05, -0.15] as [number, number, number],
     /** Con la corda calata l'esterna si allontana: metri in più per ogni metro appeso, e quanto guarda più in basso. */
     allarga: 1.1,
+    /** Se un edificio copre l'elicottero la telecamera esterna si avvicina, ma mai a meno di questi metri. */
+    vicinissima: 9,
     segueCarico: 0.5,
     /** Secondi di ritardo dietro alla posizione e alla prua. */
     ritardo: 0.045,
@@ -398,8 +444,32 @@ export const CONFIG = {
     luceAbitacolo: 0.8,
     /** Distanze, in metri, oltre cui si usano i modelli più leggeri. */
     leggero: [38, 130],
+    /** Oltre questa distanza si disegna solo la sagoma: fusoliera e pale. */
+    sagoma: 420,
     /** Oltre questa distanza, in metri, non si disegnano levette e lampadine e i piloti non fanno ombra: sono più piccoli di un puntino. */
     minuto: 18,
+  },
+
+  mare: {
+    /** Quanto sono alte le onde per ogni scelta: 1 = onde di circa un metro tra cavo e cresta. */
+    scelte: { calmo: 0.3, mosso: 1, agitato: 1.9, tempesta: 3.2 },
+    /** Secondi con cui il mare cambia quando si sceglie altro. */
+    cambia: 5,
+    /** Quanto resta delle onde proprio a riva. */
+    riva: 0.12,
+    /** Metri di fondale oltre i quali non si vede più il fondo. */
+    opaca: 13,
+    /** Quanto l'acqua assorbe la luce a ogni metro. */
+    torbida: 0.3,
+    /** Lato della cella più piccola dell'acqua, in metri, celle per riquadro, livelli e distanza del primo livello. */
+    passo: 0.625,
+    foglia: 16,
+    livelli: 13,
+    dettaglio: 58,
+    /** Specchio d'acqua riparato dal molo: centro, raggio in metri e quanto le onde si calmano. */
+    porto: { x: -690, z: 900, raggio: 210, calma: 0.8 },
+    /** Quanto dondolano di lato le barche, in radianti. */
+    dondolio: 0.028,
   },
 
   vento: {
@@ -413,32 +483,93 @@ export const CONFIG = {
     altezzaRilievo: 130,
     /** Velocità a 10 m dal suolo per le tre scelte del menu, in m/s. */
     scelte: { calmo: 0, leggero: 4, forte: 10 },
+    /** Isolotto: raffiche in più rispetto a terra, entro quanti metri, e scossoni dietro il faro (in Realistica; in Assistita ne resta una parte). */
+    isolotto: { raffiche: 0.45, raggio: 320, scossoni: 0.55, assistita: 0.3 },
   },
 
-  /** Terreno di prova della Fase 1: campo piatto, colline attorno, montagne in fondo. */
+  /** Disegno del terreno: riquadri che si dividono in quattro avvicinandosi. La forma viene da `npm run mondo`, i luoghi da `src/world/luoghi.json`. */
   terreno: {
-    seme: 11,
-    /** Lato della zona dettagliata, in metri, e numero di celle per lato. */
-    lato: 5120,
-    celle: 1024,
-    raggioCampo: 330,
-    altezzaDolci: 70,
-    altezzaColline: 260,
-    altezzaMontagne: 1500,
-    /** Fin dove si vedono le montagne, in metri. */
-    orizzonte: 15000,
-    /** Riquadri per lato e distanza fino a cui usare ogni livello di dettaglio, in metri. */
-    riquadri: 16,
-    distanze: [260, 620, 1300, 1e9],
-    /** Pixel per lato della mappa di strade, campi e boschi; numero massimo di alberi nei boschi. */
-    pixelMappa: 2048,
-    alberi: 5200,
-    /** Oltre questa distanza, in metri, gli alberi usano una forma più semplice. */
-    alberiVicini: 330,
-    spianate: [
-      { nome: 'Collina', x: -640, z: -760, raggio: 26, raccordo: 130 },
-      { nome: 'Valle', x: 980, z: 620, raggio: 32, raccordo: 150 },
-    ],
+    /** Celle per lato del riquadro più piccolo (una cella = 5 metri) e numero di livelli: il più grosso copre 2.560 metri. */
+    foglia: 16,
+    livelli: 6,
+    /** Fino a quanti metri si usa il dettaglio massimo; ogni livello più grosso arriva al doppio. */
+    dettaglio: 600,
+    /** Quanto sono chiare le superfici: 1 = come nelle foto di partenza. */
+    chiarezza: 0.42,
+  },
+
+  /** Alberi e cespugli. Le piante vengono da `npm run piante`, i posti da `npm run mondo`. */
+  piante: {
+    /** Fino a quanti metri si usa il modello completo, e fino a quanti quello leggero: oltre, ogni pianta è una foto. */
+    vicino: 55,
+    lontano: 190,
+    /** Metri in cui il modello si scioglie nella foto. */
+    passaggio: 28,
+    /** Quanto sono chiare le foglie (1 = come nelle foto di partenza) e quanto il sole le attraversa in controluce. */
+    chiarezza: 0.48,
+    controluce: 0.05,
+    /** Non si disegna più ciò che appare più piccolo di così: altezza divisa per distanza. */
+    minuscola: 0.0022,
+    /** Quale versione rimpicciolita della foto usare: più alto = più sfocata e più stabile. */
+    nitidezza: 0.11,
+    /** Entro quanti metri dall'elicottero tronchi e chiome sono solidi. */
+    solidi: 70,
+  },
+
+  /** Ciuffi d'erba, solo vicino alla telecamera. */
+  erba: {
+    /** Fino a quanti metri crescono, e ogni quanti metri ce n'è uno. Con la risoluzione al minimo se ne disegna la metà. */
+    raggio: 46,
+    distanza: 0.58,
+    chiarezza: 0.6,
+  },
+
+  /** Edifici, strade e mezzi. */
+  edifici: {
+    /** Quanto sono chiari muri, tetti e vernici: 1 = il colore scritto nel codice, in pieno sole abbaglia. */
+    chiarezza: 0.6,
+    /** Forza della luce del faro su mare e rocce, di notte, e secondi per un giro della lanterna. */
+    faro: 14,
+    giroFaro: 11,
+  },
+
+  /** Auto, camion e corriera sulle strade, mezzi di servizio in aeroporto. */
+  traffico: {
+    /** Quante auto su ogni strada: litoranea, paese-aeroporto, porto-aeroporto. */
+    auto: { costa: 13, est: 8, porto: 6 },
+    /** Velocità massima in m/s: fuori paese, in paese, sullo sterrato e in aeroporto. */
+    strada: 19,
+    paese: 9,
+    sterrata: 7,
+    aeroporto: 4,
+    /** Quanto frenano, in m/s², e fin dove si vedono, in metri. */
+    frenata: 4,
+    vista: 2200,
+  },
+
+  gabbiani: {
+    /** Quanti sull'isolotto e quanti in volo sul porto. */
+    isolotto: 40,
+    porto: 10,
+    /** A quanti metri dall'elicottero si alzano in volo, e fin dove si vedono. */
+    paura: 150,
+    vista: 1100,
+  },
+
+  /** La persona sulla piazzola dell'isolotto. */
+  segnalatore: {
+    /** A quanti metri si gira verso l'elicottero e lo saluta, e a quanti comincia a guidarlo. */
+    vede: 420,
+    guida: 130,
+    /** Metri dal centro della piazzola entro cui fa segno di scendere. */
+    centro: 2.2,
+    vista: 900,
+  },
+
+  confini: {
+    /** A quanti metri dal bordo della mappa compare l'avviso, e da dove una mano invisibile riporta indietro. */
+    avviso: 700,
+    ritorno: 260,
   },
 
   disegno: {
@@ -533,8 +664,6 @@ export const CONFIG = {
     secondiPerScena: 10,
     /** I primi secondi di ogni scena non contano: servono a preparare la grafica. */
     secondiScarto: 2,
-    /** Copie dei due elicotteri nella scena da 1,2 milioni di triangoli. */
-    copie: 15,
     particelle: 10_000,
     /** Diametro delle nuvolette di prova, in metri. */
     diametroParticelle: 1.5,

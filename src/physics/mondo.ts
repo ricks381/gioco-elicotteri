@@ -6,13 +6,15 @@ import type { Agganciabile } from './carico';
 
 /** Ostacolo fermo: scatola o cilindro, con la posizione del centro. */
 export type Ostacolo =
-  | { forma: 'scatola'; x: number; y: number; z: number; mezzi: [number, number, number]; giro?: number }
+  | { forma: 'scatola'; x: number; y: number; z: number; mezzi: [number, number, number]; giro?: number; storto?: [number, number, number, number] }
   | { forma: 'cilindro'; x: number; y: number; z: number; raggio: number; mezzaAltezza: number };
 
 export interface Appoggio {
   /** Quota della superficie. */
   quota: number;
   normale: Vector3;
+  /** È la superficie dell'acqua, non qualcosa di solido. */
+  acqua?: boolean;
 }
 
 const GIU = { x: 0, y: -1, z: 0 };
@@ -36,7 +38,8 @@ export class MondoFisico {
   /** Quota dell'acqua in un punto, dove ce n'è. */
   acqua: ((x: number, z: number) => number | null) | null = null;
 
-  private constructor(readonly rilievo: Rilievo) {
+  /** `base` = centro del piazzale di casa: i posti di partenza si contano da lì. */
+  private constructor(readonly rilievo: Rilievo, readonly base: { x: number; z: number }) {
     this.rapier = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
     this.rapier.timestep = 1 / CONFIG.fisica.passiAlSecondo;
     const n = rilievo.celle + 1;
@@ -46,15 +49,16 @@ export class MondoFisico {
     this.rapier.createCollider(RAPIER.ColliderDesc.heightfield(n - 1, n - 1, colonne, { x: rilievo.lato, y: 1, z: rilievo.lato }).setFriction(0.7).setCollisionGroups(TERRENO));
   }
 
-  static async crea(rilievo: Rilievo): Promise<MondoFisico> {
+  static async crea(rilievo: Rilievo, base = { x: 0, z: 0 }): Promise<MondoFisico> {
     await RAPIER.init();
-    return new MondoFisico(rilievo);
+    return new MondoFisico(rilievo, base);
   }
 
   aggiungi(o: Ostacolo): RAPIER.Collider {
     const d = o.forma === 'scatola' ? RAPIER.ColliderDesc.cuboid(...o.mezzi) : RAPIER.ColliderDesc.cylinder(o.mezzaAltezza, o.raggio);
     d.setTranslation(o.x, o.y, o.z).setFriction(0.6).setCollisionGroups(OGGETTI);
     if (o.forma === 'scatola' && o.giro) d.setRotation({ x: 0, y: Math.sin(o.giro / 2), z: 0, w: Math.cos(o.giro / 2) });
+    if (o.forma === 'scatola' && o.storto) d.setRotation({ x: o.storto[0], y: o.storto[1], z: o.storto[2], w: o.storto[3] });
     return this.rapier.createCollider(d);
   }
 
@@ -62,8 +66,26 @@ export class MondoFisico {
     this.rapier.removeCollider(c, false);
   }
 
-  /** Superficie sotto un punto: terreno, oppure piazzola o tetto se ce n'è uno in mezzo. */
+  /** Quota di ciò che si vede dall'alto senza contare gli oggetti: terreno o acqua. */
+  superficie(x: number, z: number): number {
+    const terra = this.rilievo.altezza(x, z);
+    return Math.max(terra, this.acqua?.(x, z) ?? terra);
+  }
+
+  /** Superficie sotto un punto, acqua compresa. */
   sotto(x: number, y: number, z: number, escludi?: RAPIER.RigidBody): Appoggio {
+    const solido = this.solido(x, y, z, escludi);
+    const acqua = this.acqua?.(x, z) ?? null;
+    return acqua !== null && acqua > solido.quota ? { quota: acqua, normale: new Vector3(0, 1, 0), acqua: true } : solido;
+  }
+
+  /** Dove si posa ciò che si mette in un punto della mappa: piazzale, molo o strada se ce n'è uno appena sopra il terreno, altrimenti terreno o acqua. */
+  appoggio(x: number, z: number, escludi?: RAPIER.RigidBody): Appoggio {
+    return this.sotto(x, this.rilievo.altezza(x, z) + 4, z, escludi);
+  }
+
+  /** Superficie solida sotto un punto: terreno, oppure piazzola o tetto se ce n'è uno in mezzo. */
+  solido(x: number, y: number, z: number, escludi?: RAPIER.RigidBody): Appoggio {
     const quota = this.rilievo.altezza(x, z);
     const alto = y - quota;
     if (alto > 0 && alto < 400) {
@@ -78,6 +100,17 @@ export class MondoFisico {
     const verso = a.clone().sub(da);
     if (this.rapier.castRay(new RAPIER.Ray(da, verso), 1, true, undefined, undefined, undefined, escludi)) return false;
     return largo === 0 || !this.rapier.castShape(da, { x: 0, y: 0, z: 0, w: 1 }, verso, new RAPIER.Ball(largo), 0, 0.7, true, undefined, SOLO_OGGETTI, undefined, escludi);
+  }
+
+  /** Quanta strada è libera da edifici andando da `da` verso `a`, da 0 a 1, con una palla di raggio `largo`. Pali e cavi non contano. */
+  via(da: Vector3, a: Vector3, largo: number): number {
+    const t = this.rapier.castShape(da, { x: 0, y: 0, z: 0, w: 1 }, a.clone().sub(da), new RAPIER.Ball(largo), 0, 1, false, RAPIER.QueryFilterFlags.ONLY_FIXED, SOLO_OGGETTI, undefined, undefined, (c) => {
+      // un elicottero parcheggiato è fermo, ma non è un edificio
+      if (c.parent()) return false;
+      const m = c.halfExtents();
+      return m ? Math.max(Math.min(m.x, m.z), Math.min(m.x, m.y), Math.min(m.y, m.z)) > 0.6 : c.radius() > 0.6;
+    });
+    return t ? t.time_of_impact : 1;
   }
 
   /** Il disco di un rotore tocca un ostacolo fermo? */

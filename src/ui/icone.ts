@@ -6,6 +6,7 @@ const TRATTI = {
   luci: '<path d="M11 6.5H8.5a5.5 5.5 0 0 0 0 11H11zM14.5 8h6M14.5 12h6M14.5 16h6"/>',
   su: '<path d="M12 4.5v15M5.5 11L12 4.5 18.5 11" stroke-width="2.6"/>',
   giu: '<path d="M12 19.5v-15M5.5 13l6.5 6.5L18.5 13" stroke-width="2.6"/>',
+  mappa: '<path d="M3.5 6.5l5.5-2 6 2 5.5-2v13l-5.5 2-6-2-5.5 2zM9 4.5v13M15 6.5v13"/>',
   chiudi: '<path d="M6 6l12 12M18 6L6 18"/>',
 } as const;
 

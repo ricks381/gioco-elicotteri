@@ -6,11 +6,19 @@ import { ELICOTTERI, ID_ELICOTTERI, type GruppoParti, type IdElicottero } from '
 import { Elicottero } from '../vehicles/elicottero';
 import { Cortile } from '../loads/cortile';
 import { Funi } from '../loads/funi';
-import { FILE_CARICHI, Modelli } from '../loads/modelli';
+import { Modelli } from '../loads/modelli';
 import { Campo } from '../world/campo';
 import { Cielo } from '../world/cielo';
-import { generaTerreno } from '../world/genera';
+import { Costruzioni } from '../world/costruzioni';
+import { Erba } from '../world/erba';
+import { apriMondo, FILE_MONDO } from '../world/genera';
+import { Mare } from '../world/mare';
+import { Onde } from '../physics/onde';
+import { BASE, postoElicottero } from '../world/luoghi';
+import { caricaPiante, FILE_PIANTE, Vegetazione } from '../world/piante';
 import type { Rilievo } from '../world/rilievo';
+import type { Suolo } from '../world/suolo';
+import { caricaSuperfici, FILE_SUPERFICI } from '../world/superfici';
 import { Terreno } from '../world/terreno';
 import { CicloFisso } from './ciclo';
 import { registraErrore, scarica } from './errori';
@@ -71,8 +79,15 @@ export class Gioco {
   private rilievo!: Rilievo;
   private cielo!: Cielo;
   private terreno!: Terreno;
+  private mare!: Mare;
+  readonly onde = new Onde();
   private campo!: Campo;
-  cortile!: Cortile;
+  costruzioni!: Costruzioni;
+  private vegetazione!: Vegetazione;
+  private erba!: Erba;
+  /** Gli oggetti da sollevare: arrivano subito dopo l'avvio, per non far aspettare la prima immagine. */
+  cortile: Cortile | null = null;
+  private inArrivo: Promise<Cortile> | null = null;
   private tempo = 0;
   private disegnato = 0;
   /** Vista dal gancio in un angolo. */
@@ -107,27 +122,42 @@ export class Gioco {
 
   async carica(avanzamento: (frazione: number) => void): Promise<void> {
     const { renderer, scena, camera } = this.motore;
-    const pesi = [...Object.values(ELICOTTERI).map((d) => d.file), FILE_CARICHI].map((f) => __PESI__[f]!);
+    const file = [...Object.values(ELICOTTERI).map((d) => d.file), ...FILE_MONDO, ...FILE_SUPERFICI.terreno, ...FILE_SUPERFICI.edifici, ...FILE_PIANTE];
+    const pesi = file.map((f) => __PESI__[f]!);
     const letti = pesi.map(() => 0);
     const totale = pesi.reduce((a, b) => a + b, 0);
-    const letto = (i: number) => (byte: number) => {
+    const letto = (nome: string, i = file.indexOf(nome)) => (byte: number) => {
       letti[i] = Math.min(byte, pesi[i]!);
       avanzamento((0.9 * letti.reduce((a, b) => a + b, 0)) / totale);
     };
     this.cielo = new Cielo(renderer, scena);
-    const [campo] = await Promise.all([
-      generaTerreno().then(({ rilievo, mappa }) => {
-        this.rilievo = rilievo;
-        this.terreno = new Terreno(rilievo, mappa);
-        return Campo.crea(rilievo, mappa.alberi);
+    const pila = (p: 'terreno' | 'edifici') => caricaSuperfici(p, renderer, (i) => letto(FILE_SUPERFICI[p][i]!));
+    const suolo = pila('terreno');
+    let terraVera!: Suolo;
+    const piante = caricaPiante(renderer, (i) => letto(FILE_PIANTE[i]!));
+    const [campo, muri, terra] = await Promise.all([
+      Campo.crea(),
+      pila('edifici'),
+      suolo,
+      Promise.all([apriMondo((i) => letto(FILE_MONDO[i]!)), suolo]).then(([mondo, superfici]) => {
+        this.rilievo = mondo.rilievo;
+        this.terreno = new Terreno(mondo, superfici);
+        this.mare = new Mare(this.onde, mondo);
+        return mondo;
+      }).then(async (mondo) => {
+        terraVera = mondo.terra;
+        this.vegetazione = new Vegetazione(mondo.alberi, await piante, mondo.rilievo.lato);
       }),
-      ...ID_ELICOTTERI.map(async (id, i) => {
-        this.elicotteri.set(id, await Elicottero.carica(id, renderer, letto(i)));
+      ...ID_ELICOTTERI.map(async (id) => {
+        this.elicotteri.set(id, await Elicottero.carica(id, renderer, letto(ELICOTTERI[id].file)));
       }),
-      Modelli.carica(renderer, letto(pesi.length - 1)).then((m) => (this.cortile = new Cortile(m))),
     ]);
     this.campo = campo;
-    scena.add(this.terreno.gruppo, campo.gruppo, this.cortile.gruppo);
+    this.costruzioni = new Costruzioni(muri, terra, campo, this.rilievo);
+    campo.ostacoli.forEach((o) => this.costruzioni.pavimenti.ostacolo(o));
+    this.erba = new Erba((await piante).rami, this.rilievo, terraVera, this.costruzioni.pavimenti);
+    scena.add(this.erba.mesh, this.terreno.gruppo, this.mare.mesh, campo.gruppo, this.costruzioni.gruppo, this.vegetazione.gruppo);
+    this.riquadro.superflui = ['erba', 'orizzonte', 'gabbiani', 'aria', 'maniche', 'barche-largo'].map((n) => scena.getObjectByName(n)!);
     for (const id of ID_ELICOTTERI) scena.add(this.elicotteri.get(id)!.radice);
     this.alPosto();
     this.cielo.ora(this.parametri.ora);
@@ -141,15 +171,33 @@ export class Gioco {
   /** Mette i due elicotteri ai loro posti sul piazzale. */
   private alPosto(): void {
     for (const [id, e] of this.elicotteri) {
-      e.radice.position.set(id === 'seahawk' ? CONFIG.vetrina.postoSeahawk : CONFIG.vetrina.postoChinook, CONFIG.piazzale.sporge, 0);
+      const { x, y, z } = postoElicottero(id);
+      e.radice.position.set(x, y, z);
       e.radice.rotation.set(0, -THREE.MathUtils.degToRad(this.parametri.hdg), 0);
     }
   }
 
+  /** Scarica gli oggetti da sollevare e li mette al loro posto. Senza rete si riprova alla richiesta seguente. */
+  oggetti(): Promise<Cortile> {
+    const { renderer, scena, camera } = this.motore;
+    this.inArrivo ??= Modelli.carica(renderer, this.costruzioni.muratura.materiale)
+      .then(async (m) => {
+        const c = new Cortile(m, this.rilievo);
+        await renderer.compileAsync(c.gruppo, camera, scena);
+        scena.add(c.gruppo);
+        return (this.cortile = c);
+      })
+      .catch((e: unknown) => {
+        this.inArrivo = null;
+        throw e;
+      });
+    return this.inArrivo;
+  }
+
   /** Scarica e prepara la fisica. Si può chiamare in anticipo, così il volo parte subito. */
   prepara(): Promise<Sessione> {
-    this.preparata ??= scarica('il motore fisico', import('./sessione'))
-      .then(({ Sessione }) => Sessione.crea(this.motore, this.elicotteri, this.rilievo, this.campo, this.cortile, this.impostazioni, this.parametri.seed))
+    this.preparata ??= Promise.all([scarica('il motore fisico', import('./sessione')), this.oggetti()])
+      .then(([{ Sessione }, cortile]) => Sessione.crea(this.motore, this.elicotteri, this.rilievo, [...this.campo.ostacoli, ...this.costruzioni.ostacoli], cortile, this.impostazioni, this.parametri.seed, this.onde))
       .then((s) => {
         void this.arruola(s);
         return s;
@@ -223,11 +271,11 @@ export class Gioco {
   guarda(vista: Vista, subito = false): void {
     this.vista = vista;
     const v = CONFIG.vetrina;
-    const bersaglio = new THREE.Vector3((v.postoSeahawk + v.postoChinook) / 2, 2, 0);
+    const bersaglio = new THREE.Vector3(BASE.x + (v.postoSeahawk + v.postoChinook) / 2, BASE.y + 2, BASE.z);
     let distanza = 42;
     if (vista !== 'entrambi') {
       const d = ELICOTTERI[vista].inquadratura;
-      bersaglio.set(this.elicotteri.get(vista)!.radice.position.x, d.altezza, 0);
+      bersaglio.set(this.elicotteri.get(vista)!.radice.position.x, BASE.y + d.altezza, BASE.z);
       distanza = d.distanza;
     }
     const posizione = new THREE.Vector3(-0.62, 0.17, -0.77).normalize().multiplyScalar(distanza).add(bersaglio);
@@ -304,6 +352,8 @@ export class Gioco {
 
   private passo(dt: number): void {
     this.tempo += dt;
+    this.onde.voluto = CONFIG.mare.scelte[this.impostazioni.mare];
+    this.onde.passo(dt);
     if (this.sessione) {
       this.sessione.passo(dt);
       return;
@@ -351,7 +401,7 @@ export class Gioco {
     const ora = this.tempo + this.ciclo.alfa * this.ciclo.dt;
     const dt = THREE.MathUtils.clamp(ora - this.disegnato, 0, 0.25);
     this.disegnato = ora;
-    const centro = new THREE.Vector3(0.5, 0, 0);
+    const centro = new THREE.Vector3(BASE.x + 0.5, BASE.y, BASE.z);
     let alto = 0;
     let vento = new THREE.Vector3();
     if (this.sessione) {
@@ -369,9 +419,14 @@ export class Gioco {
     const daVicino = (!this.sessione || this.sessione.telecamere.tipo === 'foto') && [...this.elicotteri.values()].some((e) => e.radice.visible && camera.position.distanceTo(e.radice.position) < CONFIG.ombre.vicino);
     this.cielo.segui(camera.position, centro, alto, daVicino);
     this.terreno.aggiorna(camera);
-    this.campo.aggiorna(camera, vento, ora, centro);
+    this.mare.aggiorna(camera, this.cielo.sole, this.cielo.direzione);
+    this.campo.aggiorna(vento, ora);
+    this.costruzioni.aggiorna(camera.position, this.cielo.direzione.y, ora, this.congelato ? 0 : dt, vento, this.onde, this.sessione?.visitatore ?? null);
+    this.vegetazione.aggiorna(camera, vento, ora, this.cielo.sole, this.cielo.direzione);
+    this.erba.aggiorna(camera.position, vento, ora, this.cielo.sole, this.cielo.direzione, this.risoluzioneAutomatica && this.adatta.valore <= CONFIG.disegno.risoluzioneMinima ? 0.5 : 1);
+    if (this.sessione) this.vegetazione.solide(this.sessione.visitatore.mondo, centro);
     Funi.guarda(camera, this.motore.renderer.domElement.height);
-    this.cortile.aggiorna(camera);
+    this.cortile?.aggiorna(camera);
     this.sessione?.operazioni.squadra?.guardataDa(camera);
   }
 

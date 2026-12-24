@@ -27,7 +27,10 @@ const scatta = async (webgpu) => {
           const t = s.gioco.sessione.telecamere;
           t.tipo = 'foto';
           Object.assign(t.libera, { giro: -2.54, alto: -0.26, fov: 50 });
-          t.libera.posizione.set(30, 2.4, 10.6);
+          // un poco a lato dell'elicottero, all'altezza di una persona
+          const q = s.gioco.sessione.volo.adesso.posizione;
+          const [x, z] = [q.x - 3, q.z - 4.9];
+          t.libera.posizione.set(x, s.gioco.rilievo.altezza(x, z) + 2.4, z);
           s.prepara();
           return;
         }

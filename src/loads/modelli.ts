@@ -2,10 +2,11 @@ import * as THREE from 'three/webgpu';
 import { attribute, cameraPosition, float, mix, modelWorldMatrix, normalMap, positionGeometry, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { CONFIG } from '../config';
 import { leggiGlb } from '../core/glb';
-import { CARICHI, ID_CARICHI, type IdCarico } from './dati';
+import { ID_CARICHI, type IdCarico } from './dati';
 import { mezzoPuntino } from './funi';
+import { MURATI } from './murati';
 
-export const FILE_CARICHI = 'modelli/carichi.glb';
+const FILE_CARICHI = 'modelli/carichi.glb';
 
 /** Colore della vernice dei due container: il resto degli oggetti ha i suoi colori nel disegno. */
 const TINTE: Partial<Record<IdCarico, string>> = { container: '#2f5d86', containerPieno: '#8f3b2a' };
@@ -13,9 +14,11 @@ const TINTE: Partial<Record<IdCarico, string>> = { container: '#2f5d86', contain
 /** Un modello già in metri, con l'origine a terra: quanto serve per disegnarlo da solo o insieme ad altri. */
 interface Forma {
   geometria: THREE.BufferGeometry;
+  /** Se manca, il materiale comune dei carichi. */
+  materiale?: THREE.Material;
 }
 
-/** Tutti gli oggetti sollevabili, il gancio e la sua sicura: un solo file, un solo materiale. */
+/** Tutti gli oggetti sollevabili, il gancio e la sua sicura: un solo file e un solo materiale, più quelli disegnati come i mezzi della mappa. */
 export class Modelli {
   /** Per ogni oggetto, i tre livelli di dettaglio. */
   private readonly forme = new Map<string, Forma[]>();
@@ -24,7 +27,7 @@ export class Modelli {
   /** Quanto brilla il contorno, da 0 a 1. */
   readonly bagliore = uniform(1);
 
-  private constructor(scena: THREE.Object3D) {
+  private constructor(scena: THREE.Object3D, muratura: THREE.Material) {
     let m: THREE.MeshStandardMaterial | null = null;
     scena.updateMatrixWorld(true);
     scena.traverse((o) => {
@@ -41,23 +44,32 @@ export class Modelli {
     const vuoto = this.forme.get('container')!;
     this.forme.set('containerPieno', vuoto.map((f) => ({ geometria: gemella(f.geometria) })));
     for (const [nome, livelli] of this.forme) for (const f of livelli) tingi(f.geometria, new THREE.Color(TINTE[nome as IdCarico] ?? '#ffffff'));
+    for (const [nome, geometria] of MURATI()) this.forme.set(nome, [{ geometria, materiale: muratura }]);
     for (const id of ID_CARICHI) if (!this.forme.has(id)) throw new Error(`Manca il modello ${id}`);
     this.materiale = materiale(m);
     this.bordo = contorno(this.bagliore);
   }
 
-  static async carica(renderer: THREE.WebGPURenderer, avanzamento: (byte: number) => void): Promise<Modelli> {
-    return new Modelli(await leggiGlb(FILE_CARICHI, 'gli oggetti da sollevare', renderer, avanzamento));
+  static async carica(renderer: THREE.WebGPURenderer, muratura: THREE.Material): Promise<Modelli> {
+    return new Modelli(await leggiGlb(FILE_CARICHI, 'gli oggetti da sollevare', renderer, () => {}), muratura);
+  }
+
+  private forma(nome: string, livello: number): Forma {
+    const f = this.forme.get(nome);
+    if (!f) throw new Error(`Modello sconosciuto: ${nome}`);
+    return f[livello] ?? f[f.length - 1]!;
   }
 
   geometria(nome: string, livello = 0): THREE.BufferGeometry {
-    const f = this.forme.get(nome);
-    if (!f) throw new Error(`Modello sconosciuto: ${nome}`);
-    return (f[livello] ?? f[f.length - 1]!).geometria;
+    return this.forma(nome, livello).geometria;
+  }
+
+  materialeDi(nome: string): THREE.Material {
+    return this.forma(nome, 0).materiale ?? this.materiale;
   }
 
   mesh(nome: string, livello = 0): THREE.Mesh {
-    const o = new THREE.Mesh(this.geometria(nome, livello), this.materiale);
+    const o = new THREE.Mesh(this.geometria(nome, livello), this.materialeDi(nome));
     o.name = nome;
     o.castShadow = o.receiveShadow = true;
     return o;
@@ -162,35 +174,42 @@ function contorno(bagliore: THREE.UniformNode<'float', number>): THREE.MeshBasic
   return m;
 }
 
-/** Tanti oggetti fermi in un solo disegno: ognuno ha il suo posto fisso, e si può nascondere o spostare senza rifare gli altri. */
+/** Tanti oggetti fermi dello stesso materiale in un solo disegno: ognuno ha il suo posto fisso, e si può nascondere o spostare senza rifare gli altri. */
 export class Insieme {
   readonly mesh: THREE.Mesh;
-  private readonly posti: { v: number; nv: number; i: number; ni: number; g: THREE.BufferGeometry; visibile: boolean }[] = [];
+  private readonly posti: { v: number; nv: number; g: THREE.BufferGeometry; visibile: boolean; sfera: THREE.Sphere }[] = [];
   private readonly geometria = new THREE.BufferGeometry();
+  private daRifare = false;
 
   constructor(modelli: Modelli, nomi: readonly string[], livello: number) {
     let [nv, ni] = [0, 0];
     for (const n of nomi) {
       const g = modelli.geometria(n, livello);
-      const p = { v: nv, nv: g.getAttribute('position').count, i: ni, ni: g.index!.count, g, visibile: false };
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      const p = { v: nv, nv: g.getAttribute('position').count, g, visibile: false, sfera: new THREE.Sphere() };
       this.posti.push(p);
       nv += p.nv;
-      ni += p.ni;
+      ni += g.index!.count;
     }
-    const [uvs, tinta] = [new Float32Array(nv * 2), new Uint8Array(nv * 4)];
+    const [uvs, tinta, daTerra] = [new Float32Array(nv * 2), new Uint8Array(nv * 4), new Float32Array(nv)];
+    const murati = !!this.posti[0]!.g.getAttribute('daTerra');
     for (const p of this.posti) {
       uvs.set(p.g.getAttribute('uv').array, p.v * 2);
       tinta.set(p.g.getAttribute('tinta').array, p.v * 4);
+      if (murati) daTerra.set(p.g.getAttribute('daTerra').array, p.v);
     }
     this.geometria.setAttribute('position', new THREE.BufferAttribute(new Float32Array(nv * 3), 3));
     this.geometria.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nv * 3), 3));
     this.geometria.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
     this.geometria.setAttribute('tinta', new THREE.BufferAttribute(tinta, 4, true));
+    if (murati) this.geometria.setAttribute('daTerra', new THREE.BufferAttribute(daTerra, 1));
     this.geometria.setIndex(new THREE.BufferAttribute(new Uint32Array(ni), 1));
-    this.geometria.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
-    this.mesh = new THREE.Mesh(this.geometria, modelli.materiale);
+    this.geometria.setDrawRange(0, 0);
+    this.geometria.boundingSphere = new THREE.Sphere();
+    this.mesh = new THREE.Mesh(this.geometria, modelli.materialeDi(nomi[0]!));
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.mesh.name = `carichi_${livello}`;
+    this.mesh.visible = false;
   }
 
   poni(quale: number, m: THREE.Matrix4): void {
@@ -213,18 +232,35 @@ export class Insieme {
       a.addUpdateRange(p.v * 3, p.nv * 3);
       a.needsUpdate = true;
     }
+    p.sfera.copy(p.g.boundingSphere!).applyMatrix4(m);
+    this.daRifare ||= p.visibile;
   }
 
   mostra(quale: number, visibile: boolean): void {
     const p = this.posti[quale]!;
     if (p.visibile === visibile) return;
     p.visibile = visibile;
+    this.daRifare = true;
+  }
+
+  /** Da chiamare dopo i `mostra` di un fotogramma: si disegnano solo gli oggetti accesi, e solo se sono dentro lo sguardo. */
+  finisci(): void {
+    if (!this.daRifare) return;
+    this.daRifare = false;
     const a = this.geometria.index!;
-    const da = p.g.index!.array;
-    for (let i = 0; i < p.ni; i++) a.array[p.i + i] = visibile ? da[i]! + p.v : 0;
-    a.addUpdateRange(p.i, p.ni);
+    const sfera = this.geometria.boundingSphere!.makeEmpty();
+    let n = 0;
+    for (const p of this.posti) {
+      if (!p.visibile) continue;
+      const da = p.g.index!.array;
+      for (let i = 0; i < da.length; i++) a.array[n++] = da[i]! + p.v;
+      sfera.union(p.sfera);
+    }
+    this.geometria.setDrawRange(0, n);
+    this.mesh.visible = n > 0;
+    a.clearUpdateRanges();
+    if (!n) return;
+    a.addUpdateRange(0, n);
     a.needsUpdate = true;
   }
 }
-
-export const nomeDi = (id: IdCarico): string => CARICHI[id].nome;

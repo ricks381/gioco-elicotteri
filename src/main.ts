@@ -5,6 +5,7 @@ import { ascoltaErrori, erroreGrave } from './core/errori';
 import { Gioco } from './core/gioco';
 import { creaMotore } from './core/motore';
 import { ID_CARICHI } from './loads/dati';
+import { LUOGHI, postoElicottero } from './world/luoghi';
 import { leggiParametri } from './core/parametri';
 import { creaSim } from './core/sim';
 import { Ingressi } from './input/ingressi';
@@ -48,8 +49,9 @@ async function avvia(): Promise<void> {
   // un indirizzo con posizione, altezza o telecamera porta direttamente in volo
   else if (parametri.pos || parametri.alt !== null || parametri.cam || parametri.carico || parametri.corda) {
     const id = parametri.heli ?? 'seahawk';
-    const bordo = CONFIG.terreno.lato / 2 - 250;
-    const [x, z] = parametri.pos ?? [id === 'seahawk' ? CONFIG.vetrina.postoSeahawk : CONFIG.vetrina.postoChinook, 0];
+    const bordo = LUOGHI.lato / 2 - CONFIG.confini.avviso;
+    const casa = postoElicottero(id);
+    const [x, z] = parametri.pos ?? [casa.x, casa.z];
     // con un carico appeso serve almeno lo spazio per la corda
     const chi = ID_CARICHI.find((c) => c === parametri.carico);
     const corda = parametri.corda ?? (chi ? 15 : 0);

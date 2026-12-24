@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { CONFIG } from '../config';
-import { Carico, type Agganciabile, type PosaCarico } from '../physics/carico';
+import { Carico, SOPRA, type Agganciabile, type PosaCarico } from '../physics/carico';
 import { Corda } from '../physics/corda';
 import type { MondoFisico } from '../physics/mondo';
 import type { Volo } from '../physics/volo';
@@ -12,7 +12,6 @@ import { Cinghie, type DatiImbraco } from './cinghie';
 import type { Cortile, Pezzo } from './cortile';
 import type { IdCarico } from './dati';
 import { vistoDa, type Imbraco } from './imbraco';
-import { postoIniziale } from './posti';
 import { Soccorso, type EventoSoccorso } from './soccorso';
 import { Squadra } from './squadra';
 
@@ -71,7 +70,15 @@ export class Operazioni {
   }
 
   private posa(p: Pezzo, c: Carico): void {
-    c.metti(p.posto.posizione, p.posto.posizione.y, p.posto.rotazione);
+    const { posizione, rotazione } = p.posto;
+    // al posto di partenza si appoggia a ciò che c'è davvero lì sotto: molo, strada o prato
+    const inizio = p.posto === p.inizio;
+    c.metti(posizione, inizio ? undefined : posizione.y, rotazione);
+    // e lì si disegna da subito, senza doversi assestare quando comincia il volo
+    if (inizio) {
+      posizione.y = c.adesso.posizione.y - SOPRA;
+      this.cortile.posato(p);
+    }
   }
 
   /** Aggiunge verricello, addetto e persona da soccorrere. */
@@ -181,7 +188,7 @@ export class Operazioni {
 
   /** Appende subito un oggetto, per cominciare già in volo con il carico. */
   appendiSubito(id: IdCarico, metri: number): void {
-    const o = this.oggetti.find((x) => x.pezzo.id === id)!;
+    const o = this.oggetti.find((x) => x.pezzo.cosa === id)!;
     this.corda.cala(Math.max(metri, CONFIG.corda.minima));
     o.carico.appendi(this.corda);
     this.attrezzo.stendi();
@@ -211,7 +218,7 @@ export class Operazioni {
 
   /** Qualche oggetto non è più dove stava all'inizio? */
   get inDisordine(): boolean {
-    return !this.corda.carico && !this.corda.presa && (this.soccorso?.spostata || this.oggetti.some((o) => o.carico.salute < 1 || o.carico.adesso.posizione.distanceTo(postoIniziale(o.pezzo.id).posizione) > 0.5));
+    return !this.corda.carico && !this.corda.presa && (this.soccorso?.spostata || this.oggetti.some((o) => o.carico.salute < 1 || o.carico.adesso.posizione.distanceTo(o.pezzo.inizio.posizione) > 0.6));
   }
 
   /** Oggetto a portata del gancio, con il punto in cui scrivere il suo nome. */
@@ -234,6 +241,13 @@ export class Operazioni {
 
   private sveglia(o: Oggetto): void {
     if (!o.pezzo.vivo) this.cortile.svegliato(o.pezzo);
+  }
+
+  /** Si è mosso più di così da dove è disegnato? A inizio volo tutti gli oggetti della mappa si assestano di un paio di centimetri, e quello non conta. */
+  private scostato(o: Oggetto, tanto: number): boolean {
+    const { posizione, rotazione } = o.carico.adesso;
+    const { posto } = o.pezzo;
+    return posizione.distanceTo(posto.posizione) > tanto || rotazione.angleTo(posto.rotazione) > tanto;
   }
 
   /** Da chiamare prima del passo degli elicotteri. */
@@ -287,7 +301,7 @@ export class Operazioni {
       const { carico, pezzo } = o;
       const { posizione, rotazione } = carico.adesso;
       const m = pezzo.imbraco;
-      if (carico.corda || !carico.fermo) this.sveglia(o);
+      if (carico.corda || (!carico.fermo && this.scostato(o, CONFIG.carichi.assesta))) this.sveglia(o);
       if (pezzo.vivo || !m.fermo) {
         if (!m.fermo || carico.corda || !carico.fermo) {
           if (!carico.fermo) m.sveglia();
@@ -298,6 +312,10 @@ export class Operazioni {
           this.cortile.posato(pezzo);
           this.cortile.salva();
         }
+      } else if (carico.fermo && this.scostato(o, 0.005)) {
+        // assestato: si disegna dov'è davvero
+        pezzo.posto = { posizione: posizione.clone(), rotazione: rotazione.clone() };
+        this.cortile.posato(pezzo);
       }
       if (carico.colpo > 0) {
         this.alEvento({ tipo: 'botta', chi: carico, velocita: carico.colpo, salute: carico.salute });
@@ -327,7 +345,7 @@ export class Operazioni {
       vicino?.segnala(true);
       this.segnalato = vicino;
     }
-    const vivi: { pezzo: Pick<Pezzo, 'linee'>; appeso: boolean }[] = this.oggetti.filter((o) => o.pezzo.vivo).map((o) => ({ pezzo: o.pezzo, appeso: o === appeso }));
+    const vivi: { pezzo: Pick<Pezzo, 'linee'>; appeso: boolean }[] = this.oggetti.filter((o) => o.pezzo.vivo && (o === appeso || this.cortile.siVedonoCinghie(o.pezzo))).map((o) => ({ pezzo: o.pezzo, appeso: o === appeso }));
     const portato = this.trasportato;
     if (portato) {
       const { prima, adesso } = portato.volo;

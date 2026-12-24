@@ -67,6 +67,7 @@ export function mostraImpostazioni(gioco: Gioco, volo: InterfacciaVolo, ingressi
         )),
         scelta('Accensione', 'avvioRapido', [[true, '5 secondi'], [false, '25 secondi']]),
         scelta('Vento', 'vento', [['calmo', 'Calmo'], ['leggero', 'Leggero'], ['forte', 'Forte']]),
+        scelta('Mare', 'mare', [['calmo', 'Calmo'], ['mosso', 'Mosso'], ['agitato', 'Agitato'], ['tempesta', 'Tempesta']]),
         scelta('Carburante', 'carburante', [[true, 'Si consuma'], [false, 'Infinito']]),
         el('h2', '', 'Schermo e suoni'),
         di('hud', scelta('Strumenti', 'hud', [['completo', 'Completi'], ['minimo', 'Minimi'], ['spento', 'Spenti']])),

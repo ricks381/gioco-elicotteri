@@ -7,7 +7,7 @@ import { apri } from './browser.mjs';
 const LIMITI = { programmi: 0, texture: 0, megabyte: 2 };
 const FOTOGRAMMI = 12;
 
-async function volo(parametri, scene) {
+async function volo(parametri, scene, rifai = false) {
   const b = await apri({ schermo: { width: 590, height: 410 } });
   try {
     await b.pagina.addInitScript(() => {
@@ -41,6 +41,33 @@ async function volo(parametri, scene) {
       const { programmi, texture, megabyte } = r.conta;
       console.log(`${ok ? 'ok ' : 'NO '} ${nome}: per fotogramma ${programmi.toFixed(1)} programmi, ${texture.toFixed(1)} texture, ${megabyte.toFixed(2)} MB (corda ${r.corda.toFixed(1)} m, riquadro ${r.riquadro ? 'acceso' : 'spento'}${r.carico && `, ${r.carico}`})`);
     }
+    if (rifai) {
+      const r = await b.pagina.evaluate(async () => {
+        const g = window.__sim.gioco;
+        const peso = () => g.motore.renderer.info.memory.texturesSize / 1048576;
+        const uno = async () => { g.avanza(1000 / 60); await new Promise((q) => setTimeout(q, 0)); };
+        const rifatti = async (cambia) => {
+          await uno();
+          window.__conta.programmi = 0;
+          const prima = peso();
+          cambia();
+          for (let i = 0; i < 2; i++) await uno();
+          return { programmi: window.__conta.programmi, cresce: peso() - prima };
+        };
+        return {
+          ora: await rifatti(() => g.ora(16)),
+          // senza foschia ogni programma va davvero rifatto: non deve restare in memoria una seconda copia delle immagini
+          tutto: await rifatti(() => (g.motore.scena.fogNode = null)),
+        };
+      });
+      for (const [ok, testo] of [
+        [r.ora.programmi === 0, `cambiando l'ora non si rifà nessun programma (${r.ora.programmi})`],
+        [r.tutto.programmi > 0 && r.tutto.cresce < 1, `rifacendo ${r.tutto.programmi} programmi le immagini non si moltiplicano (${r.tutto.cresce.toFixed(0)} MB in più)`],
+      ]) {
+        if (!ok) process.exitCode = 1;
+        console.log(`${ok ? 'ok ' : 'NO '} ${testo}`);
+      }
+    }
     if (b.errori.length) throw new Error(b.errori.join('\n'));
   } finally {
     await b.chiudi();
@@ -48,11 +75,11 @@ async function volo(parametri, scene) {
 }
 
 await Promise.all([
-  volo('pos=33,15&alt=10&hdg=20', [
+  volo('pos=1163,1915&alt=10&hdg=20', [
     ['Seahawk, corda a bordo', ''],
     ['Seahawk, corda calata', 's.corda({ cala: 8 })'],
     ['Seahawk, corda calata, riquadro spento', 's.gioco.impostazioni.riquadro = false'],
     ['Seahawk, vista dal gancio', "s.gioco.sessione.telecamere.tipo = 'gancio'"],
   ]),
-  volo('heli=ch47&carico=camion&corda=15', [['Chinook con il camion', '']]),
+  volo('heli=ch47&carico=camion&corda=15', [['Chinook con il camion', '']], true),
 ]);

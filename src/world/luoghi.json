@@ -1,0 +1,16 @@
+{
+  "_": "Dove stanno le cose sulla mappa, in metri: x verso est, z verso sud, centro 0,0. Lo leggono sia il gioco sia tools/mondo. Se si cambia qualcosa va rilanciato `npm run mondo`.",
+  "lato": 10240,
+  "celle": 2048,
+  "lontano": { "lato": 40960, "celle": 512 },
+  "base": { "x": 1130, "z": 1900, "y": 14 },
+  "aeroporto": { "x0": 930, "x1": 1420, "z0": 780, "z1": 3020, "raccordo": 260 },
+  "pista": { "x": 1300, "z": 1900, "lunga": 2000, "larga": 45 },
+  "faro": { "x": -2800, "z": -400, "y": 17, "raggio": 15, "raccordo": 24 },
+  "paese": { "x": 300, "z": -700, "campo": { "x": 214, "z": -560 } },
+  "porto": { "x": -600, "z": 900, "y": 2.4, "piazzola": { "x": -482, "z": 1022 } },
+  "segheria": { "x": 1650, "z": -620 },
+  "rifugio": { "x": 2700, "z": -2600, "y": 850, "raggio": 17, "raccordo": 60, "pendenza": 4.5, "verso": 215 },
+  "cima": { "x": 3200, "z": -3200, "y": 1200 },
+  "deserto": { "x": 3500, "z": 3200, "raggio": 1500 }
+}

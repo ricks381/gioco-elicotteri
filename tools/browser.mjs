@@ -33,6 +33,8 @@ export async function apri({ webgpu = true, schermo = IPAD, densita = 1 } = {}) 
       const guasto = await pagina.evaluate(() => document.querySelector('.guasto pre')?.textContent);
       if (guasto) throw new Error(`Il gioco non è partito:\n${guasto}`);
       if (ferma) await pagina.evaluate(() => { window.__sim.pausa(true); window.__sim.imposta({ gira: false }); });
+      // gli oggetti da sollevare arrivano poco dopo l'avvio. Prima la pausa: senza scheda video i fotogrammi dell'attesa farebbero la fila per minuti
+      await pagina.evaluate(() => window.__sim.gioco.oggetti().then(() => {}));
     },
     /** Disegna e salva un fotogramma senza interfaccia. */
     async foto(percorso) {

@@ -7,14 +7,14 @@ import { Pilota } from '../src/input/pilota';
 import { MondoFisico } from '../src/physics/mondo';
 import { Volo, type Evento, type Partenza } from '../src/physics/volo';
 import type { IdElicottero } from '../src/vehicles/dati';
-import { Rilievo } from '../src/world/rilievo';
+import { terrenoDiProva } from './terrenoDiProva';
 
 const DT = 1 / CONFIG.fisica.passiAlSecondo;
 const DUE: IdElicottero[] = ['seahawk', 'ch47'];
 let mondo: MondoFisico;
 
 beforeAll(async () => {
-  mondo = await MondoFisico.crea(new Rilievo());
+  mondo = await MondoFisico.crea(terrenoDiProva());
 });
 afterAll(() => mondo.libera());
 

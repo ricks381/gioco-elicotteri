@@ -29,7 +29,7 @@ function faOmbra(nome: string, materiale: string, daLontano: boolean): boolean {
   if (/^(pedale|cloche|collettivo|luce_)/.test(nome) || materiale === 'plancia') return false;
   if (materiale === 'fodera') return nome.startsWith('rampa_alette');
   if (nome.startsWith('porta_')) return materiale === 'vernice';
-  return !daLontano || !/^(testa|pilota|ammort|piatto|faro)/.test(nome);
+  return !daLontano || !/^(testa|pilota|ammort|piatto|faro|imbracatura|gancio|verricello|porta_)/.test(nome);
 }
 
 /** Un elicottero caricato, con le parti mobili raggiungibili per nome. */
@@ -113,12 +113,14 @@ export class Elicottero {
     const [a, b] = CONFIG.aspetto.leggero;
     // un margine evita di cambiare avanti e indietro stando proprio sul confine
     const oltre = (soglia: number, gia: boolean) => lontano > soglia * (gia ? 0.94 : 1.06);
-    const nuovo = this.livelli[2]!.length && oltre(b, this.livello === 2) ? 2 : this.livelli[1]!.length && oltre(a, this.livello >= 1) ? 1 : 0;
+    const nuovo = this.livelli[2]!.length && oltre(b, this.livello >= 2) ? (oltre(CONFIG.aspetto.sagoma, this.livello === 3) ? 3 : 2) : this.livelli[1]!.length && oltre(a, this.livello >= 1) ? 1 : 0;
     const vicino = !oltre(CONFIG.aspetto.minuto, !this.vicino);
     if (nuovo !== this.livello || vicino !== this.vicino) {
       this.livello = nuovo;
       this.vicino = vicino;
-      this.livelli.forEach((l, i) => l.forEach((o) => (o.visible = i === nuovo)));
+      this.livelli.forEach((l, i) => l.forEach((o) => (o.visible = i === Math.min(nuovo, 2))));
+      // lontanissimo restano solo fusoliera, vetri grandi e pale: il resto è più piccolo di un puntino
+      if (nuovo === 3) for (const o of this.livelli[2]!) o.visible = this.siVedeDaLontano(o as THREE.Mesh);
       if (!vicino) for (const o of this.minuti) o.visible = false;
       for (const o of this.ombreMinute) o.castShadow = vicino;
     }
@@ -128,6 +130,12 @@ export class Elicottero {
     this.stato.inverso.value.copy(this.radice.children[0]!.matrixWorld).invert();
     this.luci.anima(dt, this.impianti, this.veloce, camera.position);
     if (this.lettura) this.cruscotto?.aggiorna(dt, this.lettura, lontano < 14);
+  }
+
+  private siVedeDaLontano(o: THREE.Mesh): boolean {
+    if (!/^(vernice|pale|meccanica)$/.test((o.material as THREE.Material).name)) return false;
+    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+    return o.geometry.boundingSphere!.radius > 1.3;
   }
 
   get haLuci(): boolean {

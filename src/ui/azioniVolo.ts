@@ -27,6 +27,7 @@ export interface Interfaccia {
   inquadra(t: Telecamera): void;
   pausa(): void;
   comandi(): void;
+  mappa(): void;
   cambiate(): void;
   /** L'elicottero ai comandi è cambiato o è ripartito. */
   ricollega(): void;
@@ -143,7 +144,7 @@ export class AzioniVolo {
       perche: (s) => (s.operazioni.corda.carico || s.operazioni.corda.presa ? 'Prima sgancia il carico' : s.operazioni.inDisordine ? null : 'È già tutto al suo posto'),
       fai: (s) => {
         s.operazioni.riordina();
-        this.dico('Gli oggetti sono tornati al loro posto, a est del piazzale', 'bene');
+        this.dico('Gli oggetti sono tornati ai loro posti', 'bene');
       },
     },
 
@@ -187,7 +188,7 @@ export class AzioniVolo {
     },
     rifornisci: {
       nome: () => 'Fai il pieno',
-      perche: (s) => (!s.volo.consumaCarburante ? 'Il carburante è infinito' : !s.sulPiazzale ? 'Atterra sul piazzale della base' : s.volo.carburante > s.volo.carattere.carburante - 1 ? 'Il serbatoio è già pieno' : null),
+      perche: (s) => (!s.volo.consumaCarburante ? 'Il carburante è infinito' : !s.sulPiazzale ? 'Atterra all\'aeroporto o sull\'isolotto' : s.volo.carburante > s.volo.carattere.carburante - 1 ? 'Il serbatoio è già pieno' : null),
       fai: (s) => {
         s.volo.carburante = s.volo.carattere.carburante;
         suona('bene');
@@ -202,7 +203,7 @@ export class AzioniVolo {
     },
     comandi: { fai: () => this.ui.comandi() },
     pausa: { fai: () => this.ui.pausa() },
-    mappa: { fai: () => this.dico('{ruota|La ruota delle azioni si apre dal controller|Per la ruota delle azioni tieni premuto @}') },
+    mappa: { fai: () => this.ui.mappa() },
   };
 
   private troppoVeloce(): string {

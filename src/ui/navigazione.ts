@@ -225,6 +225,15 @@ export class Navigazione {
       const s = this.strato;
       if (c.situazione === 'vetrina') righe.push([['A'], 'Conferma'], [['LB', 'RB'], 'Elicottero'], [['RS'], 'Gira'], [['LT', 'RT'], 'Zoom']);
       else if (c.situazione === 'foto') righe.push([['LS'], 'Muovi'], [['RS'], 'Guarda'], [['LT', 'RT'], 'Scendi e sali'], [['LB', 'RB'], 'Inclina'], [['Su', 'Giu'], 'Zoom'], [['X'], 'Nascondi'], [['A'], 'Scatta'], [['B'], 'Esci']);
+      else if (c.situazione === 'mappa') {
+        // i pulsanti della mappa dicono cosa si può fare con ciò che sta sotto il cursore
+        const puo = (a: IdAzione) => document.querySelector(`.mappa [data-azione='${a}']:not([hidden])`)?.textContent;
+        const [meta, parti] = [puo('mappaDestinazione'), puo('mappaParti')];
+        righe.push([['LS'], 'Muovi'], [['LT', 'RT'], 'Zoom']);
+        if (meta) righe.push([['A'], meta]);
+        if (parti) righe.push([['X'], parti]);
+        righe.push([['B'], 'Chiudi']);
+      }
       else if (c.situazione === 'menu' && s) {
         const maniglia = this.scelto?.classList.contains('maniglia');
         if (maniglia) righe.push([['RS'], 'Sposta']);

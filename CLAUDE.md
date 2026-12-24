@@ -29,7 +29,9 @@ Simulatore di elicotteri per iPad (SH-60B Seahawk e CH-47 Chinook). La specifica
 - Fisica a 120 passi al secondo fissi, con interpolazione nel disegno (`src/core/ciclo.ts`).
 - Origine di ogni elicottero: sotto l'albero del rotore, circa all'altezza del baricentro. `suolo` in `src/vehicles/dati.ts` dice dove stanno le ruote.
 - Nomi di file, variabili e commenti in italiano.
+- Primo caricamento sotto 45 MB (oggi 44,3): prima di aggiungere file guardare cosa si può scaricare dopo, durante il menu (`Gioco.oggetti`, `Gioco.arruola`).
 - Limiti dei modelli: LOD0 al massimo 90.000 triangoli. Meno di 200 disegni per fotogramma.
+- Per posare qualcosa sulla mappa si usa `mondo.appoggio(x, z)`: trova piazzali, moli e strade sopra il terreno.
 - Le altezze nelle viste (`sguardo` in `dati.ts`) partono dal suolo, non dall'albero del rotore.
 
 ## Tecnologia
@@ -42,6 +44,10 @@ Attenzione, in questa versione di Three.js:
 - `renderer.info.render` si azzera a ogni fotogramma: va letto subito dopo `render()` (vedi `Gioco.disegna`).
 - Chi disegna la scena su un'altra immagine (`RenderTarget`) deve darle lo stesso formato, gli stessi campioni e lo stesso `colorSpace` (`LinearSRGBColorSpace`) di quella grande, altrimenti si rifanno tutti i programmi a ogni passaggio.
 - `DynamicDrawUsage` ricarica tutto l'attributo a ogni passata, anche se non è cambiato: per ciò che si aggiorna basta `needsUpdate`.
+- La funzione `Fn(() => …)` di un materiale riparte **ogni volta che si prepara un programma nuovo**: mai creare lì dentro texture o altri oggetti pesanti (le immagini del terreno, 54 MB, si moltiplicavano). Si creano fuori, una volta sola.
+- Assegnare un nuovo `scena.fogNode` (o `environmentNode`) fa rifare **tutti** i programmi: si crea una volta e poi si cambiano i valori degli `uniform`.
+- Un attributo intero passato dai vertici ai punti arriva con piccoli errori: va arrotondato (`add(0.5).floor()`) prima di usarlo come indice o con `mod`.
+- Gli oggetti a istanze contano come un disegno solo, ma ogni passata d'ombra ne aggiunge un altro: `castShadow` solo a ciò che da lì fa un'ombra che si vede (`Elicottero.faOmbra`).
 - `PMREMGenerator.fromScene` restituisce un `CubeRenderTarget`.
 - Rapier pesa molto (1,7 MB compressi): si carica con `import()` solo quando serve.
 
@@ -53,12 +59,15 @@ Attenzione, in questa versione di Three.js:
 | `npm run build` | controllo dei tipi e compilazione in `dist/` |
 | `npm run foto -- cartella [scene] [--sequenza=12] [--passi=30] [--parametri="..."]` | foto o sequenze delle scene di controllo |
 | `node tools/confronto.mjs cartella` | WebGPU e WebGL2 devono dare la stessa immagine, da fermi, in volo e con la corda |
-| `node tools/interfaccia.mjs cartella [menu\|volo\|scelte\|impianti\|rampa\|corda\|soccorso]` | tocchi, leve, trascinamenti e misure dei pulsanti su schermo da iPad (senza nome: tutte e sette le parti; meglio due file di parti in parallelo, 85 s) |
-| `node tools/controller.mjs cartella [classico\|simulatore\|menu\|mezzi\|pannelli\|focus\|muto\|prova]` | gioca con un controller finto: ogni azione nei due schemi, ruota, menu, scollegamento, foto, disposizione sconosciuta (senza nome: tutte tranne `prova`, circa 80 s) |
-| `node tools/fluido.mjs` | in volo e con la corda non si deve ricostruire nulla a ogni fotogramma (30 s). Da lanciare a ogni modifica della grafica: nel cloud questo difetto non si vede, sull'iPad porta a 2 fps |
-| `node tools/prova.mjs cartella [breve]` | prova di 60 s, misure, schermata d'errore |
+| `node tools/interfaccia.mjs cartella [menu\|volo\|scelte\|impianti\|rampa\|corda\|soccorso\|mappa]` | tocchi, leve, trascinamenti e misure dei pulsanti su schermo da iPad (anche più parti insieme; senza nome tutte e otto: circa 4 minuti) |
+| `node tools/controller.mjs cartella [classico\|simulatore\|menu\|mezzi\|pannelli\|focus\|muto\|prova]` | gioca con un controller finto: ogni azione nei due schemi, ruota, menu, scollegamento, foto, disposizione sconosciuta (anche più parti insieme; senza nome tutte tranne `prova`: circa 6 minuti) |
+| `node tools/fluido.mjs` | in volo, con la corda e cambiando l'ora non si deve ricostruire nulla, e rifacendo i programmi la memoria non deve crescere (circa 60 s). Da lanciare a ogni modifica della grafica: nel cloud questo difetto non si vede, sull'iPad porta a 2 fps |
+| `node tools/prova.mjs cartella [breve]` | prova di 60 s, misure, schermata d'errore (circa 3 minuti; `breve` salta la prova) |
 | `npm run modelli [-- seahawk\|ch47]` | rigenera le copie di gioco dagli originali (15 s; due minuti se cambia la forma). Il file del Seahawk deve restare identico se non si tocca la sua regia |
 | `npm run carichi`, `npm run persone` | rigenerano `carichi.glb` (oggetti, gancio, cinghie) e `persone.glb` (persona da soccorrere e addetto) |
+| `npm run mondo` | rifà il terreno di 10 km (70 s): `public/mondo/altezze.bin`, `suolo.bin`, `alberi.bin`, `mappa.webp` e `src/world/tracciati.json` (strade, torrente). I luoghi stanno in `src/world/luoghi.json`, usato anche dal gioco. A ogni modifica: `npm test`, poi foto dall'alto delle strade toccate |
+| `npm run superfici` | immagini di terreno ed edifici (`terreno-*.ktx2`, `edifici-*.ktx2`) da Poly Haven |
+| `npm run piante` | alberi, cespugli ed erba con Blender (`piante*.ktx2`, `piante.bin`) |
 | `python tools/blender/incastri.py` | controlla che pale e coda non si tocchino mentre si ripiegano |
 | `python tools/blender/fotografa.py file.glb cartella nome` | foto di un modello con Blender |
 
@@ -73,24 +82,32 @@ La macchina non ha scheda video. WebGPU funziona solo con il Chromium completo e
 
 ## Parametri nell'indirizzo
 
-Attivi ora: `heli` (seahawk, ch47), `hdg` (gradi), `pos` (x,z), `alt`, `cam` (con uno di questi tre si parte già in volo), `ora` (0-24), `hud=0`, `parti=1`, `diagnosi=1`, `prova=1`, `controller=1` (prova del controller), `webgl=1`, `fuorischermo=1`, `carico` (nome di un oggetto di `src/loads/dati.ts`: si parte con quello appeso) e `corda` (metri).
+Attivi ora: `heli` (seahawk, ch47), `hdg` (gradi), `pos` (x,z sulla mappa), `alt`, `cam` (con uno di questi tre si parte già in volo), `ora` (0-24), `hud=0`, `parti=1`, `diagnosi=1`, `prova=1`, `controller=1` (prova del controller), `webgl=1`, `fuorischermo=1`, `carico` (nome di un oggetto di `src/loads/dati.ts`: si parte con quello appeso) e `corda` (metri).
 Letti e controllati, ma **avranno effetto nelle prossime fasi**: `meteo`, `seed` (Fase 6).
 
 ## Interfaccia di prova
 
-`window.__sim`: `stato()`, `imposta({vista, ora, parti, gira, risoluzione, nuvole})`, `pausa(si)`, `avanza(passi)`, `vivi(secondi, {fps, disegna})`, `vola(id, {x, z, altezza, prua})`, `comandi({su, gira, avanti, destra}, modalita)`, `impianti({portellone, porta, pieghe, luci, faro}, id)` (in volo; con la telecamera `foto` il mondo è fermo), `corda({cala, muovi, aggancia, sgancia, appendi, metti, verricello})`, `inquadra(telecamera)`, `prepara()`, `finisci()`, `camera(posizione, bersaglio)`, `muovi(id, gruppo, gradi)`, `provaParte(id, gruppo)`, `disegna()`, `foto()`.
+`window.__sim`: `stato()`, `imposta({vista, ora, parti, gira, risoluzione, nuvole})`, `pausa(si)`, `avanza(passi)`, `vivi(secondi, {fps, disegna})`, `vola(id, {x, z, altezza, prua, mappa})`, `comandi({su, gira, avanti, destra}, modalita)`, `impianti({portellone, porta, pieghe, luci, faro}, id)` (in volo; con la telecamera `foto` il mondo è fermo), `corda({cala, muovi, aggancia, sgancia, appendi, metti, verricello})`, `inquadra(telecamera)`, `prepara()`, `finisci()`, `camera(posizione, bersaglio, mappa)`, `luoghi`, `muovi(id, gruppo, gradi)`, `provaParte(id, gruppo)`, `disegna()`, `foto()`.
+
+**Coordinate**: senza `mappa: true` (terzo argomento `true` per `camera`) sono riferite al piazzale di casa, `BASE` in `src/world/luoghi.ts` (1130, 1900); con `mappa` sono quelle della mappa, come `pos` nell'indirizzo e `volo.adesso.posizione`. `__sim.luoghi` dà i nomi e le coordinate di tutti i posti.
+Nel cloud un fotogramma dura secondi: nelle prove si tiene il gioco in pausa e si fa andare il tempo con `vivi(…)`. I carichi arrivano dopo l'avvio: `await __sim.gioco.arruolata`.
 
 ## Struttura
 
-- `src/core` `riquadro.ts` (vista dal gancio), `glb.ts` (lettura dei modelli), motore, ciclo, parametri, statistiche, errori, prova automatica; `sessione.ts` (un volo dall'inizio alla fine), `telecamere.ts`, `leva.ts` (una leva sotto il dito), `risoluzione.ts` (risoluzione automatica), `impostazioni.ts` (scelte salvate), `album.ts` (foto tenute nel gioco), `veglia.ts` (schermo acceso)
+- `src/core` `tragitto.ts` (la telecamera passa da un'inquadratura all'altra scavalcando gli edifici), `riquadro.ts` (vista dal gancio), `glb.ts` (lettura dei modelli), motore, ciclo, parametri, statistiche, errori, prova automatica; `sessione.ts` (un volo dall'inizio alla fine), `telecamere.ts`, `leva.ts` (una leva sotto il dito), `risoluzione.ts` (risoluzione automatica), `impostazioni.ts` (scelte salvate), `album.ts` (foto tenute nel gioco), `veglia.ts` (schermo acceso)
 - `src/input` dita, controller e tastiera, che producono le stesse azioni: `azioni.ts` (elenco unico), `schemi.ts` (tasti), `ingressi.ts` (il centro), `lettore.ts`, `curve.ts`, `pressioni.ts`, `fuoco.ts` (iPadOS che toglie il focus alla pagina: conta se il controller parla ancora), `tastiera.ts`, `pilota.ts` (dalle azioni ai comandi di volo), `guidata.ts`, `scelte.ts`. Chi pilota, muove la corda o apre un menu legge solo le azioni
-- `src/physics` volo, senza grafica e provabile da solo: `volo.ts` mette insieme `rotore.ts`, `turbina.ts`, `carrello.ts`, `controllo.ts` (il pilota automatico), `atmosfera.ts`, `mondo.ts` (terreno e ostacoli)
+- `src/physics` volo, senza grafica e provabile da solo: `volo.ts` mette insieme `rotore.ts`, `turbina.ts`, `carrello.ts`, `controllo.ts` (il pilota automatico), `atmosfera.ts`, `mondo.ts` (terreno, mare e ostacoli), `onde.ts` (le onde: le stesse per disegno e galleggiamento), `soffio.ts` (aria del rotore a terra)
   - corda e carichi: `corda.ts` (la fisica: due estremi e una molla), `filo.ts` (i 32 punti che si vedono), `carico.ts` (un oggetto: urti, aria, galleggiamento), `persona.ts`, `trasporto.ts` (un elicottero appeso all'altro)
-- `src/loads` oggetti da sollevare: `dati.ts` (pesi, forme, attacchi), `operazioni.ts` (mette insieme tutto durante un volo), `cortile.ts` e `posti.ts` (dove stanno, anche salvati), `attrezzo.ts` e `funi.ts` (disegno di corda e gancio), `imbraco.ts` e `cinghie.ts` (cinghie molli e tese), `sagoma.ts` (contorno giallo), `soccorso.ts` e `squadra.ts` (persona e addetto al verricello)
+- `src/loads` oggetti da sollevare: `dati.ts` (pesi, forme, attacchi), `operazioni.ts` (mette insieme tutto durante un volo), `cortile.ts` e `posti.ts` (dove stanno, anche salvati), `attrezzo.ts` e `funi.ts` (disegno di corda e gancio), `modelli.ts` (tutti gli oggetti in pochi disegni), `murati.ts` (oggetti fatti con i pezzi dei mezzi), `imbraco.ts` e `cinghie.ts` (cinghie molli e tese), `sagoma.ts` (contorno giallo), `soccorso.ts` e `squadra.ts` (persona e addetto al verricello)
 - `src/vehicles` dati reali degli elicotteri (`dati.ts`), modello (`elicottero.ts`), pale che girano (`rotori.ts`), `materiali.ts` (vernice, vetri, usura), `impianti.ts` (portellone e ripiegamento), `luci.ts`, `piloti.ts`, `cruscotto.ts` (strumenti con dati veri)
-- `src/world` cielo, sole, terreno di prova (`rilievo.ts`, `mappaSuolo.ts`, calcolati fuori dal filo principale da `generatore.ts`), campo di volo, `opaco.ts` (terra che non luccica)
+- `src/world` il mondo. **Tutto ciò che è fermo si unisce in pochi disegni**: non aggiungere `Mesh` sparse
+  - forma: `generatore.ts` e `genera.ts` (aprono i file di `public/mondo` fuori dal filo principale), `rilievo.ts` (altezze, uguali per fisica e disegno), `suolo.ts` (che cosa c'è in un punto: materiale, strada, campo), `luoghi.ts` e `luoghi.json` (dove stanno le cose)
+  - natura: `terreno.ts` (riquadri di `riquadri.ts` e materiali), `mare.ts`, `piante.ts`, `erba.ts`, `rocce.ts`, `opaco.ts` (terra che non luccica), `cielo.ts`, `sole.ts`
+  - costruzioni: `cantiere.ts` (pezzi semplici da unire: scatole, tubi, lastre, urti), `muratura.ts` (il loro unico materiale), `superfici.ts`, `edifici.ts`, `costruzioni.ts` (mette insieme i quartieri), `aeroporto.ts`, `campo.ts` (maniche a vento), `isolotto.ts`, `faro.ts`, `paese.ts`, `porto.ts`, `fuorimano.ts` (rifugio, segheria, deserto), `strade.ts`, `luci.ts` (tutte le lampade in un disegno)
+  - cose vive: `traffico.ts`, `barche.ts`, `mezzi.ts`, `mobili.ts` (molti pezzi mobili in un disegno), `gabbiani.ts`, `aria.ts` (fumo e bandiere), `segnalatore.ts` (addetto alla piazzola)
 - `src/fx` particelle
-- `src/ui` menu, volo (`volo.ts`, `leve.ts`, `strumenti.ts`, `gancio.ts`, `segnali.ts`, `ruota.ts`, `azioniVolo.ts`), impostazioni, foto e album, diagnosi, crediti, prova; per il controller `regia.ts` (collega gli ingressi alle schermate), `navigazione.ts` (selezione nei menu), `scritte.ts` e `glifi.ts` (suggerimenti con le icone dei tasti), `controller.ts`, `disegnoController.ts`, `provaController.ts`
+- `src/ui` menu, volo (`volo.ts`, `leve.ts`, `strumenti.ts`, `gancio.ts`, `segnali.ts`, `ruota.ts`, `azioniVolo.ts`), mappa a tutto schermo (`mappa.ts`), impostazioni, foto e album, diagnosi, crediti, prova; per il controller `regia.ts` (collega gli ingressi alle schermate), `navigazione.ts` (selezione nei menu), `scritte.ts` e `glifi.ts` (suggerimenti con le icone dei tasti), `controller.ts`, `disegnoController.ts`, `provaController.ts`
 - `tools` preparazione dei modelli e controlli; `finitura.mjs` (texture KTX2 e versioni leggere)
+- `tools/mondo` `genera.py` (regia del terreno), `rilievo.py` (montagne, coste, dune, torrente), `attrezzi.py` (erosione, frane, scrittura dei file), `superfici.mjs`; `tools/piante` alberi ed erba
 - `tools/blender` completamento dei modelli: `seahawk.py` e `chinook.py` (regie), `officina.py` (attrezzi comuni alle due), `pilota.py`, `vetri.py`, `pezzi.py`, `forme.py`, `texture.py`; per il Chinook `curve.py` (arrotonda la fusoliera), `ingrandisci.py` (texture più nitide), `plancia.py` (disegna cruscotto e consolle). Per i carichi `banco.py` (attrezzi), `oggetti.py` (gli oggetti), `carichi.py` e `persone.py` (regie). Con `BOZZA=1` si controlla solo la geometria in 6 s. Attenzione al verso dei triangoli: Blender mostra anche le facce rovesciate, il gioco no
 - `docs/modelli.md` cosa è separato e cosa no nei due modelli

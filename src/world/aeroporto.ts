@@ -137,8 +137,10 @@ export function aeroporto(luci: Luce[]): { terra: Cantiere; muri: Cantiere; mani
     }
     // strada d'ingresso, parcheggio e strada di servizio
     const ingresso = 2020;
-    rullo(896, ingresso - 3.7, 1000, ingresso + 3.7);
+    rullo(903, ingresso - 3.7, 1000, ingresso + 3.7);
     rullo(993, 1800, 1000, 2098);
+    // slarghi in fondo, dove i mezzi di servizio tornano indietro
+    for (const z of [1800, 2086]) rullo(986, z, 1008, z + 12);
     rullo(1000, nord - 11, 1050, nord - 4);
     rullo(1000, 1828.6, 1034.5, 1848);
     rullo(1000, BASE.z - 3.5, BASE.x - lunghezza / 2, BASE.z + 3.5);

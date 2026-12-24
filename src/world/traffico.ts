@@ -103,17 +103,21 @@ export class Traffico {
 
   constructor(muratura: Muratura, private readonly rilievo: Rilievo) {
     const caso = dado(98);
-    const linea = (...nomi: [string, boolean?][]) => nomi.flatMap(([nome, contro], i) => {
+    const linea = (...nomi: [string, boolean?][]) => nomi.map(([nome, contro]) => {
       const punti = STRADE.find((s) => s.nome === nome)!.punti;
-      const l = fitta(contro ? [...punti].reverse() : punti, 6);
-      return i ? l.slice(1) : l;
+      return fitta(contro ? [...punti].reverse() : punti, 6);
+    }).reduce((prima, l) => {
+      // una strada può finire a metà di quella dopo: si prosegue dal punto più vicino
+      const [x, z] = prima.at(-1)!;
+      const quanto = l.map((p) => Math.hypot(p[0] - x, p[1] - z));
+      return [...prima, ...l.slice(quanto.indexOf(Math.min(...quanto)) + 1)];
     });
     const c = CONFIG.traffico;
     const { paese } = LUOGHI;
     const strada = (x: number, z: number) => (Math.hypot(x - paese.x, z - paese.z) < 260 ? c.paese : c.strada);
     const costa = anello(linea(['costiera nord'], ['paese-porto'], ['costiera sud']), 1.75, strada);
     const est = anello(linea(['paese-aeroporto'], ['aeroporto-est']), 1.75, strada);
-    const porto = anello(linea(['porto-aeroporto'], ['aeroporto-est']), 1.75, strada);
+    const porto = anello(linea(['porto-aeroporto'], ['paese-aeroporto'], ['aeroporto-est']), 1.75, strada);
     const pezzi: Cantiere[] = [];
     const metti = (via: Anello, s: number, disegna: (c: Cantiere) => void, lungo: number, largo = 1.8, rimorchio?: number) => {
       const p = new Cantiere();

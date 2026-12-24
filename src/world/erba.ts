@@ -142,7 +142,12 @@ export class Erba {
       const r = CONFIG.erba.raggio;
       const alto = posto.w.mul(smoothstep(r, r * 0.7, d)).mul(modo.w.lessThanEqual(this.quanta).toFloat()).toVar();
       const [s, c] = [modo.x.sin(), modo.x.cos()];
-      const q = vec3(p.x.mul(c).add(p.z.mul(s)).mul(modo.y), p.y.mul(alto), p.z.mul(c).sub(p.x.mul(s)).mul(modo.y)).toVar();
+      // dritto dall'alto i foglietti si vedono di taglio e sembrano asterischi: svaniscono, e resta il prato disegnato
+      const sguardo = cameraPosition.sub(posto.xyz).toVar();
+      const diTaglio = smoothstep(0.6, 0.85, sguardo.y.div(sguardo.length())).mul(smoothstep(3, 9, sguardo.length())).oneMinus().toVar();
+      alto.mulAssign(diTaglio);
+      const largo = modo.y.mul(diTaglio);
+      const q = vec3(p.x.mul(c).add(p.z.mul(s)).mul(largo), p.y.mul(alto), p.z.mul(c).sub(p.x.mul(s)).mul(largo)).toVar();
       const onda = this.tempo.mul(2.1).add(posto.x.mul(0.35)).add(posto.z.mul(0.22)).sin().mul(0.5).add(this.tempo.mul(5.3).add(posto.x.mul(1.9)).sin().mul(0.18)).add(0.6);
       q.addAssign(vec3(this.vento.x, 0, this.vento.z).mul(onda.mul(p.y).mul(alto).mul(0.035)));
       normalLocal.assign(vec3(0, 1, 0));

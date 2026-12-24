@@ -149,15 +149,16 @@ dico('luoghi')
 pr, pa, ae = L['porto'], L['paese'], L['base']
 # al rifugio non arriva nessuna strada: ci si va in elicottero
 rf, sg, de = L['rifugio'], L['segheria'], L['deserto']
-vieta = 500 * (rettangolo(x, z, a['x0'] + 40, a['x1'] - 5, a['z0'], a['z1']) < 20) + 900 * gradino(d_fiume, 26, 10) * (d_fiume < 26)
+# le strade girano al largo della recinzione dell'aeroporto, che sta a x0 + 6
+vieta = 500 * (rettangolo(x, z, a['x0'], a['x1'] - 5, a['z0'], a['z1']) < 20) + 900 * gradino(d_fiume, 26, 10) * (d_fiume < 26)
 ingresso = (a['x0'] - 30, ae['z'] + 120)
 k_gola = int(np.argmin(np.abs(np.interp(np.arange(len(via)), np.arange(len(via)), q0) - 200)))
 STRADE = [
     ('asfalto', 'costiera nord', [(-700, -5110), (-520, -3700), (-560, -2300), (-120, -1480), (60, -1010), (180, -760)]),
     ('asfalto', 'paese-porto', [(180, -760), (60, -400), (-330, 250), (pr['x'] + 175, pr['z'] - 120)]),
     ('asfalto', 'costiera sud', [(pr['x'] + 175, pr['z'] - 120), (-240, 1300), (-60, 2300), (-190, 3300), (180, 4350), (420, 5110)]),
-    ('asfalto', 'paese-aeroporto', [(420, -640), (560, 100), (640, 900), ingresso]),
-    ('asfalto', 'porto-aeroporto', [(pr['x'] + 235, pr['z'] + 40), (150, 1100), (640, 1500), ingresso]),
+    ('asfalto', 'paese-aeroporto', [(420, -640), (560, 100), (640, 900), (ingresso[0], ae['z'] - 180), ingresso]),
+    ('asfalto', 'porto-aeroporto', [(pr['x'] + 235, pr['z'] + 40), (150, 1100), (640, 1500), (ingresso[0], ae['z'] - 180)]),
     ('asfalto', 'aeroporto-est', [ingresso, (820, 3160), (1500, 3330), (2300, 2300), (3300, 1500), (5110, 1250)]),
     ('sterrata', 'segheria', [(420, -640), (1000, -480), (sg['x'], sg['z'] + 40)]),
     ('sterrata', 'gola', [(sg['x'], sg['z'] + 40), 'gola']),
@@ -190,9 +191,21 @@ for tipo, nome, passi in STRADE:
     p = np.concatenate([pezzi[0]] + [q[1:] for q in pezzi[1:]])
     p = liscia_linea(linea(liscia_linea(p, 3), 14 if nome == 'gola' else 24), 5 if nome == 'gola' else 14)
     p = linea(p, 12)
+    if nome == 'porto-aeroporto':
+        # finisce sul bordo della strada del paese, dove la incontra
+        altra = np.array(tracciati[-1]['punti'])[:, :2]
+        lontana = np.hypot(*(p[:, None] - altra[None]).transpose(2, 0, 1))
+        fine = int(np.argmax(lontana.min(1) < 16))
+        meta, arrivo = altra[lontana[fine].argmin()], tracciati[-1]['punti'][lontana[fine].argmin()][2]
+        verso = (meta - p[fine - 1]) / np.hypot(*(meta - p[fine - 1]))
+        p = np.r_[p[:fine], [meta - verso * 3.4]]
     mezza, scarpa = rampa[tipo]
     # profilo dolce: la strada taglia i dossi e riempie le conche
     q = nd.gaussian_filter1d(quota(nd.gaussian_filter(h, 1), p), 7 if tipo == 'asfalto' else 4, mode='nearest')
+    # davanti al cancello dell'aeroporto la strada è alla quota del piazzale
+    q = mescola(ae['y'], q, gradino(np.hypot(*(p - ingresso).T), 40, 240))
+    if nome == 'porto-aeroporto':
+        q = mescola(arrivo, q, gradino(np.hypot(*(p - p[-1]).T), 12, 200))
     d, corsa = lontano_da(p, PASSO, h.shape, LATO)
     t_ = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]
     letto = np.interp(corsa, t_, q)
@@ -204,6 +217,7 @@ for tipo, nome, passi in STRADE:
     if tipo == 'sterrata':
         d_sterrata = np.minimum(d_sterrata, d)
     tracciati.append({'nome': nome, 'tipo': tipo, 'punti': [[round(float(c[0]), 1), round(float(c[1]), 1), round(float(v), 2)] for c, v in zip(p, q)]})
+h = spiana(h, rettangolo(x, z, ingresso[0], a['x0'], ingresso[1] - 7, ingresso[1] + 7), ae['y'], 26)
 dico(f'{len(STRADE)} strade, {sum(len(t["punti"]) for t in tracciati) * 12 / 1000:.1f} km')
 
 # quote definitive, a passi di 2,5 centimetri

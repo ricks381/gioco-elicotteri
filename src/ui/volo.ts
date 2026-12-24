@@ -90,6 +90,8 @@ export class InterfacciaVolo {
   private readonly buio = el('div', 'buio');
   private menu: HTMLElement | null = null;
   private pausa: HTMLElement | null = null;
+  /** La pausa è nata perché il controller taceva: se si fa risentire non serve più. */
+  private pausaMuta = false;
   private scollegato: HTMLElement | null = null;
   private foto: SchermoFoto | null = null;
   private restaMessaggio = 0;
@@ -638,21 +640,9 @@ export class InterfacciaVolo {
     const foto = tasto('Le mie foto', '', () => void mostraAlbum());
     foto.hidden = true;
     void quanteFoto().then((n) => (foto.hidden = n === 0), () => {});
-    const perche: HTMLElement[] = [];
-    if (motivo?.rubato) {
-      perche.push(el('p', 'nota', `iPadOS si è preso il controller${premuti && ` mentre premevi ${premuti.replace(/ [\d,]+/g, '')}`}. Tocca Riprendi per continuare.`));
-      // via d'uscita se succede sempre: le levette non danno questo problema
-      const { schema } = this.ingressi;
-      const suGrilletti = ['sali', 'scendi'].some((a) => ['LT', 'RT'].includes(dove(schema.tasti, a as IdAzione)?.tasto ?? ''));
-      if (suGrilletti) {
-        perche.push(tasto('Sali con la levetta sinistra', '', () => {
-          this.ingressi.scelte.schema = 'simulatore';
-          this.ingressi.cambiate();
-          this.togliPausa();
-          this.avvisa({ testo: 'Schema Simulatore: a sinistra sali e ruoti, a destra inclini. Si cambia nelle impostazioni', tono: 'normale', dura: 7 });
-        }));
-      }
-    }
+    const spiega = motivo?.muto ? ['iPadOS si è preso il controller e il gioco non lo sente più. Tocca Riprendi per continuare.'] : [];
+    if (motivo?.muto && !daHome()) spiega.push('Se succede spesso prova ad aprire il gioco dalla schermata Home: in Safari tocca Condividi, poi Aggiungi alla schermata Home.');
+    this.pausaMuta = !!motivo?.muto;
     this.pausa = el(
       'section',
       'pausa',
@@ -660,9 +650,8 @@ export class InterfacciaVolo {
         'div',
         '',
         el('h1', '', 'In pausa'),
-        ...perche.slice(0, 1),
+        ...spiega.map((t) => el('p', 'nota', t)),
         riprendi,
-        ...perche.slice(1),
         tasto('Riparti dalla base', '', () => {
           this.togliPausa();
           this.azioni.fai('riparti');
@@ -671,11 +660,15 @@ export class InterfacciaVolo {
         comandi,
         foto,
         tasto('Torna al menu', '', () => this.esci()),
-        ...(motivo ? [el('p', 'motivo', `Fermato da: ${motivo.testo}${premuti && !motivo.rubato ? ` · premuti ${premuti}` : ''} · ${daHome() ? 'dalla Home' : 'dal browser'}`)] : []),
+        ...(motivo ? [el('p', 'motivo', `Fermato da: ${motivo.testo}${premuti && !motivo.muto ? ` · premuti ${premuti}` : ''} · ${daHome() ? 'dalla Home' : 'dal browser'}`)] : []),
       ),
     );
     document.body.append(this.pausa);
     document.body.classList.add('ferma');
+  }
+
+  controllerRisentito(): void {
+    if (this.pausaMuta && !document.querySelector('.pagina:not([hidden])')) this.togliPausa();
   }
 
   private togliPausa(): void {

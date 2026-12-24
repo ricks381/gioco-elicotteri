@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { CONFIG } from '../config';
 import { Cantiere, dado, pasta, type Pasta, type V3 } from './cantiere';
 import { facciata, finestrature, hangar, lampione, P, palazzina, piazzolaH, porta, serbatoio } from './edifici';
+import { TRICOLORE } from './fuorimano';
 import { BASE, LUOGHI } from './luoghi';
 import type { Luce } from './luci';
 import { aereoCargo, aereoPiccolo, autobotte, berlina, camion, carrello, furgone, pompieri, trattorino, utilitaria } from './mezzi';
@@ -188,6 +189,12 @@ export function aeroporto(luci: Luce[]): { terra: Cantiere; muri: Cantiere; mani
       palazzina(muri, 34, 7.4, 13, pasta('intonaco', '#ece4d0'), P.scuro, caso, 2, { s: -4, n: 6 });
       facciata(muri, 34, 13, 's', () => muri.scatola(9, 0.25, 3, P.cemento, { y: 3, z: 1.5, x: -4, senza: '' }));
     }, true);
+
+    // tre aste davanti all'aerostazione
+    for (const z of [1893, 1903, 1913]) {
+      muri.tubo([1003.5, 0, z], [1003.5, 9, z], 0.07, P.bianco, 6, 0.04);
+      muri.bandiera([1003.55, 8.1, z], z === 1903 ? TRICOLORE : ['#1f4f8a', '#e8e6df', '#1f4f8a'], 1.4);
+    }
 
     // --- caserma dei pompieri con le autopompe pronte
     muri.in({ x: 1022, z: 1822, giro: 0 }, () => {

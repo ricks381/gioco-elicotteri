@@ -389,7 +389,7 @@ export class Gioco {
     this.terreno.aggiorna(camera);
     this.mare.aggiorna(camera, this.cielo.sole, this.cielo.direzione);
     this.campo.aggiorna(vento, ora);
-    this.costruzioni.aggiorna(camera.position, this.cielo.direzione.y, ora);
+    this.costruzioni.aggiorna(camera.position, this.cielo.direzione.y, ora, this.congelato ? 0 : dt, vento, this.onde, this.sessione?.visitatore ?? null);
     Funi.guarda(camera, this.motore.renderer.domElement.height);
     this.cortile.aggiorna(camera);
     this.sessione?.operazioni.squadra?.guardataDa(camera);

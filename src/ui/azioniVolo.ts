@@ -187,7 +187,7 @@ export class AzioniVolo {
     },
     rifornisci: {
       nome: () => 'Fai il pieno',
-      perche: (s) => (!s.volo.consumaCarburante ? 'Il carburante è infinito' : !s.sulPiazzale ? 'Atterra sul piazzale della base' : s.volo.carburante > s.volo.carattere.carburante - 1 ? 'Il serbatoio è già pieno' : null),
+      perche: (s) => (!s.volo.consumaCarburante ? 'Il carburante è infinito' : !s.sulPiazzale ? 'Atterra all\'aeroporto o sull\'isolotto' : s.volo.carburante > s.volo.carattere.carburante - 1 ? 'Il serbatoio è già pieno' : null),
       fai: (s) => {
         s.volo.carburante = s.volo.carattere.carburante;
         suona('bene');

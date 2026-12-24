@@ -6,6 +6,7 @@ import { aereoCargo, berlina, camion, furgone } from './mezzi';
 import type { Rilievo } from './rilievo';
 
 const PIETRA = pasta('pietra', '#9c9486');
+export const TRICOLORE: [string, string, string] = ['#1f7a42', '#e8e6df', '#b5242a'];
 
 /** Rifugio di montagna: casa in pietra accanto a uno spiazzo piccolo e inclinato. */
 export function rifugio(luci: Luce[], rilievo: Rilievo): Cantiere {
@@ -36,7 +37,8 @@ export function rifugio(luci: Luce[], rilievo: Rilievo): Cantiere {
     }
     for (let i = 0; i < 30; i++) c.tubo([-l / 2 - 1.1, 0.2 + Math.floor(i / 10) * 0.3, -2 + (i % 10) * 0.32], [-l / 2 - 0.1, 0.2 + Math.floor(i / 10) * 0.3, -2 + (i % 10) * 0.32], 0.15, P.legnoScuro, 6, 0.15, true);
     c.tubo([7.6, -3, p / 2 + 3], [7.6, 6.5, p / 2 + 3], 0.06, P.bianco, 6, 0.04);
-    for (const [i, col] of ['#2f7a45', '#e8e6df', '#b5302a'].entries()) c.scatola(0.5, 1, 0.02, pasta('vernice', col), { x: 7.9 + i * 0.5, y: 5.4, z: p / 2 + 3, senza: '' });
+    c.bandiera([7.62, 5.7, p / 2 + 3], TRICOLORE);
+    c.camino(4.4, a + 4.6, -1);
     c.tornito([[1.1, -1], [1.1, 1.7], [0.9, 1.9], [0.01, 2]], P.verde, 14, { x: l / 2 + 2.2, z: -2 });
     c.scatola(0.5, 0.4, 0.25, P.scuro, { x: 0.5, y: 2.6, z: p / 2 + 0.2, senza: '' });
     const q = c.punto(0.5, 2.7, p / 2 + 0.4);

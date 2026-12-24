@@ -1,6 +1,7 @@
 import { Cantiere, dado, pasta, type Pasta, type V3 } from './cantiere';
 import { AUTO } from './aeroporto';
 import { facciata, finestrature, lampione, P, palazzina, piazzolaH } from './edifici';
+import { TRICOLORE } from './fuorimano';
 import { LUOGHI } from './luoghi';
 import type { Luce } from './luci';
 import { camion, furgone, trattorino } from './mezzi';
@@ -128,6 +129,7 @@ export function porto(luci: Luce[], rilievo: Rilievo): { muri: Cantiere; terra: 
     for (const lato of ['s', 'n', 'e', 'o'] as const) c.in({ x: -4, y: 9.6 }, () => facciata(c, 4.5, 4.5, lato, () => c.scatola(4.2, 1.5, 0.06, P.vetro, { y: 1.7, senza: '' })));
     c.scatola(5.2, 0.3, 5.2, P.cemento, { x: -4, y: 13.6, senza: '' });
     c.tubo([-4, 13.9, 0], [-4, 19, 0], 0.07, P.bianco, 5, 0.03);
+    c.bandiera([-3.96, 18.1, 0], TRICOLORE, 1.3);
   }, true);
 
   // --- molo commerciale verso il largo

@@ -27,6 +27,8 @@ export const CONFIG = {
     /** Carburante consumato, in kg per kWh, e rifornimento in kg al secondo. */
     consumo: 0.3,
     rifornimento: 15,
+    /** Quanto si aggiusta il motore ogni secondo stando fermi in una base: 0,05 = da 60% a sano in 8 secondi. */
+    riparazione: 0.05,
 
     seahawk: {
       /** Peso totale che il rotore regge a quota zero, lontano dal suolo, con tutto il passo: kg. */
@@ -400,6 +402,8 @@ export const CONFIG = {
     luceAbitacolo: 0.8,
     /** Distanze, in metri, oltre cui si usano i modelli più leggeri. */
     leggero: [38, 130],
+    /** Oltre questa distanza si disegna solo la sagoma: fusoliera e pale. */
+    sagoma: 420,
     /** Oltre questa distanza, in metri, non si disegnano levette e lampadine e i piloti non fanno ombra: sono più piccoli di un puntino. */
     minuto: 18,
   },
@@ -422,6 +426,8 @@ export const CONFIG = {
     dettaglio: 58,
     /** Specchio d'acqua riparato dal molo: centro, raggio in metri e quanto le onde si calmano. */
     porto: { x: -690, z: 900, raggio: 210, calma: 0.8 },
+    /** Quanto dondolano di lato le barche, in radianti. */
+    dondolio: 0.028,
   },
 
   vento: {
@@ -435,6 +441,8 @@ export const CONFIG = {
     altezzaRilievo: 130,
     /** Velocità a 10 m dal suolo per le tre scelte del menu, in m/s. */
     scelte: { calmo: 0, leggero: 4, forte: 10 },
+    /** Isolotto: raffiche in più rispetto a terra, entro quanti metri, e scossoni dietro il faro (in Realistica; in Assistita ne resta una parte). */
+    isolotto: { raffiche: 0.45, raggio: 320, scossoni: 0.55, assistita: 0.3 },
   },
 
   /** Disegno del terreno: riquadri che si dividono in quattro avvicinandosi. La forma viene da `npm run mondo`, i luoghi da `src/world/luoghi.json`. */
@@ -452,6 +460,42 @@ export const CONFIG = {
   edifici: {
     /** Quanto sono chiari muri, tetti e vernici: 1 = il colore scritto nel codice, in pieno sole abbaglia. */
     chiarezza: 0.6,
+    /** Forza della luce del faro su mare e rocce, di notte, e secondi per un giro della lanterna. */
+    faro: 14,
+    giroFaro: 11,
+  },
+
+  /** Auto, camion e corriera sulle strade, mezzi di servizio in aeroporto. */
+  traffico: {
+    /** Quante auto su ogni strada: litoranea, paese-aeroporto, porto-aeroporto. */
+    auto: { costa: 13, est: 8, porto: 6 },
+    /** Velocità massima in m/s: fuori paese, in paese, sullo sterrato e in aeroporto. */
+    strada: 19,
+    paese: 9,
+    sterrata: 7,
+    aeroporto: 4,
+    /** Quanto frenano, in m/s², e fin dove si vedono, in metri. */
+    frenata: 4,
+    vista: 2200,
+  },
+
+  gabbiani: {
+    /** Quanti sull'isolotto e quanti in volo sul porto. */
+    isolotto: 40,
+    porto: 10,
+    /** A quanti metri dall'elicottero si alzano in volo, e fin dove si vedono. */
+    paura: 150,
+    vista: 1100,
+  },
+
+  /** La persona sulla piazzola dell'isolotto. */
+  segnalatore: {
+    /** A quanti metri si gira verso l'elicottero e lo saluta, e a quanti comincia a guidarlo. */
+    vede: 420,
+    guida: 130,
+    /** Metri dal centro della piazzola entro cui fa segno di scendere. */
+    centro: 2.2,
+    vista: 900,
   },
 
   confini: {

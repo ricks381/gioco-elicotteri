@@ -1,9 +1,14 @@
 import * as THREE from 'three/webgpu';
-import type { Ostacolo } from '../physics/mondo';
+import { CONFIG } from '../config';
+import type { MondoFisico, Ostacolo } from '../physics/mondo';
+import type { Onde } from '../physics/onde';
 import { aeroporto, antennaRadar } from './aeroporto';
+import { Aria } from './aria';
+import { Barche } from './barche';
 import type { Campo } from './campo';
-import type { Cantiere } from './cantiere';
+import type { Cantiere, V3 } from './cantiere';
 import { deserto, rifugio, segheria, vetta } from './fuorimano';
+import { Gabbiani } from './gabbiani';
 import { Fascio, isolotto } from './isolotto';
 import { Luci, type Luce } from './luci';
 import { Muratura } from './muratura';
@@ -11,8 +16,10 @@ import { paese } from './paese';
 import { porto } from './porto';
 import type { Rilievo } from './rilievo';
 import { Rocce } from './rocce';
+import { Segnalatore } from './segnalatore';
 import { strade, Torrente } from './strade';
 import type { Superfici } from './superfici';
+import { Traffico } from './traffico';
 
 /** Un quartiere: un solo disegno, nascosto quando è troppo lontano per vedersi. */
 interface Zona {
@@ -23,6 +30,19 @@ interface Zona {
   fino: number;
 }
 
+/** Quello che chi sta a terra vede dell'elicottero in volo. */
+export interface Visitatore {
+  p: THREE.Vector3;
+  /** Prua in radianti e altezza dal suolo in metri. */
+  prua: number;
+  alto: number;
+  /** Il rotore gira. */
+  gira: boolean;
+  /** Aria che spinge a terra in un punto, in metri al secondo. */
+  soffio: (x: number, z: number) => number;
+  mondo: MondoFisico;
+}
+
 /** Tutto ciò che l'uomo ha costruito sulla mappa: aeroporto, isolotto, paese, porto e gli altri luoghi. */
 export class Costruzioni {
   readonly gruppo = new THREE.Group();
@@ -30,10 +50,17 @@ export class Costruzioni {
   readonly muratura: Muratura;
   private readonly luci: Luci;
   private readonly zone: Zona[] = [];
+  private readonly camini: V3[] = [];
+  private readonly aste: Cantiere['aste'] = [];
   private readonly radar: THREE.Mesh;
   readonly rocce: Rocce;
   private readonly fascio: Fascio;
   private readonly torrente: Torrente;
+  private readonly barche: Barche;
+  private readonly traffico: Traffico;
+  private readonly gabbiani: Gabbiani;
+  readonly segnalatore: Segnalatore;
+  private readonly aria: Aria;
 
   constructor(superfici: Superfici, terreno: Superfici, campo: Campo, rilievo: Rilievo) {
     this.muratura = new Muratura(superfici);
@@ -71,6 +98,13 @@ export class Costruzioni {
     this.torrente = new Torrente(rilievo, this.muratura.grana);
     this.zona('tombini', this.torrente.tombini, 1500);
     this.gruppo.add(this.fascio.gruppo, this.torrente.mesh);
+    this.barche = new Barche(this.muratura, rilievo);
+    this.ostacoli.push(...this.barche.ostacoli);
+    this.traffico = new Traffico(this.muratura, rilievo);
+    this.gabbiani = new Gabbiani(rilievo);
+    this.segnalatore = new Segnalatore(this.muratura, rilievo);
+    this.aria = new Aria(this.camini, this.aste, this.muratura.grana, this.muratura.notte);
+    this.gruppo.add(this.barche.gruppo, this.traffico.mobili.mesh, this.gabbiani.mesh, this.segnalatore.mobili.mesh, this.aria.gruppo);
     this.luci = new Luci(luci, this.muratura.notte);
     this.gruppo.add(this.luci.mesh);
   }
@@ -79,19 +113,27 @@ export class Costruzioni {
     const m = c.mesh(terra ? this.muratura.aTerra : this.muratura.materiale, nome, !terra);
     this.ostacoli.push(...c.ostacoli);
     this.rocce.metti(nome, c.massi);
+    this.camini.push(...c.camini);
+    this.aste.push(...c.aste);
     this.gruppo.add(m);
     const s = m.geometry.boundingSphere!;
     this.zone.push({ pezzo: m, centro: s.center, raggio: s.radius, fino });
   }
 
   /** `sole` = altezza del sole, da −1 a 1: al tramonto si accendono finestre e lampioni. */
-  aggiorna(camera: THREE.Vector3, sole: number, tempo: number): void {
+  aggiorna(camera: THREE.Vector3, sole: number, tempo: number, dt: number, vento: THREE.Vector3, onde: Onde, chi: Visitatore | null): void {
     this.muratura.notte.value = THREE.MathUtils.smoothstep(-sole, -0.16, 0.03);
     for (const z of this.zone) z.pezzo.visible = camera.distanceTo(z.centro) - z.raggio < z.fino;
     this.radar.rotation.y = -tempo * 1.25;
     this.rocce.aggiorna(camera);
-    this.fascio.aggiorna(tempo * 0.55, this.muratura.notte.value);
+    this.fascio.aggiorna((tempo * 2 * Math.PI) / CONFIG.edifici.giroFaro, this.muratura.notte.value);
     this.torrente.aggiorna(tempo);
     this.luci.aggiorna(tempo);
+    this.barche.aggiorna(camera, onde, tempo);
+    this.traffico.aggiorna(camera, dt, chi, chi?.mondo ?? null);
+    this.gabbiani.aggiorna(camera, dt, chi);
+    const { x, z } = this.segnalatore.posto;
+    this.segnalatore.aggiorna(camera, dt, chi && { ...chi, vento: chi.soffio(x, z) });
+    this.aria.aggiorna(vento, tempo);
   }
 }

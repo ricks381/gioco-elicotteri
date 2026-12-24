@@ -6,6 +6,7 @@ import type { Comandi } from '../physics/controllo';
 import type { Onde } from '../physics/onde';
 import { MondoFisico, type Ostacolo } from '../physics/mondo';
 import { gradino, limita } from '../physics/numeri';
+import { soffioATerra } from '../physics/soffio';
 import { Volo, type Evento, type Partenza } from '../physics/volo';
 import type { IdElicottero } from '../vehicles/dati';
 import type { Elicottero } from '../vehicles/elicottero';
@@ -13,6 +14,8 @@ import type { Cortile } from '../loads/cortile';
 import { Operazioni, type EventoCarico } from '../loads/operazioni';
 import { Sagoma } from '../loads/sagoma';
 import type { EventoSoccorso } from '../loads/soccorso';
+import type { Visitatore } from '../world/costruzioni';
+import { FARO } from '../world/faro';
 import { BASE, LUOGHI, postoElicottero } from '../world/luoghi';
 import type { Rilievo } from '../world/rilievo';
 import type { Impostazioni } from './impostazioni';
@@ -102,6 +105,8 @@ export class Sessione {
     const i = this.impostazioni;
     for (const v of this.voli.values()) {
       v.vento.velocita = CONFIG.vento.scelte[i.vento];
+      v.vento.scossoni = i.modalita === 'assistita' ? CONFIG.vento.isolotto.assistita : 1;
+      v.vento.faro = { x: FARO.x, z: FARO.z, base: FARO.base, alto: 26 };
       v.consumaCarburante = i.carburante;
       v.motore.durataAvvio = i.avvioRapido ? CONFIG.volo.avvioRapido : CONFIG.volo.avvioCompleto;
     }
@@ -182,15 +187,22 @@ export class Sessione {
     return !this.volo.distrutto && this.volo.controllo.posato && this.volo.letture.suolo < 0.5 && this.volo.letture.appoggio > 0.5;
   }
 
-  /** Fermo e posato sul cemento del campo di volo. */
+  /** Fermo e posato in una delle due basi: tutto l'aeroporto, o la piazzola dell'isolotto. */
   get sulPiazzale(): boolean {
     const p = this.volo.adesso.posizione;
-    return this.puoCambiare && Math.abs(p.x - BASE.x) < CONFIG.piazzale.lunghezza / 2 && Math.abs(p.z - BASE.z) < CONFIG.piazzale.larghezza / 2;
+    const { aeroporto: a, faro } = LUOGHI;
+    return this.puoCambiare && ((p.x > a.x0 && p.x < a.x1 && p.z > a.z0 && p.z < a.z1) || Math.hypot(p.x - faro.x, p.z - faro.z) < faro.raggio);
   }
 
   /** Fermo alla base da un po': il serbatoio si riempie da solo. */
   get rifornisce(): boolean {
     return this.sulPiazzale && this.fermo > 1.5 && this.volo.carburante < this.volo.carattere.carburante - 1;
+  }
+
+  /** Come lo vede chi sta a terra: auto, gabbiani, segnalatore. */
+  get visitatore(): Visitatore {
+    const v = this.volo;
+    return { p: this.elicottero.radice.position, prua: v.letture.prua, alto: v.letture.altezza, gira: v.giri > 0.25, soffio: (x, z) => soffioATerra(v, x, z), mondo: this.mondo };
   }
 
   private pulisci(): void {
@@ -222,6 +234,11 @@ export class Sessione {
     const v = this.volo;
     this.fermo = v.letture.suolo < 0.5 && v.letture.appoggio > 0.5 ? this.fermo + dt : 0;
     if (this.rifornisce) v.carburante = Math.min(v.carattere.carburante, v.carburante + CONFIG.volo.rifornimento * dt);
+    // in una base aggiustano anche il motore
+    if (this.sulPiazzale && this.fermo > 1.5 && v.motore.salute < 1) {
+      v.motore.salute = Math.min(1, v.motore.salute + CONFIG.volo.riparazione * dt);
+      if (v.motore.salute === 1) this.avvisa({ testo: 'Motore riparato', tono: 'bene' });
+    }
     for (const e of v.eventi.splice(0)) this.evento(e);
     for (const altro of this.voli.values()) {
       if (altro === v) continue;

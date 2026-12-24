@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu';
-import { attribute, cameraPosition, cameraViewMatrix, cross, dot, float, Fn, int, mix, mx_noise_float, normalLocal, positionLocal, positionWorld, smoothstep, texture, varying, vec3 } from 'three/tsl';
+import { attribute, cameraPosition, cameraViewMatrix, cross, dot, float, Fn, int, mix, mx_noise_float, normalLocal, positionLocal, positionWorld, property, smoothstep, texture, varying, vec3 } from 'three/tsl';
 import { CONFIG } from '../config';
 import { dado } from './cantiere';
+import { luceFaro } from './faro';
 import type { Superfici } from './superfici';
 
 export interface Masso {
@@ -56,7 +57,7 @@ function pietra(seme: number, dettaglio: number): THREE.BufferGeometry {
 export class Rocce {
   readonly gruppo = new THREE.Group();
   private readonly materiale: THREE.MeshStandardNodeMaterial;
-  private readonly forme = [pietra(5, 4), pietra(5, 1)] as const;
+  private readonly forme = [pietra(5, 3), pietra(5, 1)] as const;
   private readonly luoghi: { vicino: THREE.Mesh; lontano: THREE.Mesh; centro: THREE.Vector3; raggio: number }[] = [];
 
   constructor({ colore }: Superfici) {
@@ -71,6 +72,7 @@ export class Rocce {
       const n = varying(gira(normalLocal.div(allunga)).normalize(), 'vNormaleRoccia');
       return n.normalize().transformDirection(cameraViewMatrix);
     })();
+    const tinta = property('vec3', 'tintaRoccia');
     m.colorNode = Fn(() => {
       const p = positionWorld.toVar();
       const an = varying(gira(normalLocal), 'vLatoRoccia').abs().pow(vec3(4)).toVar();
@@ -83,8 +85,10 @@ export class Rocce {
       const asciutto = mix(c, c.mul(vec3(0.75, 0.86, 0.5)), sopra.mul(0.55));
       const bagnato = smoothstep(1.7, 0.7, p.y.add(macchia.mul(0.6)));
       const alghe = smoothstep(1, 0.2, p.y.add(macchia.mul(0.5)));
-      return mix(asciutto, mix(c.mul(0.42), vec3(0.05, 0.075, 0.02), alghe.mul(0.7)), bagnato).mul(CONFIG.terreno.chiarezza).mul(smoothstep(0, 3000, p.distance(cameraPosition)).mul(0.1).add(1));
+      tinta.assign(mix(asciutto, mix(c.mul(0.42), vec3(0.05, 0.075, 0.02), alghe.mul(0.7)), bagnato).mul(CONFIG.terreno.chiarezza).mul(smoothstep(0, 3000, p.distance(cameraPosition)).mul(0.1).add(1)));
+      return tinta;
     })();
+    m.emissiveNode = tinta.mul(luceFaro(positionWorld));
     m.roughnessNode = mix(float(0.92), float(0.35), smoothstep(1.6, 0.6, positionWorld.y));
     this.materiale = m;
   }
@@ -124,7 +128,7 @@ export class Rocce {
   aggiorna(camera: THREE.Vector3): void {
     for (const l of this.luoghi) {
       const d = camera.distanceTo(l.centro) - l.raggio;
-      l.vicino.visible = d < 220;
+      l.vicino.visible = d < 110;
       l.lontano.visible = !l.vicino.visible && d < 3500;
     }
   }

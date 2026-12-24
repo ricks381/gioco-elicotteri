@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu';
-import { attribute, cameraPosition, float, Fn, int, normalMap, normalWorldGeometry, positionGeometry, positionWorld, property, select, smoothstep, texture, uniform, uniformArray, uv, vec2, vec3 } from 'three/tsl';
+import { attribute, cameraPosition, cross, float, Fn, int, normalLocal, normalMap, normalWorldGeometry, positionGeometry, positionLocal, positionWorld, property, select, smoothstep, texture, uniform, uniformArray, uv, vec2, vec3 } from 'three/tsl';
 import { CONFIG } from '../config';
 import { LISCE } from './cantiere';
+import { luceFaro } from './faro';
 import { STRATI, type Superfici } from './superfici';
 import { creaGrana } from './terreno';
 
@@ -21,13 +22,30 @@ export class Muratura {
   readonly notte = uniform(0);
   readonly grana = creaGrana();
 
-  constructor(superfici: Superfici) {
-    this.materiale = this.crea(superfici, false);
-    this.aTerra = this.crea(superfici, true);
+  constructor(private readonly superfici: Superfici) {
+    this.materiale = this.crea('muratura');
+    this.aTerra = this.crea('pavimenti');
+    const su = positionGeometry.distance(cameraPosition).sub(260).max(0).mul(0.0016);
+    this.aTerra.positionNode = positionGeometry.add(vec3(0, su, 0));
   }
 
-  private crea({ colore, rilievo }: Superfici, aTerra: boolean): THREE.MeshStandardNodeMaterial {
-    const m = new THREE.MeshStandardNodeMaterial({ name: aTerra ? 'pavimenti' : 'muratura' });
+  /** Lo stesso materiale per pezzi che si muovono: posto (e grandezza) e rotazione di ognuno, vedi `mobili.ts`. */
+  mosso(posti: THREE.Vector4[], giri: THREE.Vector4[]): THREE.MeshStandardNodeMaterial {
+    const m = this.crea('mobili');
+    const quale = int(attribute<'float'>('quale', 'float'));
+    const p = uniformArray(posti, 'vec4').element(quale) as unknown as THREE.Node<'vec4'>;
+    const q = uniformArray(giri, 'vec4').element(quale) as unknown as THREE.Node<'vec4'>;
+    const gira = (v: THREE.Node<'vec3'>) => v.add(cross(q.xyz, cross(q.xyz, v).add(v.mul(q.w))).mul(2));
+    m.positionNode = Fn(() => {
+      normalLocal.assign(gira(normalLocal));
+      return gira(positionLocal).mul(p.w).add(p.xyz);
+    })();
+    return m;
+  }
+
+  private crea(nome: string): THREE.MeshStandardNodeMaterial {
+    const { colore, rilievo } = this.superfici;
+    const m = new THREE.MeshStandardNodeMaterial({ name: nome });
     const t = attribute<'vec4'>('tinta', 'vec4');
     const strato = t.a.mul(255 / 8);
     const vera = STRATI.length - 0.5;
@@ -63,6 +81,7 @@ export class Muratura {
       accesa.assign(select(e('luce'), tinta.mul(this.notte.mul(60).add(4)), select(e('finestra'), fuoco, vec3(0))));
       const vetro = e('vetro').or(e('finestra'));
       const pieno = select(immagine, c.mul(tinta).mul(2), tinta).mul(sporco.oneMinus()).mul(CONFIG.edifici.chiarezza);
+      accesa.addAssign(select(vetro, vec3(0), pieno).mul(luceFaro(positionWorld)));
       return select(vetro, vec3(0.012, 0.016, 0.018), pieno);
     })();
     m.roughnessNode = ruvido;
@@ -70,10 +89,6 @@ export class Muratura {
     m.emissiveNode = accesa;
     const z = float(1).sub(pende.dot(pende)).max(0.05).sqrt();
     m.normalNode = normalMap(vec3(pende, z).mul(0.5).add(0.5), vec2(0.8, 0.8));
-    if (aTerra) {
-      const su = positionGeometry.distance(cameraPosition).sub(260).max(0).mul(0.0016);
-      m.positionNode = positionGeometry.add(vec3(0, su, 0));
-    }
     return m;
   }
 }

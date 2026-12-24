@@ -3,6 +3,7 @@ import { attribute, cameraPosition, clamp, dFdx, dFdy, distance, float, Fn, If, 
 import { CONFIG } from '../config';
 import { limita } from '../physics/numeri';
 import type { MondoAperto } from './genera';
+import { luceFaro } from './faro';
 import { LUOGHI } from './luoghi';
 import { MaterialeOpaco } from './opaco';
 import { Riquadri } from './riquadri';
@@ -215,6 +216,7 @@ export class Terreno {
     // calcolate insieme al colore, lette subito dopo dalla luce
     const normaleFinita = property('vec3', 'normaleTerreno');
     const ruvidoFinito = property('float', 'ruvidoTerreno');
+    const tintaFinita = property('vec3', 'tintaTerreno');
     m.colorNode = Fn(() => {
       const { strati, tinta, scuro, normale } = prepara();
       const p = positionWorld.toVar();
@@ -282,8 +284,10 @@ export class Terreno {
       const bagnato = smoothstep(1.1, 0.35, p.y).mul(smoothstep(-3, -1, p.y)).mul(0.45);
       ruvidoFinito.assign(r.div(totale).mul(0.4).add(0.6).sub(bagnato.mul(0.5)));
       normaleFinita.assign(normalize(vec3(normale.x.add(n.x.mul(vicino).mul(1.5)), normale.y, normale.z.sub(n.y.mul(vicino).mul(1.5)))));
-      return c.mul(CONFIG.terreno.chiarezza).mul(tinta).mul(larga.mul(0.55).add(media.mul(0.25)).add(0.62)).mul(scuro.mul(0.6).oneMinus()).mul(bagnato.oneMinus());
+      tintaFinita.assign(c.mul(CONFIG.terreno.chiarezza).mul(tinta).mul(larga.mul(0.55).add(media.mul(0.25)).add(0.62)).mul(scuro.mul(0.6).oneMinus()).mul(bagnato.oneMinus()));
+      return tintaFinita;
     })();
+    m.emissiveNode = tintaFinita.mul(luceFaro(positionWorld));
     m.normalNode = transformNormalToView(normaleFinita);
     m.roughnessNode = ruvidoFinito;
   }

@@ -47,6 +47,9 @@ interface Dove {
 export class Cantiere {
   readonly ostacoli: Ostacolo[] = [];
   readonly massi: Masso[] = [];
+  /** Bocche dei camini accesi e cime delle aste delle bandiere: li muove `aria.ts`. */
+  readonly camini: V3[] = [];
+  readonly aste: { p: V3; colori: [string, string, string]; grande?: number }[] = [];
   private m = new THREE.Matrix4();
   private giroOra = 0;
   private base = 0;
@@ -306,6 +309,15 @@ export class Cantiere {
       this.alt.push(p.y - this.base);
     }
     for (const k of altro.ind) this.ind.push(prima + k);
+  }
+
+  camino(x: number, y: number, z: number): void {
+    this.camini.push(this.punto(x, y, z).toArray());
+  }
+
+  /** Bandiera con il bordo sull'asta nel punto indicato (metà altezza del drappo). */
+  bandiera(p: V3, colori: [string, string, string], grande = 1): void {
+    this.aste.push({ p: this.punto(...p).toArray(), colori, grande });
   }
 
   /** Dove finisce, nel mondo, un punto del sistema in cui si sta lavorando. */

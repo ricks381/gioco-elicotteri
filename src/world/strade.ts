@@ -80,7 +80,7 @@ export class Torrente {
         const k = (j / 2 - 1) * w;
         pos.push(p[0] - dz * k, livello, p[1] + dx * k);
         uvs.push(k, lungo);
-        ripido.push(Math.min(1, Math.max(0, (prima === Infinity ? 0 : prima - livello) / 3)));
+        ripido.push(Math.min(1, Math.max(0, (prima === Infinity ? 0 : prima - livello) / 3)), j / 2 - 1);
       }
       if (i) for (let j = 0; j < 4; j++) ind.push(i * 5 + j - 5, i * 5 + j - 4, i * 5 + j + 1, i * 5 + j - 5, i * 5 + j + 1, i * 5 + j);
     });
@@ -88,20 +88,24 @@ export class Torrente {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    g.setAttribute('ripido', new THREE.Float32BufferAttribute(ripido, 1));
+    g.setAttribute('ripido', new THREE.Float32BufferAttribute(ripido, 2));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
     g.setIndex(ind);
     const m = new THREE.MeshStandardNodeMaterial({ name: 'torrente', transparent: true, roughness: 0.16 });
-    const corre = attribute<'float'>('ripido', 'float');
+    // x = quanto è ripido, y = da una sponda (−1) all'altra (1)
+    const dove = attribute<'vec2'>('ripido', 'vec2');
+    const corre = dove.x;
     const passo = this.tempo.mul(0.9);
-    const n1 = texture(grana, vec2(uv().x.div(7), uv().y.sub(passo).div(16)));
-    const n2 = texture(grana, vec2(uv().x.div(3.1).add(0.4), uv().y.sub(passo.mul(1.7)).div(7)));
+    const n1 = texture(grana, vec2(uv().x.div(5), uv().y.sub(passo).div(21)));
+    const n2 = texture(grana, vec2(uv().x.div(2.1).add(0.4), uv().y.sub(passo.mul(1.7)).div(9)));
     const schiuma = Fn(() => {
-      const riva = smoothstep(0.55, 1, uv().x.abs().div(3.4));
-      return smoothstep(0.62, 0.9, n1.r.mul(0.55).add(n2.g.mul(0.45)).add(corre.mul(0.3)).add(riva.mul(0.12)));
+      const riva = smoothstep(0.6, 1, dove.y.abs());
+      return smoothstep(0.6, 0.86, n1.r.mul(0.5).add(n2.g.mul(0.5)).add(corre.mul(0.24)).add(riva.mul(0.03))).mul(0.8);
     })();
-    m.colorNode = mix(vec3(0.02, 0.05, 0.045), vec3(0.62, 0.66, 0.66), schiuma);
-    m.opacityNode = mix(float(0.72), float(0.95), schiuma);
+    m.colorNode = mix(vec3(0.018, 0.05, 0.047), vec3(0.42, 0.47, 0.48), schiuma);
+    // sponde irregolari e sfumate: l'acqua bassa lascia vedere i sassi
+    const sponda = smoothstep(1, 0.55, dove.y.abs().add(n1.g.sub(0.5).mul(0.7)));
+    m.opacityNode = mix(float(0.7), float(0.92), schiuma).mul(sponda);
     m.roughnessNode = mix(float(0.16), float(0.7), schiuma);
     m.normalNode = normalMap(vec3(n1.rg.add(n2.rg).mul(0.5), 1), vec2(0.35));
     m.positionNode = positionGeometry.add(vec3(0, positionGeometry.distance(cameraPosition).sub(260).max(0).mul(0.0016), 0));

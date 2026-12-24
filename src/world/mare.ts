@@ -5,6 +5,7 @@ import {
 import { CONFIG } from '../config';
 import { CRESTA, Onde, ONDE } from '../physics/onde';
 import type { MondoAperto } from './genera';
+import { luceFaro } from './faro';
 import { LUOGHI } from './luoghi';
 import { comprimi, piramideMinimi, Riquadri } from './riquadri';
 import { immagine } from './terreno';
@@ -256,6 +257,8 @@ export class Mare {
       // controluce la cresta lascia passare un po' di sole
       const contro = max(vista.dot(this.versoSole).negate(), 0).pow(3).mul(alza.x.max(0)).mul(this.luceSole);
       accesa.assign(vec3(0.004, 0.05, 0.042).mul(contro).mul(schiuma.oneMinus()));
+      // il fascio del faro schiarisce la schiuma e luccica sulle increspature
+      accesa.addAssign(mix(vec3(0.03, 0.045, 0.045), vec3(0.5), schiuma).add(smoothstep(0.02, 0.16, n.x.abs().add(n.z.abs())).mul(0.05)).mul(luceFaro(p)));
       return mix(corpo.mul(velo).div(copre.max(0.02)), vec3(0.62, 0.66, 0.68), schiuma);
     })();
     m.normalNode = transformNormalToView(normale);

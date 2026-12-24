@@ -19,6 +19,10 @@ export class Vento {
   velocita = 0;
   /** Direzione da cui soffia, in gradi: 0 = nord, 90 = est. */
   da = 270;
+  /** Quanto si sentono gli scossoni dietro il faro: 1 in Realistica, meno in Assistita. */
+  scossoni = 1;
+  /** Il faro dell'isolotto, se c'è: base e altezza della torre. */
+  faro: { x: number; z: number; base: number; alto: number } | null = null;
 
   constructor(private readonly seme: number) {}
 
@@ -41,11 +45,34 @@ export class Vento {
     const attorno = (rilievo.altezza(p.x + 4 * passo, p.z) + rilievo.altezza(p.x - 4 * passo, p.z) + rilievo.altezza(p.x, p.z + 4 * passo) + rilievo.altezza(p.x, p.z - 4 * passo)) / 4;
     const crinale = limita((suolo - attorno) / 60, -0.35, 0.5) * Math.exp(-alto / 80);
 
-    const forza = this.velocita * limita((Math.max(alto, 1) / 10) ** 0.14, 0.7, 1.9) * (1 + c.raffiche * raffica + crinale);
+    // sull'isolotto niente frena il vento: raffiche più forti e più fitte che a terra
+    const f = this.faro;
+    const largo = f ? Math.exp(-(((p.x - f.x) ** 2 + (p.z - f.z) ** 2) / c.isolotto.raggio ** 2)) : 0;
+    const strappi = largo > 0.01 ? c.isolotto.raffiche * largo * (0.6 * raffica + 0.55 * rumore1((s * 5.1) / c.periodoRaffiche, this.seme + 4)) : 0;
+    const forza = this.velocita * limita((Math.max(alto, 1) / 10) ** 0.14, 0.7, 1.9) * (1 + c.raffiche * raffica + strappi + crinale);
     const vx = Math.sin(verso + gira) * forza;
     const vz = -Math.cos(verso + gira) * forza;
     const sale = (vx * pendX + vz * pendZ) * Math.exp(-alto / c.altezzaRilievo) * Math.min(1, alto / 12);
     const turbolenza = 0.06 * this.velocita * rumore1((s * 2.1) / c.periodoRaffiche, this.seme + 3) * Math.min(1, alto / 12);
-    return dove.set(vx, sale + turbolenza, vz);
+    dove.set(vx, sale + turbolenza, vz);
+    if (f && largo > 0.3) this.scia(p, t, f, Math.sin(verso + gira), -Math.cos(verso + gira), dove);
+    return dove;
+  }
+
+  /** Sottovento alla torre l'aria rallenta e gira su se stessa: vortici che si staccano da una parte e dall'altra. */
+  private scia(p: { x: number; y: number; z: number }, t: number, f: { x: number; z: number; base: number; alto: number }, ux: number, uz: number, dove: Vector3): void {
+    const [dx, dz] = [p.x - f.x, p.z - f.z];
+    const dietro = dx * ux + dz * uz;
+    if (dietro < 2) return;
+    const fianco = dx * -uz + dz * ux;
+    const larga = 7 + dietro * 0.16;
+    const k = Math.exp(-((fianco / larga) ** 2)) * Math.exp(-dietro / 75) * limita((f.base + f.alto + 14 - p.y) / 14, 0, 1) * this.scossoni * CONFIG.vento.isolotto.scossoni;
+    if (k < 0.01) return;
+    const v = this.velocita;
+    const giri = (t * 0.2 * v) / 6 - dietro / 26;
+    const lato = Math.sin(giri * 2 * Math.PI) * 0.75 + 0.5 * rumore1(t * 1.3, this.seme + 5);
+    dove.x += v * k * (-0.55 * ux + lato * -uz + 0.3 * rumore1(t * 1.9, this.seme + 6) * ux);
+    dove.z += v * k * (-0.55 * uz + lato * ux + 0.3 * rumore1(t * 1.9, this.seme + 6) * uz);
+    dove.y += v * k * 0.5 * rumore1(t * 1.5 - dietro * 0.05, this.seme + 7);
   }
 }

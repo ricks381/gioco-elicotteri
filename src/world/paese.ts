@@ -66,6 +66,8 @@ export function casa(c: Cantiere, caso: () => number, l: number, p: number, pian
       c.scatola(0.55, 1.5, 0.55, muro);
       c.scatola(0.8, 0.12, 0.8, tetto, { y: 1.62, senza: '' });
       for (const k of [-0.22, 0.22]) c.scatola(0.08, 0.13, 0.5, P.pietra, { x: k, y: 1.5 });
+      // qualcuno ha il camino acceso
+      if (i === 0 && caso() < 0.16) c.camino(0, 1.7, 0);
     });
   }
   const passo = 2.5 + caso() * 0.5;

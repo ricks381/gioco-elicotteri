@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { attribute, cameraPosition, Fn, positionLocal, positionWorld, smoothstep, uniform, vec3 } from 'three/tsl';
 import { Cantiere, dado, pasta, type V3 } from './cantiere';
 import { facciata, finestra, lampione, P, piazzolaH, porta, serbatoio } from './edifici';
+import { FARO, giraFaro } from './faro';
 import { LUOGHI } from './luoghi';
 import type { Luce } from './luci';
 import type { Rilievo } from './rilievo';
@@ -10,8 +11,6 @@ import { fitta } from './strade';
 const F = LUOGHI.faro;
 /** Quanto il cemento della piazzola sta sopra la roccia. */
 export const ALZA = 0.35;
-/** Base del faro e altezza della lanterna, dove nasce il fascio. */
-export const FARO = { x: F.x - 62, z: F.z + 4, base: F.y + 1.5, lanterna: 22.6 };
 const PIETRA = pasta('pietra', '#a79e8d');
 const CALCE = pasta('intonaco', '#d9d3c4');
 
@@ -83,6 +82,7 @@ export function isolotto(luci: Luce[], rilievo: Rilievo): { muri: Cantiere; terr
     c.in({ y: a }, () => c.capanna(l, p, 1.9, 0.45, pasta('tegole', '#b9694a'), CALCE));
     c.urto(l, 1.6, p * 0.6, { y: a });
     c.scatola(0.8, 1.7, 0.8, PIETRA, { x: 3.4, y: a + 0.9, z: -1.2 });
+    c.camino(3.4, a + 2.6, -1.2);
     for (const lato of ['s', 'n', 'e', 'o'] as const) facciata(c, l, p, lato, (largo) => {
       const persiane = pasta('legno', '#4c6b72');
       if (lato === 's') porta(c, -0.4, 1.05, 2.15, persiane);
@@ -188,5 +188,6 @@ export class Fascio {
   aggiorna(giro: number, notte: number): void {
     this.gruppo.visible = notte > 0.02;
     this.gruppo.rotation.y = giro;
+    giraFaro(giro, notte);
   }
 }

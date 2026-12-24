@@ -415,30 +415,21 @@ export const CONFIG = {
     scelte: { calmo: 0, leggero: 4, forte: 10 },
   },
 
-  /** Terreno di prova della Fase 1: campo piatto, colline attorno, montagne in fondo. */
+  /** Disegno del terreno: riquadri che si dividono in quattro avvicinandosi. La forma viene da `npm run mondo`, i luoghi da `src/world/luoghi.json`. */
   terreno: {
-    seme: 11,
-    /** Lato della zona dettagliata, in metri, e numero di celle per lato. */
-    lato: 5120,
-    celle: 1024,
-    raggioCampo: 330,
-    altezzaDolci: 70,
-    altezzaColline: 260,
-    altezzaMontagne: 1500,
-    /** Fin dove si vedono le montagne, in metri. */
-    orizzonte: 15000,
-    /** Riquadri per lato e distanza fino a cui usare ogni livello di dettaglio, in metri. */
-    riquadri: 16,
-    distanze: [260, 620, 1300, 1e9],
-    /** Pixel per lato della mappa di strade, campi e boschi; numero massimo di alberi nei boschi. */
-    pixelMappa: 2048,
-    alberi: 5200,
-    /** Oltre questa distanza, in metri, gli alberi usano una forma più semplice. */
-    alberiVicini: 330,
-    spianate: [
-      { nome: 'Collina', x: -640, z: -760, raggio: 26, raccordo: 130 },
-      { nome: 'Valle', x: 980, z: 620, raggio: 32, raccordo: 150 },
-    ],
+    /** Celle per lato del riquadro più piccolo (una cella = 5 metri) e numero di livelli: il più grosso copre 2.560 metri. */
+    foglia: 16,
+    livelli: 6,
+    /** Fino a quanti metri si usa il dettaglio massimo; ogni livello più grosso arriva al doppio. */
+    dettaglio: 600,
+    /** Quanto sono chiare le superfici: 1 = come nelle foto di partenza. */
+    chiarezza: 0.42,
+  },
+
+  confini: {
+    /** A quanti metri dal bordo della mappa compare l'avviso, e da dove una mano invisibile riporta indietro. */
+    avviso: 700,
+    ritorno: 260,
   },
 
   disegno: {

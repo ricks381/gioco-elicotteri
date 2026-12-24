@@ -13,7 +13,7 @@ const LEGGERI = [
 ];
 
 /** Compressore di texture (binari del progetto Basis Universal, licenza Apache 2.0): si scarica una volta nella cartella di lavoro. */
-function compressore(lavoro) {
+export function compressore(lavoro) {
   const dove = `${lavoro}/strumenti`;
   const file = `${dove}/node_modules/basisu/bin/linux/x64/basisu`;
   if (!existsSync(file)) {

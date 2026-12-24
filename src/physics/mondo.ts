@@ -36,7 +36,8 @@ export class MondoFisico {
   /** Quota dell'acqua in un punto, dove ce n'è. */
   acqua: ((x: number, z: number) => number | null) | null = null;
 
-  private constructor(readonly rilievo: Rilievo) {
+  /** `base` = centro del piazzale di casa: i posti di partenza si contano da lì. */
+  private constructor(readonly rilievo: Rilievo, readonly base: { x: number; z: number }) {
     this.rapier = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
     this.rapier.timestep = 1 / CONFIG.fisica.passiAlSecondo;
     const n = rilievo.celle + 1;
@@ -46,9 +47,9 @@ export class MondoFisico {
     this.rapier.createCollider(RAPIER.ColliderDesc.heightfield(n - 1, n - 1, colonne, { x: rilievo.lato, y: 1, z: rilievo.lato }).setFriction(0.7).setCollisionGroups(TERRENO));
   }
 
-  static async crea(rilievo: Rilievo): Promise<MondoFisico> {
+  static async crea(rilievo: Rilievo, base = { x: 0, z: 0 }): Promise<MondoFisico> {
     await RAPIER.init();
-    return new MondoFisico(rilievo);
+    return new MondoFisico(rilievo, base);
   }
 
   aggiungi(o: Ostacolo): RAPIER.Collider {

@@ -34,14 +34,20 @@ export class Soccorso {
   alEvento: (e: EventoSoccorso) => void = () => {};
   private avvisato = false;
 
-  constructor(mondo: MondoFisico, readonly volo: Volo, private readonly impianti: Impianti) {
+  constructor(private readonly mondo: MondoFisico, readonly volo: Volo, private readonly impianti: Impianti) {
     this.corda = new Corda(mondo, volo, 'verricello');
     this.persona = new Persona(mondo);
     this.alSuoPosto();
   }
 
-  private alSuoPosto(): void {
+  /** Dove aspetta la persona da soccorrere. */
+  private get posto(): { x: number; z: number; prua: number } {
     const [x, z, prua] = CONFIG.soccorso.posto;
+    return { x: this.mondo.base.x + x, z: this.mondo.base.z + z, prua };
+  }
+
+  private alSuoPosto(): void {
+    const { x, z, prua } = this.posto;
     this.persona.sospendi(null);
     this.persona.metti(x, z, (prua * Math.PI) / 180);
     this.volo.passeggeri = 0;
@@ -71,7 +77,7 @@ export class Soccorso {
 
   /** Non è più dove aspettava? */
   get spostata(): boolean {
-    const [x, z] = CONFIG.soccorso.posto;
+    const { x, z } = this.posto;
     const p = this.persona.adesso.posizione;
     return this.fase !== 'terra' || Math.hypot(p.x - x, p.z - z) > 0.5;
   }
@@ -173,7 +179,8 @@ export class Soccorso {
       this.persona.metti(p.x, p.z, this.volo.letture.prua + Math.PI / 2, p.y + 0.5);
       this.volo.passeggeri = 0;
       this.fase = 'terra';
-      this.salva = Math.abs(p.x) < CONFIG.piazzale.lunghezza / 2 + 40 && Math.abs(p.z) < CONFIG.piazzale.larghezza / 2 + 40;
+      const { base } = this.mondo;
+      this.salva = Math.abs(p.x - base.x) < CONFIG.piazzale.lunghezza / 2 + 40 && Math.abs(p.z - base.z) < CONFIG.piazzale.larghezza / 2 + 40;
       this.alEvento({ tipo: 'aTerra', salva: this.salva });
     }
   }

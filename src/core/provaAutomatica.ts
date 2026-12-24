@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { CONFIG } from '../config';
 import { ParticelleProva } from '../fx/particelleProva';
 import { ELICOTTERI, ID_ELICOTTERI } from '../vehicles/dati';
+import { BASE } from '../world/luoghi';
 import type { Gioco, Misure } from './gioco';
 
 export interface Risultato {
@@ -27,12 +28,12 @@ interface Scena {
 
 const attorno = (cx: number, raggio: number, alto: number, giro: number, inizio: number, guarda = 2.2) => (t: number) => {
   const a = inizio + t * giro;
-  return { p: new THREE.Vector3(cx + Math.sin(a) * raggio, alto, Math.cos(a) * raggio), b: new THREE.Vector3(cx, guarda, 0) };
+  return { p: new THREE.Vector3(BASE.x + cx + Math.sin(a) * raggio, BASE.y + alto, BASE.z + Math.cos(a) * raggio), b: new THREE.Vector3(BASE.x + cx, BASE.y + guarda, BASE.z) };
 };
 
 const nuvola = (quante: number) => (g: Gioco) => {
   const n = new ParticelleProva(g.motore.renderer, quante);
-  n.oggetto.position.x = CONFIG.vetrina.postoChinook;
+  n.oggetto.position.set(BASE.x + CONFIG.vetrina.postoChinook, BASE.y, BASE.z);
   g.motore.scena.add(n.oggetto);
   return { smonta: () => n.libera(), avanza: () => n.avanza() };
 };
@@ -66,7 +67,7 @@ function copie(g: Gioco): { smonta: () => void } {
 
 /** Volo guidato vero, con fisica e telecamera esterna: basso tra campi, cipressi e colline. */
 async function voloBasso(g: Gioco): Promise<Pezzi> {
-  const s = await g.vola('seahawk', { x: 200, z: 250, altezza: 28, prua: 240 });
+  const s = await g.vola('seahawk', { x: 420, z: -300, altezza: 28, prua: 240 });
   s.telecamere.scegli('esterna');
   g.leggiComandi = null;
   return {
@@ -77,7 +78,7 @@ async function voloBasso(g: Gioco): Promise<Pezzi> {
 
 /** Corda calata tra gli oggetti del piazzale, con la vista dal gancio accesa: il mondo si disegna due volte. */
 async function cordaCalata(g: Gioco): Promise<Pezzi> {
-  const s = await g.vola('seahawk', { x: 33, z: 15, altezza: 10, prua: 20 });
+  const s = await g.vola('seahawk', { x: BASE.x + 33, z: BASE.z + 15, altezza: 10, prua: 20 });
   // anche le persone del verricello devono essere già pronte, se no si misura il loro arrivo
   await g.arruolata;
   s.telecamere.scegli('esterna');

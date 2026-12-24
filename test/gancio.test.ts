@@ -6,12 +6,12 @@ import { Carico } from '../src/physics/carico';
 import { Corda } from '../src/physics/corda';
 import { MondoFisico } from '../src/physics/mondo';
 import { Volo } from '../src/physics/volo';
-import { Rilievo } from '../src/world/rilievo';
+import { terrenoDiProva } from './terrenoDiProva';
 
 const DT = 1 / CONFIG.fisica.passiAlSecondo;
 let mondo: MondoFisico;
 beforeAll(async () => {
-  mondo = await MondoFisico.crea(new Rilievo());
+  mondo = await MondoFisico.crea(terrenoDiProva());
 });
 afterAll(() => mondo.libera());
 

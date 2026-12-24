@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { IdCarico } from '../loads/dati';
 import type { IdElicottero } from '../vehicles/dati';
 import { ELICOTTERI } from '../vehicles/dati';
+import { BASE } from '../world/luoghi';
 import { ultimiErrori } from './errori';
 import type { Gioco, Vista } from './gioco';
 import type { Comandi, Modalita } from '../physics/controllo';
@@ -9,15 +10,18 @@ import type { Telecamera } from './telecamere';
 
 type Punto = [number, number, number];
 
+/** Gli script contano i metri dal centro del piazzale di casa; con `mappa` dal centro della mappa. */
+const daBase = (p: { x: number; y: number; z: number }): Punto => [p.x - BASE.x, p.y - BASE.y, p.z - BASE.z];
+const suMappa = <T extends { x: number; z: number; mappa?: boolean }>(p: T): T => (p.mappa ? p : { ...p, x: p.x + BASE.x, z: p.z + BASE.z });
+
 function statoVolo(gioco: Gioco) {
   const s = gioco.sessione;
   if (!s) return null;
   const v = s.volo;
-  const { x, y, z } = v.adesso.posizione;
   const l = v.letture;
   return {
     elicottero: s.attivo,
-    posizione: [x, y, z] as Punto,
+    posizione: daBase(v.adesso.posizione),
     velocita: l.velocita.toArray(),
     prua: l.prua,
     altezza: l.altezza,
@@ -36,11 +40,11 @@ function statoVolo(gioco: Gioco) {
       altezza: s.operazioni.corda.altezza,
       troppo: s.operazioni.corda.troppo,
       inclinazione: s.operazioni.corda.inclinazione,
-      gancio: s.operazioni.attrezzo.punta.toArray(),
+      gancio: daBase(s.operazioni.attrezzo.punta),
       tesa: s.operazioni.attrezzo.filo.tesa,
       peggio: s.operazioni.corda.allungamento,
     },
-    carichi: Object.fromEntries(s.operazioni.oggetti.map((o) => [o.pezzo.id, { posizione: o.carico.adesso.posizione.toArray(), fermo: o.carico.fermo, vivo: o.pezzo.vivo, salute: o.carico.salute }])),
+    carichi: Object.fromEntries(s.operazioni.oggetti.map((o) => [o.pezzo.id, { posizione: daBase(o.carico.adesso.posizione), fermo: o.carico.fermo, vivo: o.pezzo.vivo, salute: o.carico.salute }])),
     comandi: { ...v.comandi },
     congelato: gioco.congelato,
   };
@@ -52,14 +56,13 @@ export function creaSim(gioco: Gioco) {
     versione: __VERSIONE__,
     gioco,
     stato: () => {
-      const c = gioco.motore.camera.position;
       return {
         vista: gioco.vista,
         parti: gioco.partiVisibili,
         pausa: gioco.inPausa,
         passi: gioco.ciclo.passi,
         webgpu: gioco.motore.webgpu,
-        camera: [c.x, c.y, c.z] as Punto,
+        camera: daBase(gioco.motore.camera.position),
         misure: gioco.misure(),
         errori: [...ultimiErrori()],
         volo: statoVolo(gioco),
@@ -77,8 +80,8 @@ export function creaSim(gioco: Gioco) {
       if (s.parti !== undefined) gioco.mostraParti(s.parti);
     },
     /** Comincia un volo. Con `altezza` maggiore di zero si parte già in aria. */
-    vola: async (id: IdElicottero, dove?: { x: number; z: number; altezza?: number; prua?: number }) => {
-      await gioco.vola(id, dove && { altezza: 0, prua: 0, ...dove });
+    vola: async (id: IdElicottero, dove?: { x: number; z: number; altezza?: number; prua?: number; mappa?: boolean }) => {
+      await gioco.vola(id, dove && { altezza: 0, prua: 0, ...suMappa(dove) });
     },
     /** Tiene fermi i comandi dati, al posto delle dita. */
     comandi: (c: Partial<Comandi>, modalita?: Modalita) => {
@@ -98,9 +101,9 @@ export function creaSim(gioco: Gioco) {
       if (faro !== undefined) e.impianti.faro = faro;
     },
     /** Corda e carichi del volo in corso: `verricello` = portellone aperto e addetto già alla soglia; `cala` metri subito, `muovi` tiene premuto (1 cala, -1 recupera), `appendi` un oggetto già in volo, `metti` un oggetto in un punto. */
-    corda: (c: { verricello?: boolean; cala?: number; muovi?: number; aggancia?: boolean; sgancia?: boolean; appendi?: IdCarico; metti?: { id: IdCarico; x: number; z: number; prua?: number } }) => {
+    corda: (c: { verricello?: boolean; cala?: number; muovi?: number; aggancia?: boolean; sgancia?: boolean; appendi?: IdCarico; metti?: { id: IdCarico; x: number; z: number; prua?: number; mappa?: boolean } }) => {
       const o = gioco.sessione!.operazioni;
-      if (c.metti) o.oggetti.find((k) => k.pezzo.id === c.metti!.id)!.carico.metti(c.metti, undefined, c.metti.prua ?? 0);
+      if (c.metti) o.oggetti.find((k) => k.pezzo.id === c.metti!.id)!.carico.metti(suMappa(c.metti), undefined, c.metti.prua ?? 0);
       if (c.verricello) {
         const r = o.soccorso!;
         r.vuole = r.attivo = true;
@@ -118,9 +121,10 @@ export function creaSim(gioco: Gioco) {
     /** Avanza di N passi di fisica senza disegnare. */
     avanza: (passi: number) => gioco.ciclo.esegui(passi),
     /** Fissa la telecamera: posizione e punto guardato, in metri. */
-    camera: (posizione: Punto, bersaglio: Punto) => {
+    camera: (posizione: Punto, bersaglio: Punto, mappa = false) => {
+      const zero = mappa ? new THREE.Vector3() : new THREE.Vector3(BASE.x, BASE.y, BASE.z);
       gioco.giraDaSola(false);
-      gioco.telecamera(new THREE.Vector3(...posizione), new THREE.Vector3(...bersaglio));
+      gioco.telecamera(new THREE.Vector3(...posizione).add(zero), new THREE.Vector3(...bersaglio).add(zero));
     },
     /** Ruota (o fa scorrere) un gruppo di parti di un certo angolo. */
     muovi: (id: IdElicottero, nomeGruppo: string, gradi: number, massimo = 45) => {

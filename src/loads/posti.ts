@@ -1,5 +1,6 @@
 import { Quaternion, Vector3 } from 'three/webgpu';
 import { CONFIG } from '../config';
+import { BASE, LUOGHI } from '../world/luoghi';
 import { ID_CARICHI, type IdCarico } from './dati';
 
 /** Dove sta un oggetto e come è girato. */
@@ -8,12 +9,13 @@ export interface Posto {
   rotazione: Quaternion;
 }
 
-const CHIAVE = 'elicotteri.carichi';
+/** Cambia nome quando cambia la mappa: i posti salvati su quella vecchia non valgono più. */
+const CHIAVE = 'elicotteri.carichi.2';
 
 /** Il posto di partenza, sul lato est del piazzale. */
 export function postoIniziale(id: IdCarico): Posto {
   const [x, z, prua] = CONFIG.carichi.posti[id];
-  return { posizione: new Vector3(x, CONFIG.piazzale.sporge, z), rotazione: new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), (-prua * Math.PI) / 180) };
+  return { posizione: new Vector3(BASE.x + x, BASE.y + CONFIG.piazzale.sporge, BASE.z + z), rotazione: new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), (-prua * Math.PI) / 180) };
 }
 
 /** Legge i posti salvati: sette numeri per oggetto. Quelli che mancano o non hanno senso tornano al posto di partenza. */
@@ -25,7 +27,7 @@ export function leggiPosti(testo: string | null): Map<IdCarico, Posto> {
   } catch {
     // testo rovinato: si riparte dai posti iniziali
   }
-  const mezzo = CONFIG.terreno.lato / 2;
+  const mezzo = LUOGHI.lato / 2;
   return new Map(ID_CARICHI.map((id) => {
     const n = salvati[id];
     if (!Array.isArray(n) || n.length !== 7 || !n.every((x) => typeof x === 'number' && Number.isFinite(x))) return [id, postoIniziale(id)];

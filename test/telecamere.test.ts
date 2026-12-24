@@ -2,11 +2,11 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { Vector3 } from 'three/webgpu';
 import { MondoFisico } from '../src/physics/mondo';
 import { Volo } from '../src/physics/volo';
-import { Rilievo } from '../src/world/rilievo';
+import { terrenoDiProva } from './terrenoDiProva';
 
 let mondo: MondoFisico;
 beforeAll(async () => {
-  mondo = await MondoFisico.crea(new Rilievo());
+  mondo = await MondoFisico.crea(terrenoDiProva());
 });
 afterAll(() => mondo.libera());
 

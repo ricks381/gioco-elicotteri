@@ -14,6 +14,8 @@
     "modelli": "node tools/prepara-modelli.mjs",
     "carichi": "node tools/prepara-carichi.mjs",
     "persone": "node tools/prepara-persone.mjs",
+    "mondo": "${BLENDER_PYTHON:-/opt/blender-venv/bin/python} tools/mondo/genera.py",
+    "superfici": "node tools/mondo/superfici.mjs",
     "foto": "node tools/foto.mjs"
   },
   "dependencies": {

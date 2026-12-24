@@ -13,3 +13,9 @@ export async function leggiGlb(file: string, nome: string, renderer: THREE.WebGP
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(texture);
   return (await scarica(nome, loader.loadAsync(import.meta.env.BASE_URL + file, (e) => avanzamento(e.loaded)))).scene;
 }
+
+/** Scarica una texture compressa. */
+export function leggiKtx2(file: string, renderer: THREE.WebGPURenderer, avanzamento: (byte: number) => void): Promise<THREE.CompressedTexture> {
+  texture ??= new KTX2Loader().detectSupport(renderer);
+  return texture.loadAsync(import.meta.env.BASE_URL + file, (e) => avanzamento(e.loaded));
+}

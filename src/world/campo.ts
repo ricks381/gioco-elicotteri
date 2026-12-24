@@ -3,9 +3,8 @@ import { abs, color, float, floor, fract, hash, max, mix, mx_noise_float, normal
 import { CONFIG } from '../config';
 import { scarica } from '../core/errori';
 import type { Ostacolo } from '../physics/mondo';
-import type { Albero } from './mappaSuolo';
+import { BASE } from './luoghi';
 import { MaterialeOpaco } from './opaco';
-import type { Rilievo } from './rilievo';
 
 type Nodo = ReturnType<typeof float>;
 
@@ -18,10 +17,6 @@ export interface Piazzola {
   raggio: number;
 }
 
-/** Quota del cemento delle piazzole sopra il terreno, in metri. */
-const ALTO_PIAZZOLA = 0.35;
-const RAGGIO_PIAZZOLA = 13;
-
 /** Campo di volo e tutto ciò che sporge dal terreno: piazzole, hangar, manica a vento, cisterna, alberi. */
 export class Campo {
   readonly gruppo = new THREE.Group();
@@ -29,9 +24,8 @@ export class Campo {
   readonly piazzole: Piazzola[] = [];
   private readonly manica = new THREE.Group();
   private readonly anelli: THREE.Object3D[] = [];
-  private readonly alberi: { vicini: THREE.InstancedMesh; lontani: THREE.InstancedMesh; dati: Albero[]; matrici: THREE.Matrix4[] }[] = [];
 
-  private constructor(rilievo: Rilievo, alberi: Albero[], private readonly mappe: THREE.Texture[]) {
+  private constructor(private readonly mappe: THREE.Texture[]) {
     const p = CONFIG.piazzale;
     // il cemento sporge di pochi centimetri: è una scatola anche per la fisica
     const cemento = this.cemento();
@@ -42,25 +36,15 @@ export class Campo {
     this.gruppo.add(bordo, piano);
     this.ostacoli.push({ forma: 'scatola', x: 0, y: p.sporge - 0.5, z: 0, mezzi: [p.lunghezza / 2, 0.5, p.larghezza / 2] });
 
-    for (const s of rilievo.spianate) {
-      const suolo = rilievo.altezza(s.x, s.z);
-      const quota = suolo + ALTO_PIAZZOLA;
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(RAGGIO_PIAZZOLA, RAGGIO_PIAZZOLA + 0.3, 1.2, 64).translate(0, -0.6, 0), this.piazzola());
-      m.position.set(s.x, quota, s.z);
-      m.receiveShadow = true;
-      this.gruppo.add(m);
-      this.ostacoli.push({ forma: 'cilindro', x: s.x, y: quota - 0.6, z: s.z, raggio: RAGGIO_PIAZZOLA, mezzaAltezza: 0.6 });
-      this.piazzole.push({ nome: s.nome, x: s.x, z: s.z, quota, raggio: RAGGIO_PIAZZOLA });
-      this.manicaAVento(s.x + 19, rilievo.altezza(s.x + 19, s.z - 12), s.z - 12, 0.7);
-    }
     this.hangar(-34, -66);
     this.hangar(6, -66);
     this.cisterna(58, -56);
     this.manicaAVento(-84, 0, 30, 1);
-    this.pianta(alberi);
+    this.gruppo.position.set(BASE.x, BASE.y, BASE.z);
+    for (const o of this.ostacoli) Object.assign(o, { x: o.x + BASE.x, y: o.y + BASE.y, z: o.z + BASE.z });
   }
 
-  static async crea(rilievo: Rilievo, alberi: Albero[]): Promise<Campo> {
+  static async crea(): Promise<Campo> {
     const loader = new THREE.TextureLoader();
     const mappe = await Promise.all(
       ['colore', 'normali', 'ruvidita'].map(async (n) => {
@@ -71,14 +55,14 @@ export class Campo {
         return t;
       }),
     );
-    return new Campo(rilievo, alberi, mappe);
+    return new Campo(mappe);
   }
 
   /** Cemento a lastre con fughe, macchie e segnaletica dipinta. */
   private cemento(): THREE.MeshStandardNodeMaterial {
     const p = CONFIG.piazzale;
     const [colore, normali, ruvidita] = this.mappe;
-    const suolo = positionWorld.xz;
+    const suolo = positionLocal.xz;
     const uv = suolo.div(p.texture);
     const lastra = floor(suolo.div(p.lastra));
     const caso = hash(lastra.x.mul(57).add(lastra.y.mul(131)).add(4096));
@@ -111,7 +95,7 @@ export class Campo {
   }
 
   /** Piazzola rotonda con la H. */
-  private piazzola(): THREE.MeshStandardNodeMaterial {
+  protected piazzola(): THREE.MeshStandardNodeMaterial {
     const [colore, , ruvidita] = this.mappe;
     const m = new MaterialeOpaco();
     m.riflesso = 0.35;
@@ -219,82 +203,8 @@ export class Campo {
     this.ostacoli.push({ forma: 'cilindro', x, y: y + 3.5 * scala, z, raggio: 0.12, mezzaAltezza: 3.5 * scala });
   }
 
-  private pianta(alberi: Albero[]): void {
-    const tronco = new THREE.Color(0x4a3a2a);
-    const geometria = (tipo: 0 | 1, vicino: boolean): THREE.BufferGeometry => {
-      const parti: [THREE.BufferGeometry, number][] = [];
-      const s = (i: number) => Math.abs(Math.sin(i * 127.1 + 311.7) * 43758.5) % 1;
-      const chioma = (r: [number, number, number], y: number, x: number, z: number, dettaglio: number, seme: number) => {
-        const g = new THREE.IcosahedronGeometry(1, dettaglio);
-        const p = g.getAttribute('position');
-        for (let i = 0; i < p.count; i++) {
-          const v = new THREE.Vector3().fromBufferAttribute(p, i);
-          const k = 1 + 0.2 * Math.sin(v.x * 5 + seme) * Math.cos(v.y * 4.3 + seme * 2) + 0.14 * Math.sin(v.z * 7.7 + seme * 3);
-          p.setXYZ(i, v.x * r[0] * k + x, v.y * r[1] * k + y, v.z * r[2] * k + z);
-        }
-        g.computeVertexNormals();
-        parti.push([g, 1]);
-      };
-      if (tipo === 0) {
-        parti.push([new THREE.CylinderGeometry(0.016, 0.022, 0.12, 5).translate(0, 0.05, 0).toNonIndexed(), 0]);
-        const g = new THREE.LatheGeometry([[0, 0.05], [0.062, 0.1], [0.088, 0.24], [0.083, 0.45], [0.06, 0.7], [0.028, 0.9], [0, 1]].filter((_, i) => vicino || i % 2 === 0).map(([a, b]) => new THREE.Vector2(a, b)), vicino ? 9 : 5).toNonIndexed();
-        g.computeVertexNormals();
-        parti.push([g, 1]);
-      } else {
-        parti.push([new THREE.CylinderGeometry(0.028, 0.045, 0.42, 6).translate(0, 0.2, 0).toNonIndexed(), 0]);
-        if (vicino) {
-          chioma([0.38, 0.29, 0.36], 0.62, 0, 0, 2, 1);
-          chioma([0.27, 0.22, 0.27], 0.5, 0.24, 0.12, 1, 5);
-          chioma([0.25, 0.2, 0.25], 0.52, -0.22, -0.15, 1, 9);
-        } else chioma([0.46, 0.34, 0.44], 0.6, 0, 0, 0, 1);
-      }
-      // un'unica geometria, con il colore di tronco e foglie nei vertici
-      const quanti = parti.reduce((t, [g]) => t + g.getAttribute('position').count, 0);
-      const [pos, nor, tinta] = [new Float32Array(quanti * 3), new Float32Array(quanti * 3), new Float32Array(quanti * 3)];
-      let k = 0;
-      for (const [g, foglia] of parti) {
-        const p = g.getAttribute('position');
-        const n = g.getAttribute('normal');
-        for (let i = 0; i < p.count; i++, k++) {
-          pos.set([p.getX(i), p.getY(i), p.getZ(i)], k * 3);
-          nor.set([n.getX(i), n.getY(i), n.getZ(i)], k * 3);
-          // sotto la chioma arriva meno luce
-          const ombra = foglia ? 0.45 + 0.65 * THREE.MathUtils.smoothstep(p.getY(i), 0.2, 0.85) + 0.12 * (s(k) - 0.5) : 1;
-          const c = foglia ? new THREE.Color(tipo === 0 ? 0x2c4021 : 0x47602a) : tronco;
-          tinta.set([c.r * ombra, c.g * ombra, c.b * ombra], k * 3);
-        }
-      }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-      g.setAttribute('color', new THREE.BufferAttribute(tinta, 3));
-      return g;
-    };
-    for (const tipo of [0, 1] as const) {
-      const dati = alberi.filter((a) => a.tipo === tipo);
-      const m = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.95 });
-      const crea = (vicino: boolean): THREE.InstancedMesh => {
-        const mesh = new THREE.InstancedMesh(geometria(tipo, vicino), m, dati.length);
-        mesh.castShadow = vicino;
-        mesh.receiveShadow = vicino;
-        mesh.frustumCulled = false;
-        mesh.name = `${tipo === 0 ? 'cipressi' : 'querce'}${vicino ? '' : ' lontani'}`;
-        mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-        this.gruppo.add(mesh);
-        return mesh;
-      };
-      const [vicini, lontani] = [crea(true), crea(false)];
-      const matrici = dati.map((a) => new THREE.Matrix4().compose(new THREE.Vector3(a.x, a.y - 0.15, a.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), a.giro), new THREE.Vector3().setScalar(a.altezza)));
-      this.alberi.push({ vicini, lontani, dati, matrici });
-      for (const a of dati) {
-        const raggio = tipo === 0 ? 0.07 * a.altezza : 0.32 * a.altezza;
-        this.ostacoli.push({ forma: 'cilindro', x: a.x, y: a.y + a.altezza * 0.5, z: a.z, raggio, mezzaAltezza: a.altezza * 0.47 });
-      }
-    }
-  }
-
-  /** Muove le maniche a vento e sceglie gli alberi da disegnare. */
-  aggiorna(camera: THREE.PerspectiveCamera, vento: THREE.Vector3, tempo: number, ombre: THREE.Vector3): void {
+  /** Muove le maniche a vento. */
+  aggiorna(vento: THREE.Vector3, tempo: number): void {
     const forza = Math.hypot(vento.x, vento.z);
     const teso = Math.min(1, forza / 9);
     for (const [i, a] of this.anelli.entries()) {
@@ -302,28 +212,6 @@ export class Campo {
       const onda = Math.sin(tempo * (2 + forza * 0.5) - k * 0.9 + i) * 0.1 * Math.min(1, forza / 3);
       if (k === 0) a.parent!.rotation.y = Math.atan2(-vento.z, vento.x);
       a.rotation.z = -(1 - teso) * (k === 0 ? 1.15 : 0.1) + onda;
-    }
-    const vista = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth);
-    const palla = new THREE.Sphere();
-    const vicino = CONFIG.ombre.area * 0.75;
-    const { x, y, z } = camera.position;
-    for (const { vicini, lontani, dati, matrici } of this.alberi) {
-      let n = 0;
-      let l = 0;
-      for (const [i, a] of dati.entries()) {
-        palla.center.set(a.x, a.y + a.altezza / 2, a.z);
-        palla.radius = a.altezza * 0.65;
-        // quelli fuori dallo schermo ma vicini servono ancora per la loro ombra
-        const daOmbra = Math.abs(a.x - ombre.x) < vicino && Math.abs(a.z - ombre.z) < vicino;
-        if (!daOmbra && !vista.intersectsSphere(palla)) continue;
-        if (daOmbra || (a.x - x) ** 2 + (a.y - y) ** 2 + (a.z - z) ** 2 < CONFIG.terreno.alberiVicini ** 2) vicini.setMatrixAt(n++, matrici[i]!);
-        else lontani.setMatrixAt(l++, matrici[i]!);
-      }
-      for (const [mesh, quanti] of [[vicini, n], [lontani, l]] as const) {
-        mesh.count = quanti;
-        mesh.visible = quanti > 0;
-        mesh.instanceMatrix.needsUpdate = true;
-      }
     }
   }
 }

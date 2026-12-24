@@ -2,25 +2,25 @@
 
 ## A che punto siamo
 
-**Fase 5 (Mondo) finita e pubblicata il 24 dicembre 2026, in attesa della prova dell'utente sull'iPad e del suo ok.** Prima, nello stesso giorno, l'utente ha approvato la Fase 4 e il controller Xbox ("va tutto bene, inizia la fase 5"). La prossima è la Fase 6 (Effetti): non è iniziata. Prima di cominciare leggere "Per chi comincia la Fase 6" qui sotto.
+**Fase 5 (Mondo) approvata dall'utente il 24 dicembre 2026** ("la fase 5 va bene"), con la prova sull'iPad: 60 fps medi in tutte le scene. **È in corso la Fase 6 (Effetti).**
 
 | Fase | Stato |
 |---|---|
 | 0. Basi | fatta |
 | 1. Volo | fatta |
 | 2. Seahawk | fatta, fluida su iPad |
-| 3. Chinook | fatta, da misurare su iPad |
+| 3. Chinook | fatta, fluida su iPad |
 | 4. Corda e carichi | fatta e approvata, fluida su iPad |
 | Controller Xbox | fatto e approvato |
-| 5. Mondo | fatta, da provare e misurare su iPad |
-| 6. Effetti | da fare, è la prossima |
+| 5. Mondo | fatta e approvata, 60 fps su iPad |
+| 6. Effetti | in corso |
 | 7. Gioco | da fare |
 | 8. Rifinitura | da fare |
 
 ## Per chi comincia la Fase 6
 
 - **Da leggere in `PROMPT.md`**: §11 (ombre), §12 (vento del rotore: sabbia, terra, erba, acqua), §13 (animazioni), §14 (luce, cielo e meteo), §17 (prestazioni), §18 (scene di controllo), §19 (quando la fase è finita).
-- **Serve prima la misura dell'iPad**: `?prova=1` con il mondo nuovo. Dice quanto spazio resta per polvere, acqua e ombre. È chiesta all'utente nel messaggio di fine Fase 5.
+- **La misura dell'iPad c'è** (tabella più sotto): la grafica usa da 10,9 a 13,5 ms sui 16,7 disponibili. Restano circa 3 ms per polvere, acqua e ombre, se non si alleggerisce altro.
 - **Spazio per la grafica**: nelle viste peggiori si è a 194 disegni su 200 e a 1,1 milioni di triangoli su 1,2. Ogni effetto nuovo deve stare in uno o due disegni.
 - **Notte e tramonto sono bui**: mancano luce della luna, ombre a cascata, luce che si adatta. Le lampade ci sono già tutte (`src/world/luci.ts`, un solo disegno).
 - **Ganci già pronti**: `src/physics/soffio.ts` (aria del rotore a terra: oggi spinge oggetti leggeri, erba e gommoni), `Erba.vento`, `src/physics/onde.ts` (le stesse onde per disegno e fisica), `Vento.a()` (raffiche e turbolenza dietro la scogliera dell'isolotto).
@@ -140,7 +140,20 @@
 - Il suo controller è un Xbox Bluetooth. Il gioco deve essere giocabile al 100% da lì, nessuna azione esclusa.
 - iPad dell'utente: Air M2, iPadOS 27.2.1.
 
-## Misure vere sull'iPad (Air M2, 23 dicembre 2026, versione a8d7b11)
+## Misure vere sull'iPad con il mondo (Air M2, 24 dicembre 2026, versione 6c539a3)
+
+| Scena della prova | fps medi | fps minimi | Processore | Grafica | Triangoli | Disegni | Memoria |
+|---|---|---|---|---|---|---|---|
+| Volo basso sui campi, risoluzione 1,5 | 60 | 52 | 2,6 ms | 10,9 ms | 650.099 | 106 | 358 MB |
+| Corda calata e vista dal gancio, 1,5 | 60 | 57 | 3,0 ms | 11,8 ms | 1.176.397 | 176 | 363 MB |
+| Due elicotteri, 1,5 | 60 | 54 | 2,8 ms | 12,2 ms | 927.524 | 181 | 363 MB |
+| Seahawk da vicino, 2,0 | 60 | 49 | 4,1 ms | 12,7 ms | 955.271 | 181 | 381 MB |
+| Volo sul porto, 1,5 | 60 | 57 | 2,5 ms | 12,9 ms | 539.795 | 124 | 366 MB |
+| 10.000 particelle, 1,5 | 60 | 54 | 3,7 ms | 13,5 ms | 966.038 | 170 | 366 MB |
+
+Schermo di 1024 × 1366 punti, densità 2, Safari 27.2, WebGPU. La prova è stata fatta con l'iPad in verticale. Il porto è la scena che costa di più in rapporto a ciò che mostra: pochi triangoli, molta acqua. Il conto lo fanno i puntini, non i triangoli.
+
+## Misure vere sull'iPad, prima del mondo (Air M2, 23 dicembre 2026, versione a8d7b11)
 
 | Scena della prova | fps medi | fps minimi | Grafica | Triangoli | Disegni |
 |---|---|---|---|---|---|
@@ -168,7 +181,6 @@ Memoria grafica 230-254 MB, WebGPU attivo, nessun errore. Per i 60 fps ogni foto
 - Se la corda tesa incontra uno spigolo (per esempio di un hangar) la si vede appoggiarsi, ma il tiro continua in linea retta: non si impiglia e non si arrotola.
 - Chinook: con la rampa chiusa resta aperta la parte alta del portello, come nei Chinook veri in volo con il portello superiore riposto. Dei tre ganci lavora quello centrale.
 - Chinook: guardando dritto in basso dall'abitacolo, le maniche del pilota sono tagliate.
-- Le misure sull'iPad qui sopra sono di prima del nuovo Chinook, dei carichi e del mondo: vanno rifatte.
 - Nuvole ancora semplici: il cielo definitivo arriva nella Fase 6.
 - Il volo è ancora muto, senza polvere sollevata dal rotore e senza vibrazioni: gli effetti arrivano nella Fase 6, i suoni nella Fase 7.
 - Se la scheda video si interrompe compare un messaggio con "Riprova". Il recupero automatico è rimandato alla Fase 8.

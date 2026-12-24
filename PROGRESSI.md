@@ -77,7 +77,7 @@
 - **Causa**: l'immagine del riquadro "vista dal gancio" non dichiarava lo spazio colore. Per Three.js era diversa da quella grande, così a ogni passaggio dall'una all'altra buttava e ricostruiva i programmi della scheda video: circa 30 ogni due fotogrammi. Nel cloud costano pochissimo, sull'iPad molto.
 - **Correzione**: stesse caratteristiche per le due immagini (`src/core/riquadro.ts`), programmi rifatti da 13 a 0 per fotogramma. In più corde e cinghie non si ricaricano per intero a ogni passata (`src/loads/funi.ts`): da 4,8 a 0,8 MB per fotogramma.
 - **Perché non succeda più**: `node tools/fluido.mjs` conta ciò che si ricostruisce a ogni fotogramma. La prova di 60 secondi (`?prova=1`) ora ha una scena con la corda calata, al posto di quella da 30.000 particelle, che ha già dato la sua risposta.
-- Da confermare sull'iPad: gli fps veri con la corda calata.
+- **Confermato dall'utente sull'iPad** il 24 dicembre 2026: con la corda calata il gioco è fluido. Mancano ancora i numeri della prova di 60 secondi con la scena nuova.
 
 ## Richieste dell'utente da ricordare
 

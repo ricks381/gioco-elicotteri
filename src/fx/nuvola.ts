@@ -57,6 +57,7 @@ export class Nuvola {
   private readonly alta = uniform(new THREE.Vector3());
   private readonly tinta = uniform(new THREE.Vector3(1, 1, 1));
   private readonly tempo = uniform(0);
+  private readonly umida = uniform(0);
   /** Quanto splende la polvere: sotto il sole e sotto il cielo. */
   private readonly rende = uniform(new THREE.Vector2(1, 1));
   private readonly faroP = uniform(new THREE.Vector3());
@@ -114,7 +115,7 @@ export class Nuvola {
     const g = 0.5;
     const c = vista.dot(luce.verso);
     const hg = float(1 - g * g).div(float(1 + g * g).sub(c.mul(2 * g)).pow(1.5));
-    return mix(float(1), hg, 0.55) as unknown as Numero;
+    return mix(float(1), hg, 0.36) as unknown as Numero;
   }
 
   private static miscela(m: THREE.NodeMaterial): void {
@@ -162,6 +163,13 @@ export class Nuvola {
             somma.addAssign(qui.mul(passa).mul(resta.oneMinus()));
             passa.mulAssign(resta);
           });
+        });
+        // arcobaleno negli spruzzi: a 42 gradi dal punto opposto al sole, più uno debole e rovesciato a 51
+        If(this.umida.greaterThan(0.05), () => {
+          const gradi = vista.dot(luce.verso).negate().clamp(-1, 1).acos().mul(180 / Math.PI).toVar();
+          const banda = (centro: number, largo: number) => gradi.sub(centro).div(largo).pow(2).negate().exp();
+          const arco = vec3(banda(42.3, 0.75), banda(41.3, 0.75), banda(40.3, 0.8)).add(vec3(banda(50.3, 1.1), banda(51.7, 1.1), banda(53, 1.2)).mul(0.28));
+          somma.addAssign(arco.mul(luce.diretta).mul(passa.oneMinus()).mul(this.umida).mul(luce.notte.oneMinus()).mul(0.14));
         });
       });
       return vec4(somma.mul(this.tinta), passa.oneMinus());
@@ -281,6 +289,7 @@ export class Nuvola {
     if (!this.gruppo.visible) return false;
     this.tempo.value = tempo % 4096;
     this.tinta.value.copy(p.tinta);
+    this.umida.value = p.umida;
     this.rende.value.set(CONFIG.polvere.luceSole, CONFIG.polvere.luceCielo);
     if (faro) {
       this.faroP.value.copy(faro.p);

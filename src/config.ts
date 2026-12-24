@@ -451,6 +451,8 @@ export const CONFIG = {
   },
 
   mare: {
+    /** Acqua sotto il rotore: altezza dei cerchi, quanto si imbianca il centro, quanto schiuma la corona attorno. */
+    rotore: { cerchi: 0.5, centro: 0.6, corona: 0.8 },
     /** Quanto sono alte le onde per ogni scelta: 1 = onde di circa un metro tra cavo e cresta. */
     scelte: { calmo: 0.3, mosso: 1, agitato: 1.9, tempesta: 3.2 },
     /** Onde alzate dal cattivo tempo, per ogni m/s di vento. */
@@ -541,7 +543,7 @@ export const CONFIG = {
       fango: { quanta: 0.05, soglia: 10, alta: 0.4, colore: 0x8a7558, grani: 'sassolini', quanti: 0.12 },
       asfalto: { quanta: 0.05, soglia: 8, alta: 0.35, colore: 0xb5ab9a, grani: 'carta', quanti: 0.02 },
       cemento: { quanta: 0.05, soglia: 8, alta: 0.35, colore: 0xb8b0a2, grani: 'carta', quanti: 0.02 },
-      acqua: { quanta: 0.8, soglia: 8, alta: 0.62, colore: 0xf2f6f8, grani: 'gocce', quanti: 0.9 },
+      acqua: { quanta: 0.3, soglia: 8, alta: 0.55, colore: 0xf2f6f8, grani: 'gocce', quanti: 0.9 },
     },
   },
 

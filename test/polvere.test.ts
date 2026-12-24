@@ -93,11 +93,12 @@ const nuvole = (p: Polvere) => Array.from({ length: p.quante }, (_, i) => p.dati
 describe('polvere', () => {
   it('sul deserto in pochi secondi avvolge l’elicottero; sull’asfalto quasi niente', () => {
     const sabbia = soffia('sabbia', 5);
-    // visibilità = 3,9 / fittezza: tra 10 e 30 metri nell'anello
+    // visibilità = 3,9 / fittezza, tra 10 e 30 metri nell'anello: la griglia porta solo la foschia, il resto sono i grumi disegnati
+    const tutto = 1 + CONFIG.polvere.grumi / CONFIG.polvere.foschia;
     let [somma, n] = [0, 0];
     for (let a = 0; a < 16; a++) for (const [r, y] of [[14, 3], [18, 4], [20, 3]] as const) (somma += sabbia.fittezza(Math.cos(a * 0.39) * r, y, Math.sin(a * 0.39) * r)), n++;
-    expect(3.9 / (somma / n)).toBeGreaterThan(9);
-    expect(3.9 / (somma / n)).toBeLessThan(32);
+    expect(3.9 / ((somma / n) * tutto)).toBeGreaterThan(9);
+    expect(3.9 / ((somma / n) * tutto)).toBeLessThan(32);
     expect(soffia('asfalto', 5).totale).toBeLessThan(sabbia.totale * 0.08);
     expect(soffia('erba', 5).totale).toBeLessThan(sabbia.totale * 0.08);
     expect(soffia('neve', 5).totale).toBeGreaterThan(sabbia.totale * 0.7);

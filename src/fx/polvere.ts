@@ -12,9 +12,9 @@ const CELLE = nx * ny * nz;
 export const IMPRONTA = { lato: 64, passo: 2.5 } as const;
 
 /** Numeri per ogni nuvoletta, in fila nello stesso vettore. */
-const CAMPI = 18;
-const [X, Y, Z, VX, VY, VZ, R, ETA, VITA, MASSA, GIRO, GIRA, TESSERA, VELO, TR, TG, TB, ALTA] = Array.from({ length: CAMPI }, (_, i) => i) as [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
-export const CAMPO = { X, Y, Z, VX, VY, VZ, R, ETA, VITA, MASSA, GIRO, GIRA, TESSERA, VELO, TR, TG, TB, ALTA, quanti: CAMPI } as const;
+const CAMPI = 19;
+const [X, Y, Z, VX, VY, VZ, R, ETA, VITA, MASSA, GIRO, GIRA, TESSERA, VELO, TR, TG, TB, ALTA, UMIDA] = Array.from({ length: CAMPI }, (_, i) => i) as [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
+export const CAMPO = { X, Y, Z, VX, VY, VZ, R, ETA, VITA, MASSA, GIRO, GIRA, TESSERA, VELO, TR, TG, TB, ALTA, UMIDA, quanti: CAMPI } as const;
 
 /** Quanto si vede una nuvoletta nel corso della sua vita: appare piano, svanisce piano. */
 export const presenza = (eta: number, vita: number): number => gradino(eta, 0, Math.min(0.7, vita * 0.25)) * (1 - gradino(eta, vita * 0.45, vita));
@@ -37,6 +37,8 @@ export class Polvere {
   readonly tinta = new Vector3(0.6, 0.5, 0.4);
   /** Due numeri per punto a terra: luce che la nuvola lascia passare, terreno soffiato via (0-1). */
   readonly impronta = new Float32Array(IMPRONTA.lato ** 2 * 2).fill(0);
+  /** Quanta parte è acqua polverizzata, da 0 a 1: solo lei fa l'arcobaleno. */
+  umida = 0;
   /** Quanta polvere c'è in tutto: a zero non si disegna nulla. */
   totale = 0;
   /** Griglia e impronta sono state rifatte e vanno ricaricate sulla scheda video. */
@@ -114,7 +116,8 @@ export class Polvere {
     const z = scia.da.y + (scia.a.y - scia.da.y) * lungo - Math.cos(angolo) * lontano;
     const v = scia.raso(x, z, this.soffio);
     const quota = this.leggi.quota(x, z);
-    const f = FONDI[this.leggi.che(x, z)];
+    const che = this.leggi.che(x, z);
+    const f = FONDI[che];
     const forte = gradino(v.length() + Math.hypot(scia.vento.x, scia.vento.z) * 0.4, f.soglia, f.soglia + 15);
     const quanta = f.quanta * forte;
     // dove c'è poca polvere le nuvole sono sia più rare sia più leggere
@@ -142,6 +145,7 @@ export class Polvere {
     d[k + TG] = f.tinta[1] * chiaro;
     d[k + TB] = f.tinta[2] * chiaro;
     d[k + ALTA] = f.alta;
+    d[k + UMIDA] = che === 'acqua' ? 1 : 0;
   }
 
   private readonly aria = new Vector3();
@@ -222,11 +226,13 @@ export class Polvere {
     const o = this.origine;
     const { foschia } = CONFIG.polvere;
     const tinta = [0, 0, 0];
+    let umida = 0;
     const [px, py, pz] = this.pesi;
     for (let k = 0; k < this.quante * CAMPI; k += CAMPI) {
       const p = d[k + MASSA]! * presenza(d[k + ETA]!, d[k + VITA]!);
       if (p < 1e-4) continue;
       for (let i = 0; i < 3; i++) tinta[i]! += d[k + TR + i]! * p;
+      umida += d[k + UMIDA]! * p;
       const r = d[k + R]!;
       const fuzzi = [Math.max(r * 0.75, largo * 0.55), Math.max(r * 0.75, alto * 0.55)] as const;
       const centro = [(d[k + X]! - o.x) / largo - 0.5, (d[k + Y]! - o.y) / alto - 0.5, (d[k + Z]! - o.z) / largo - 0.5] as const;
@@ -258,6 +264,7 @@ export class Polvere {
       }
     }
     const s = 1 / m;
+    this.umida = umida * s;
     this.tinta.lerp(new Vector3(tinta[0]! * s, tinta[1]! * s, tinta[2]! * s), 0.2);
   }
 

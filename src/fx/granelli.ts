@@ -110,8 +110,10 @@ export class Granelli {
             const svanisce = smoothstep(0, 0.06, f).mul(smoothstep(1, 0.8, f));
             p.addAssign(d1.mul(angolo.x).mul(grande.mul(mix(forma.y.mul(vede), forma.y, colore.w))).add(d2.mul(angolo.y).mul(grande).mul(piatto)).mul(svanisce));
             const sole = luce.diretta.mul(mix(float(0.24), lib.mul(1.3).sin().mul(0.13).add(0.22), colore.w));
+            // sabbia, neve e gocce in controluce si accendono
+            const contro = smoothstep(0.3, 1, via.div(d).dot(luce.verso).negate()).mul(colore.w.oneMinus()).mul(2.6).add(1);
             const vario = caso(16).mul(0.5).add(0.72);
-            tinta.assign(colore.rgb.mul(vario).mul(sole.add(luce.cielo.mul(0.85))));
+            tinta.assign(colore.rgb.mul(vario).mul(sole.mul(contro).add(luce.cielo.mul(0.85))));
             esce.assign(p);
           });
         });

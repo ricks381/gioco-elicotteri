@@ -5,6 +5,7 @@ import type { Luce } from './luci';
 export const P = {
   cemento: pasta('cemento', '#a8a59d'),
   cementoScuro: pasta('cemento', '#7f7c75'),
+  piazzola: pasta('cemento', '#706e69'),
   asfalto: pasta('asfalto', '#5c5c5f'),
   asfaltoVecchio: pasta('asfalto', '#737270'),
   lamiera: pasta('lamiera', '#a9b0ad'),
@@ -24,7 +25,7 @@ export const P = {
   pietra: pasta('pietra', '#c2b8a3'),
   tegole: pasta('tegole', '#d98a63'),
   intonaco: pasta('intonaco', '#e9e2d2'),
-  segno: pasta('segno', '#d9d7ce'),
+  segno: pasta('segno', '#f1efe6'),
   segnoGiallo: pasta('segno', '#c98f14'),
   lampada: pasta('luce', '#fff0cf'),
 } as const;

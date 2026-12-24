@@ -122,7 +122,7 @@ export function aeroporto(luci: Luce[]): { terra: Cantiere; muri: Cantiere; mani
     rullo(1204, sud + 52, X - 9, sud + 72);
     for (let i = 0; i < 6; i++) {
       const [x, z] = [1082 + (i % 3) * 48, sud + 37 + Math.floor(i / 3) * 48];
-      terra.in({ x, z }, () => piazzolaH(terra, luci, 13, SU + 0.004, null));
+      terra.in({ x, z }, () => piazzolaH(terra, luci, 13, SU + 0.004, P.piazzola));
     }
     // strada d'ingresso, parcheggio e strada di servizio
     const ingresso = 2020;

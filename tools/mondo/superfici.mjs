@@ -10,12 +10,12 @@ const LAVORO = 'node_modules/.cache/modelli/superfici';
 const LATO = 1024;
 
 /**
- * Ogni strato: foto di partenza, tinta media (null = quella della foto), quanto resta del colore proprio (0 = grigio, 1 = com'è), contrasto e, se serve, quanto può essere chiaro un punto rispetto alla media (toglie macchie bianche che si ripetono).
+ * Ogni strato: foto di partenza, tinta media (null = quella della foto), quanto resta del colore proprio (0 = grigio, 1 = com'è), contrasto e, se serve, quanto un punto può allontanarsi dalla media (toglie macchie bianche o nere che si ripetono).
  * L'ordine è quello usato da `src/world/superfici.ts`.
  */
 const PILE = {
   terreno: [
-    ['sabbia', 'aerial_beach_01', '#d9c294', 0.5, 1.5],
+    ['sabbia', 'aerial_beach_01', '#d9c294', 0.5, 1.5, 1.22],
     ['erba', 'leafy_grass', '#6f7d3c', 0.75, 1.15],
     ['secca', 'withered_grass', '#a8975f', 0.4, 1],
     ['roccia', 'marble_cliff_01', '#948c7f', 0.35, 1],
@@ -66,7 +66,7 @@ async function prepara([strato, nome, tinta, suo, contrasto, tetto = 9], pila) {
   const voglio = tinta ? esa(tinta) : media;
   const uscita = Buffer.alloc(c.length);
   for (let i = 0; i < n; i++) {
-    const rapporto = [0, 1, 2].map((k) => Math.min(tetto, LIN[c[i * 3 + k]] / media[k]));
+    const rapporto = [0, 1, 2].map((k) => Math.min(tetto, Math.max(tetto < 9 ? 1 / tetto : 0, LIN[c[i * 3 + k]] / media[k])));
     const grigio = 0.3 * rapporto[0] + 0.55 * rapporto[1] + 0.15 * rapporto[2];
     for (let k = 0; k < 3; k++) uscita[i * 3 + k] = Math.min(255, Math.round(255 * video(voglio[k] * Math.max(0.02, (grigio + (rapporto[k] - grigio) * suo) ** contrasto))));
   }
@@ -74,17 +74,23 @@ async function prepara([strato, nome, tinta, suo, contrasto, tetto = 9], pila) {
   // le altezze si allargano tra 0 e 1: servono a decidere quale materiale spunta dove due si incontrano
   const ordinate = [...hh.filter((_, i) => i % 97 === 0)].sort((a, b) => a - b);
   const [basso, cima] = [ordinate[Math.floor(ordinate.length * 0.02)], ordinate[Math.floor(ordinate.length * 0.98)]];
-  const maschera = Buffer.alloc(n * 4);
+  // pendenze e altezza si rimpiccioliscono separate: insieme, dove l'altezza è quasi zero (trasparente) si perderebbero anche le pendenze
+  const pendenze = Buffer.alloc(n * 3);
+  const altezze = Buffer.alloc(n);
   for (let i = 0; i < n; i++) {
-    maschera[i * 4] = nn[i * 3];
-    maschera[i * 4 + 1] = nn[i * 3 + 1];
-    maschera[i * 4 + 2] = rr[i];
-    maschera[i * 4 + 3] = Math.max(1, Math.min(255, ((hh[i] - basso) / Math.max(1, cima - basso)) * 255));
+    pendenze[i * 3] = nn[i * 3];
+    pendenze[i * 3 + 1] = nn[i * 3 + 1];
+    pendenze[i * 3 + 2] = rr[i];
+    altezze[i] = Math.max(1, Math.min(255, ((hh[i] - basso) / Math.max(1, cima - basso)) * 255));
   }
+  const meta = (dati, channels) => sharp(dati, { raw: { width: LATO, height: LATO, channels } }).resize(LATO / 2, LATO / 2, { kernel: 'cubic' }).toColourspace(channels === 1 ? 'b-w' : 'srgb').raw().toBuffer();
+  const [p2, a2] = await Promise.all([meta(pendenze, 3), meta(altezze, 1)]);
+  const maschera = Buffer.alloc(n);
+  for (let i = 0; i < n / 4; i++) maschera.set([p2[i * 3], p2[i * 3 + 1], p2[i * 3 + 2], Math.max(1, a2[i])], i * 4);
   const file = [`${LAVORO}/${pila}-${strato}-colore.png`, `${LAVORO}/${pila}-${strato}-rilievo.png`];
   await sharp(uscita, { raw: { width: LATO, height: LATO, channels: 3 } }).png().toFile(file[0]);
   // metà lato: il rilievo compresso pesa il quadruplo del colore e in volo la differenza non si vede
-  await sharp(maschera, { raw: { width: LATO, height: LATO, channels: 4 } }).resize(LATO / 2, LATO / 2, { kernel: 'cubic' }).png().toFile(file[1]);
+  await sharp(maschera, { raw: { width: LATO / 2, height: LATO / 2, channels: 4 } }).png().toFile(file[1]);
   return file;
 }
 

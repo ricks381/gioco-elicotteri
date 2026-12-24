@@ -125,10 +125,12 @@ export class Gioco {
     };
     this.cielo = new Cielo(renderer, scena);
     const pila = (p: 'terreno' | 'edifici') => caricaSuperfici(p, renderer, (i) => letto(FILE_SUPERFICI[p][i]!));
-    const [campo, muri] = await Promise.all([
+    const suolo = pila('terreno');
+    const [campo, muri, terra] = await Promise.all([
       Campo.crea(),
       pila('edifici'),
-      Promise.all([apriMondo((i) => letto(FILE_MONDO[i]!)), pila('terreno')]).then(([mondo, superfici]) => {
+      suolo,
+      Promise.all([apriMondo((i) => letto(FILE_MONDO[i]!)), suolo]).then(([mondo, superfici]) => {
         this.rilievo = mondo.rilievo;
         this.terreno = new Terreno(mondo, superfici);
         this.mare = new Mare(this.onde, mondo);
@@ -139,7 +141,7 @@ export class Gioco {
       Modelli.carica(renderer, letto(FILE_CARICHI)).then((m) => (this.cortile = new Cortile(m))),
     ]);
     this.campo = campo;
-    this.costruzioni = new Costruzioni(muri, campo);
+    this.costruzioni = new Costruzioni(muri, terra, campo, this.rilievo);
     scena.add(this.terreno.gruppo, this.mare.mesh, campo.gruppo, this.costruzioni.gruppo, this.cortile.gruppo);
     for (const id of ID_ELICOTTERI) scena.add(this.elicotteri.get(id)!.radice);
     this.alPosto();

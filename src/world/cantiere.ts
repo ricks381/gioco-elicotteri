@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { Ostacolo } from '../physics/mondo';
+import type { Masso } from './rocce';
 import { STRATI } from './superfici';
 
 export type V3 = readonly [number, number, number];
@@ -45,6 +46,7 @@ interface Dove {
 /** Mette insieme muri, tetti, tubi e curve in un solo pezzo: un intero quartiere costa un disegno. */
 export class Cantiere {
   readonly ostacoli: Ostacolo[] = [];
+  readonly massi: Masso[] = [];
   private m = new THREE.Matrix4();
   private giroOra = 0;
   private base = 0;
@@ -241,6 +243,34 @@ export class Cantiere {
     });
   }
 
+  /** Striscia che segue una linea adagiandosi sul terreno: strade, sentieri, righe dipinte. `sposta` = metri a destra della linea. */
+  nastro(linea: readonly (readonly [number, number])[], largo: number, quota: (x: number, z: number) => number, su: number, c: Pasta, sposta = 0, traverso = 2): void {
+    const n = linea.length;
+    let lungo = 0;
+    let prima: number[] | null = null;
+    for (let i = 0; i < n; i++) {
+      const [p, a, b] = [linea[i]!, linea[Math.max(0, i - 1)]!, linea[Math.min(n - 1, i + 1)]!];
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const [dx, dz] = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+      if (i > 0) lungo += Math.hypot(p[0] - a[0], p[1] - a[1]);
+      const fila = Array.from({ length: traverso + 1 }, (_, j) => {
+        const k = sposta + (j / traverso - 0.5) * largo;
+        const [x, z] = [p[0] - dz * k, p[1] + dx * k];
+        const e = 1.5;
+        const m = new THREE.Vector3(quota(x - e, z) - quota(x + e, z), 2 * e, quota(x, z - e) - quota(x, z + e)).normalize();
+        return this.vertice(new THREE.Vector3(x, quota(x, z) + su, z), m, k, lungo, c);
+      });
+      if (prima) for (let j = 0; j < traverso; j++) this.ind.push(prima[j]!, prima[j + 1]!, fila[j + 1]!, prima[j]!, fila[j + 1]!, fila[j]!);
+      prima = fila;
+    }
+  }
+
+  /** Masso di roccia: lo disegna `rocce.ts`, tutti insieme. */
+  masso(p: V3, raggio: number, giro: number): void {
+    const q = this.punto(...p);
+    this.massi.push({ x: q.x, y: q.y, z: q.z, raggio, giro });
+  }
+
   /** Scatola invisibile contro cui si urta, con la base nel punto indicato. */
   urto(l: number, a: number, p: number, d: Dove = {}): void {
     this.in(d, () => {
@@ -259,6 +289,23 @@ export class Cantiere {
   urtoTondo(r: number, a: number, d: Dove = {}): void {
     const c = new THREE.Vector3(d.x ?? 0, (d.y ?? 0) + a / 2, d.z ?? 0).applyMatrix4(this.m);
     this.ostacoli.push({ forma: 'cilindro', x: c.x, y: c.y, z: c.z, raggio: r, mezzaAltezza: a / 2 });
+  }
+
+  /** Aggiunge il disegno di un altro cantiere nel sistema attuale, con i colori spinti verso `verso` (0 = com'è, 1 = tutto di quel colore). */
+  innesta(altro: Cantiere, verso?: Pasta, quanto = 0): void {
+    const prima = this.alt.length;
+    const [p, n] = [new THREE.Vector3(), new THREE.Vector3()];
+    for (let i = 0; i < altro.alt.length; i++) {
+      p.fromArray(altro.pos, i * 3).applyMatrix4(this.m);
+      n.fromArray(altro.nor, i * 3).transformDirection(this.m);
+      this.pos.push(p.x, p.y, p.z);
+      this.nor.push(n.x, n.y, n.z);
+      this.uv.push(altro.uv[i * 2]!, altro.uv[i * 2 + 1]!);
+      for (let j = 0; j < 3; j++) this.tin.push(altro.tin[i * 4 + j]! * (1 - quanto) + (verso?.rgb[j] ?? 0) * quanto);
+      this.tin.push(altro.tin[i * 4 + 3]!);
+      this.alt.push(p.y - this.base);
+    }
+    for (const k of altro.ind) this.ind.push(prima + k);
   }
 
   /** Dove finisce, nel mondo, un punto del sistema in cui si sta lavorando. */

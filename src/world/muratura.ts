@@ -19,7 +19,7 @@ export class Muratura {
   readonly aTerra: THREE.MeshStandardNodeMaterial;
   /** 0 = giorno, 1 = notte: accende finestre e lampade. */
   readonly notte = uniform(0);
-  private readonly grana = creaGrana();
+  readonly grana = creaGrana();
 
   constructor(superfici: Superfici) {
     this.materiale = this.crea(superfici, false);

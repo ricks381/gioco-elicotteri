@@ -10,11 +10,14 @@ import { FILE_CARICHI, Modelli } from '../loads/modelli';
 import { Campo } from '../world/campo';
 import { Cielo } from '../world/cielo';
 import { Costruzioni } from '../world/costruzioni';
+import { Erba } from '../world/erba';
 import { apriMondo, FILE_MONDO } from '../world/genera';
 import { Mare } from '../world/mare';
 import { Onde } from '../physics/onde';
 import { BASE, postoElicottero } from '../world/luoghi';
+import { caricaPiante, FILE_PIANTE, Vegetazione } from '../world/piante';
 import type { Rilievo } from '../world/rilievo';
+import type { Suolo } from '../world/suolo';
 import { caricaSuperfici, FILE_SUPERFICI } from '../world/superfici';
 import { Terreno } from '../world/terreno';
 import { CicloFisso } from './ciclo';
@@ -80,6 +83,8 @@ export class Gioco {
   readonly onde = new Onde();
   private campo!: Campo;
   costruzioni!: Costruzioni;
+  private vegetazione!: Vegetazione;
+  private erba!: Erba;
   cortile!: Cortile;
   private tempo = 0;
   private disegnato = 0;
@@ -115,7 +120,7 @@ export class Gioco {
 
   async carica(avanzamento: (frazione: number) => void): Promise<void> {
     const { renderer, scena, camera } = this.motore;
-    const file = [...Object.values(ELICOTTERI).map((d) => d.file), FILE_CARICHI, ...FILE_MONDO, ...FILE_SUPERFICI.terreno, ...FILE_SUPERFICI.edifici];
+    const file = [...Object.values(ELICOTTERI).map((d) => d.file), FILE_CARICHI, ...FILE_MONDO, ...FILE_SUPERFICI.terreno, ...FILE_SUPERFICI.edifici, ...FILE_PIANTE];
     const pesi = file.map((f) => __PESI__[f]!);
     const letti = pesi.map(() => 0);
     const totale = pesi.reduce((a, b) => a + b, 0);
@@ -126,6 +131,8 @@ export class Gioco {
     this.cielo = new Cielo(renderer, scena);
     const pila = (p: 'terreno' | 'edifici') => caricaSuperfici(p, renderer, (i) => letto(FILE_SUPERFICI[p][i]!));
     const suolo = pila('terreno');
+    let terraVera!: Suolo;
+    const piante = caricaPiante(renderer, (i) => letto(FILE_PIANTE[i]!));
     const [campo, muri, terra] = await Promise.all([
       Campo.crea(),
       pila('edifici'),
@@ -134,6 +141,10 @@ export class Gioco {
         this.rilievo = mondo.rilievo;
         this.terreno = new Terreno(mondo, superfici);
         this.mare = new Mare(this.onde, mondo);
+        return mondo;
+      }).then(async (mondo) => {
+        terraVera = mondo.terra;
+        this.vegetazione = new Vegetazione(mondo.alberi, await piante, mondo.rilievo.lato);
       }),
       ...ID_ELICOTTERI.map(async (id) => {
         this.elicotteri.set(id, await Elicottero.carica(id, renderer, letto(ELICOTTERI[id].file)));
@@ -142,7 +153,9 @@ export class Gioco {
     ]);
     this.campo = campo;
     this.costruzioni = new Costruzioni(muri, terra, campo, this.rilievo);
-    scena.add(this.terreno.gruppo, this.mare.mesh, campo.gruppo, this.costruzioni.gruppo, this.cortile.gruppo);
+    campo.ostacoli.forEach((o) => this.costruzioni.pavimenti.ostacolo(o));
+    this.erba = new Erba((await piante).rami, this.rilievo, terraVera, this.costruzioni.pavimenti);
+    scena.add(this.erba.mesh, this.terreno.gruppo, this.mare.mesh, campo.gruppo, this.costruzioni.gruppo, this.vegetazione.gruppo, this.cortile.gruppo);
     for (const id of ID_ELICOTTERI) scena.add(this.elicotteri.get(id)!.radice);
     this.alPosto();
     this.cielo.ora(this.parametri.ora);
@@ -390,6 +403,9 @@ export class Gioco {
     this.mare.aggiorna(camera, this.cielo.sole, this.cielo.direzione);
     this.campo.aggiorna(vento, ora);
     this.costruzioni.aggiorna(camera.position, this.cielo.direzione.y, ora, this.congelato ? 0 : dt, vento, this.onde, this.sessione?.visitatore ?? null);
+    this.vegetazione.aggiorna(camera, vento, ora, this.cielo.sole, this.cielo.direzione);
+    this.erba.aggiorna(camera.position, vento, ora, this.cielo.sole, this.cielo.direzione, this.risoluzioneAutomatica && this.adatta.valore <= CONFIG.disegno.risoluzioneMinima ? 0.5 : 1);
+    if (this.sessione) this.vegetazione.solide(this.sessione.visitatore.mondo, centro);
     Funi.guarda(camera, this.motore.renderer.domElement.height);
     this.cortile.aggiorna(camera);
     this.sessione?.operazioni.squadra?.guardataDa(camera);

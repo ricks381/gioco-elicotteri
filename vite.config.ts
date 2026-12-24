@@ -1,5 +1,5 @@
 import { execSync } from 'node:child_process';
-import { readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 
@@ -8,7 +8,7 @@ const pacchetto = JSON.parse(readFileSync('package.json', 'utf8')) as { version:
 const codice = (process.env.GITHUB_SHA ?? execSync('git rev-parse HEAD').toString()).slice(0, 7);
 const versione = { numero: pacchetto.version, codice, data: new Date().toISOString() };
 const pesi = Object.fromEntries(
-  ['modelli/seahawk.glb', 'modelli/ch47.glb', 'modelli/carichi.glb', 'mondo/altezze.bin', 'mondo/suolo.bin', 'mondo/alberi.bin', 'mondo/terreno-colore.ktx2', 'mondo/terreno-rilievo.ktx2', 'mondo/edifici-colore.ktx2', 'mondo/edifici-rilievo.ktx2'].map((f) => [f, statSync(`public/${f}`).size]),
+  ['modelli', 'mondo'].flatMap((c) => readdirSync(`public/${c}`).map((f) => `${c}/${f}`)).map((f) => [f, statSync(`public/${f}`).size]),
 );
 
 /** Pubblica versione.json: il gioco lo rilegge per sapere se online c'è una versione più nuova. */

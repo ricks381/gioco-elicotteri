@@ -432,7 +432,7 @@ async function provaSimulatore() {
   const { p, verifica, volo, vivi, premi, giu, su, sinistra, destra, foto, ruota } = k;
   try {
     await p.addInitScript(() => { if (!localStorage.getItem('elicotteri.controller')) localStorage.setItem('elicotteri.controller', JSON.stringify({ schema: 'simulatore' })); });
-    await k.b.vai('heli=ch47&pos=40,60&alt=25');
+    await k.b.vai('heli=ch47&pos=1170,1960&alt=25');
     await p.evaluate(() => window.__sim.imposta({ risoluzione: 0.6 }));
     await premi('View', 0.05);
     await sinistra(0, 0.7);
@@ -719,7 +719,7 @@ async function provaMezzi() {
   const { p, verifica, volo, vivi, premi, giu, su, sinistra, destra, foto, ruota, dito } = k;
   const visibile = (s) => p.locator(s).isVisible();
   try {
-    await k.b.vai('pos=40,60&alt=25');
+    await k.b.vai('pos=1170,1960&alt=25');
     await p.evaluate(() => window.__sim.imposta({ risoluzione: 0.6 }));
     await vivi(0.3);
     verifica('si comincia con le leve a schermo', await visibile('.volo .hovering'));
@@ -1044,7 +1044,7 @@ async function provaFocus() {
   /** Un dito sullo sfondo della pagina: ridà il focus. */
   const ridai = () => p.evaluate(() => window.dispatchEvent(new MouseEvent('click', { detail: 1 })));
   try {
-    await k.b.vai('heli=seahawk&pos=0,0&alt=40');
+    await k.b.vai('heli=seahawk&pos=1130,1900&alt=40');
     await p.evaluate(() => window.__sim.imposta({ risoluzione: 0.6 }));
     await vivi(0.2);
 
@@ -1105,7 +1105,7 @@ async function provaMuto() {
   const k = await banco('muto');
   const { p, verifica, volo, vivi, premi, giu, su, foto } = k;
   try {
-    await k.b.vai('heli=seahawk&pos=0,0&alt=40');
+    await k.b.vai('heli=seahawk&pos=1130,1900&alt=40');
     await p.evaluate(() => window.__sim.imposta({ risoluzione: 0.6 }));
     await vivi(0.2);
     await p.evaluate(() => {

@@ -220,8 +220,8 @@ export class Terreno {
     m.colorNode = Fn(() => {
       const { strati, tinta, scuro, normale } = prepara();
       const p = positionWorld.toVar();
-      const [px, py] = [dFdx(p).toVar(), dFdy(p).toVar()];
       const d = p.distance(cameraPosition).toVar();
+      const [px, py] = [dFdx(p).toVar(), dFdy(p).toVar()];
       const c = vec3(0).toVar();
       const n = vec2(0).toVar();
       const r = float(0).toVar();

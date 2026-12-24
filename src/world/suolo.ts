@@ -1,3 +1,4 @@
+import { LUOGHI } from './luoghi';
 import type { Rilievo } from './rilievo';
 
 /** Gli strati di terreno, nell'ordine in cui stanno nei file `public/mondo/terreno-*.ktx2` (vedi `tools/mondo/superfici.mjs`). */
@@ -35,6 +36,20 @@ export class Suolo {
   /** Metri dal centro della strada più vicina, fino a 32. */
   strada(x: number, z: number): number {
     return this.mappe.vie[this.nodo(x, z) * 2]! / 8;
+  }
+
+  /** Cosa è coltivato qui, con le stesse soglie del disegno in `terreno.ts`. */
+  campo(x: number, z: number): 'grano' | 'arato' | 'medica' | null {
+    const k = this.nodo(x, z);
+    if (this.mappe.vie[k * 2 + 1]! / 255 < 0.27) return null;
+    const t = Math.floor(this.mappe.colture[k]! / 16) / 15;
+    return t < 0.31 ? 'medica' : t < 0.65 ? 'grano' : 'arato';
+  }
+
+  /** Prato tagliato: attorno a piste, piazzole e case. */
+  curato(x: number, z: number): boolean {
+    const { aeroporto: a, faro, paese, rifugio } = LUOGHI;
+    return (x > a.x0 - 40 && x < a.x1 + 40 && z > a.z0 - 40 && z < a.z1 + 40) || Math.hypot(x - faro.x, z - faro.z) < 45 || Math.hypot(x - paese.campo.x, z - paese.campo.z) < 70 || Math.hypot(x - rifugio.x, z - rifugio.z) < 26;
   }
 
   materiale(x: number, z: number): Materiale {

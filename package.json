@@ -16,6 +16,7 @@
     "persone": "node tools/prepara-persone.mjs",
     "mondo": "${BLENDER_PYTHON:-/opt/blender-venv/bin/python} tools/mondo/genera.py",
     "superfici": "node tools/mondo/superfici.mjs",
+    "piante": "node tools/piante/prepara.mjs",
     "foto": "node tools/foto.mjs"
   },
   "dependencies": {

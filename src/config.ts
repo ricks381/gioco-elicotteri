@@ -456,6 +456,32 @@ export const CONFIG = {
     chiarezza: 0.42,
   },
 
+  /** Alberi e cespugli. Le piante vengono da `npm run piante`, i posti da `npm run mondo`. */
+  piante: {
+    /** Fino a quanti metri si usa il modello completo, e fino a quanti quello leggero: oltre, ogni pianta è una foto. */
+    vicino: 55,
+    lontano: 190,
+    /** Metri in cui il modello si scioglie nella foto. */
+    passaggio: 28,
+    /** Quanto sono chiare le foglie (1 = come nelle foto di partenza) e quanto il sole le attraversa in controluce. */
+    chiarezza: 0.48,
+    controluce: 0.05,
+    /** Non si disegna più ciò che appare più piccolo di così: altezza divisa per distanza. */
+    minuscola: 0.0022,
+    /** Quale versione rimpicciolita della foto usare: più alto = più sfocata e più stabile. */
+    nitidezza: 0.11,
+    /** Entro quanti metri dall'elicottero tronchi e chiome sono solidi. */
+    solidi: 70,
+  },
+
+  /** Ciuffi d'erba, solo vicino alla telecamera. */
+  erba: {
+    /** Fino a quanti metri crescono, e ogni quanti metri ce n'è uno. Con la risoluzione al minimo se ne disegna la metà. */
+    raggio: 46,
+    distanza: 0.58,
+    chiarezza: 0.6,
+  },
+
   /** Edifici, strade e mezzi. */
   edifici: {
     /** Quanto sono chiari muri, tetti e vernici: 1 = il colore scritto nel codice, in pieno sole abbaglia. */

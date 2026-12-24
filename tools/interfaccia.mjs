@@ -201,7 +201,7 @@ async function provaScelte() {
   const volo = () => p.evaluate(() => window.__sim.stato().volo);
   try {
     // un indirizzo con posizione e altezza porta direttamente in volo
-    await b.vai('heli=ch47&pos=40,60&alt=20&hdg=30');
+    await b.vai('heli=ch47&pos=1170,1960&alt=20&hdg=30');
     await p.evaluate(() => window.__sim.imposta({ risoluzione: 0.6 }));
     await vivi(1);
     const via = await volo();
@@ -417,7 +417,7 @@ async function provaCorda() {
   };
   try {
     // sopra la cassa di legno, gancio ancora a bordo
-    await b.vai('pos=33,15&alt=10&hdg=20');
+    await b.vai('pos=1163,1915&alt=10&hdg=20');
     await p.waitForFunction(() => window.__sim.stato().volo, null, { timeout: 60_000 });
     await p.evaluate(() => window.__sim.imposta({ risoluzione: 0.6 }));
     await tocca('Hovering');
@@ -494,7 +494,7 @@ async function provaSoccorso() {
   const volo = () => p.evaluate(() => window.__sim.stato().volo);
   const testo = (s) => p.$eval(s, (e) => (e.hidden ? '' : e.innerText.replace(/\s+/g, ' ')));
   try {
-    await b.vai('heli=seahawk&pos=-119.3,62.3&alt=15&hdg=0');
+    await b.vai('heli=seahawk&pos=1010.7,1962.3&alt=15&hdg=0');
     await p.waitForFunction(() => window.__sim.stato().volo, null, { timeout: 60_000 });
     await p.evaluate(() => window.__sim.imposta({ risoluzione: 0.6 }));
     await p.evaluate(() => window.__sim.gioco.arruolata);

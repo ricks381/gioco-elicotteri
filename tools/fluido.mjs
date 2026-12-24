@@ -48,7 +48,7 @@ async function volo(parametri, scene) {
 }
 
 await Promise.all([
-  volo('pos=33,15&alt=10&hdg=20', [
+  volo('pos=1163,1915&alt=10&hdg=20', [
     ['Seahawk, corda a bordo', ''],
     ['Seahawk, corda calata', 's.corda({ cala: 8 })'],
     ['Seahawk, corda calata, riquadro spento', 's.gioco.impostazioni.riquadro = false'],

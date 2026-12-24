@@ -61,7 +61,7 @@ export class Sessione {
     const { trasporti, sagome } = this.operazioni;
     for (const [id, t] of trasporti) sagome.set(t, new Sagoma(elicotteri.get(id)!, cortile.modelli));
     trasporti.get('ch47')!.motivo = () => 'Il Chinook pesa più di 11 tonnellate: qui nessuno può sollevarlo';
-    trasporti.get('seahawk')!.motivo = () => (elicotteri.get('seahawk')!.impianti.pieghe.t === 1 ? null : 'Prima ripiega pale e coda del Seahawk, dal suo pannello');
+    trasporti.get('seahawk')!.motivo = () => (elicotteri.get('seahawk')!.impianti.pieghe.t === 1 ? null : 'Prima ripiega pale e coda del Seahawk{pieghe|, dal suo pannello|: a terra, @}');
     motore.scena.add(this.operazioni.gruppo);
     for (const id of this.voli.keys()) this.posto(id);
     this.applicaImpostazioni();
@@ -153,7 +153,7 @@ export class Sessione {
   /** Avvia i motori, se pale e coda sono al loro posto. */
   accendi(): void {
     if (!this.elicottero.impianti.prontoAlVolo) {
-      this.avvisa({ testo: 'Prima apri pale e coda dal pannello', tono: 'attenzione', dura: 4 });
+      this.avvisa({ testo: 'Prima apri pale e coda {pieghe|dal pannello|con @}', tono: 'attenzione', dura: 4 });
       return;
     }
     this.volo.motore.accendi();
@@ -173,10 +173,15 @@ export class Sessione {
     return !this.volo.distrutto && this.volo.controllo.posato && this.volo.letture.suolo < 0.5 && this.volo.letture.appoggio > 0.5;
   }
 
-  /** L'elicottero è fermo sul cemento del campo di volo: qui si fa rifornimento. */
-  get rifornisce(): boolean {
+  /** Fermo e posato sul cemento del campo di volo. */
+  get sulPiazzale(): boolean {
     const p = this.volo.adesso.posizione;
-    return this.volo.controllo.posato && this.fermo > 1.5 && Math.abs(p.x) < CONFIG.piazzale.lunghezza / 2 && Math.abs(p.z) < CONFIG.piazzale.larghezza / 2 && this.volo.carburante < this.volo.carattere.carburante - 1;
+    return this.puoCambiare && Math.abs(p.x) < CONFIG.piazzale.lunghezza / 2 && Math.abs(p.z) < CONFIG.piazzale.larghezza / 2;
+  }
+
+  /** Fermo alla base da un po': il serbatoio si riempie da solo. */
+  get rifornisce(): boolean {
+    return this.sulPiazzale && this.fermo > 1.5 && this.volo.carburante < this.volo.carattere.carburante - 1;
   }
 
   private pulisci(): void {
@@ -249,14 +254,14 @@ export class Sessione {
   }
 
   private soccorso(e: EventoSoccorso): void {
-    if (e.tipo === 'pronto') this.avvisa({ testo: 'Verricello pronto: vai sopra la persona e tocca Cala cavo', tono: 'bene', dura: 6 });
+    if (e.tipo === 'pronto') this.avvisa({ testo: 'Verricello pronto: vai sopra la persona e {gancio|tocca Cala cavo}', tono: 'bene', dura: 6 });
     else if (e.tipo === 'aBordo') this.avvisa({ testo: 'Persona a bordo. Atterra per farla scendere', tono: 'bene', dura: 6 });
     else this.avvisa({ testo: e.salva ? 'Missione compiuta: la persona è in salvo' : 'La persona è scesa', tono: 'bene', dura: 6 });
   }
 
   private agganciato(chi: Agganciabile): void {
     const { corda } = this.operazioni;
-    if (chi.persona) return this.avvisa({ testo: 'Persona agganciata: tocca Porta a bordo e resta fermo', tono: 'bene', dura: 6 });
+    if (chi.persona) return this.avvisa({ testo: 'Persona agganciata: {gancio|tocca Porta a bordo} e resta fermo', tono: 'bene', dura: 6 });
     const t = (kg: number) => Math.round(kg).toLocaleString('it-IT');
     if (corda.troppo) this.avvisa({ testo: `${chi.nome}: ${t(chi.massa)} kg, troppo pesante. Il gancio regge ${t(corda.capacita)} kg`, tono: 'grave', dura: 6 });
     else this.avvisa({ testo: `${chi.nome} agganciato: ${t(chi.massa)} kg. Sali piano per tendere la corda`, tono: 'bene', dura: 5 });

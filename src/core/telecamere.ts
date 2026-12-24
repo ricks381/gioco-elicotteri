@@ -17,10 +17,10 @@ const RAD = Math.PI / 180;
 export class Telecamere {
   tipo: Telecamera = 'esterna';
   /** Sguardo scelto col dito: giro e altezza in radianti, zoom come moltiplicatore. */
-  private readonly dito = { giro: 0, alto: 0, zoom: 1, fermo: 0, tocca: false };
+  private readonly dito = { giro: 0, alto: 0, zoom: 1, fermo: 0, tocca: false, rientra: false };
   private readonly esterna = { prua: 0, distanza: 1, alto: 0, pende: 0, bersaglio: new THREE.Vector3(), pronta: false };
   private readonly fissa = { posizione: new THREE.Vector3(), numero: 0, da: 0, fov: 40, coperta: 0 };
-  private readonly libera = { posizione: new THREE.Vector3(), giro: 0, alto: 0, fov: 45 };
+  private readonly libera = { posizione: new THREE.Vector3(), giro: 0, alto: 0, rollio: 0, fov: 45 };
   private tempo = 0;
   private scossa = 0;
 
@@ -30,11 +30,11 @@ export class Telecamere {
     const { camera } = this.motore;
     if (t === 'foto') {
       const e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
-      Object.assign(this.libera, { giro: e.y, alto: e.x, fov: camera.fov });
+      Object.assign(this.libera, { giro: e.y, alto: e.x, rollio: 0, fov: camera.fov });
       this.libera.posizione.copy(camera.position);
     }
     // uscendo dalle foto si torna esattamente dov'era
-    if (this.tipo !== 'foto' && t !== 'foto') Object.assign(this.dito, { giro: 0, alto: 0, zoom: 1, fermo: 0 });
+    if (this.tipo !== 'foto' && t !== 'foto') Object.assign(this.dito, { giro: 0, alto: 0, zoom: 1, fermo: 0, rientra: false });
     if (t !== 'esterna') this.esterna.pronta = false;
     if (t === 'cinematica') this.fissa.numero = 0;
     this.tipo = t;
@@ -42,7 +42,7 @@ export class Telecamere {
 
   /** Riparte dalla posizione attuale dell'elicottero, senza scie dal punto precedente. */
   azzera(): void {
-    Object.assign(this.dito, { giro: 0, alto: 0, zoom: 1, fermo: 0, tocca: false });
+    Object.assign(this.dito, { giro: 0, alto: 0, zoom: 1, fermo: 0, tocca: false, rientra: false });
     this.esterna.pronta = false;
     this.fissa.numero = 0;
   }
@@ -56,6 +56,7 @@ export class Telecamere {
   trascina(dx: number, dy: number): void {
     const d = this.dito;
     d.fermo = 0;
+    d.rientra = false;
     if (this.tipo === 'foto') {
       this.libera.giro += dx * 1.6 * (this.libera.fov / 45);
       this.libera.alto = limita(this.libera.alto + dy * 1.2 * (this.libera.fov / 45), -1.5, 1.5);
@@ -83,6 +84,44 @@ export class Telecamere {
     this.dito.zoom = limita(this.dito.zoom / scala, 0.45, 3);
   }
 
+  /** Levetta: come un dito che trascina, alla velocità scelta. `x` a destra, `y` in su, da -1 a 1. */
+  guarda(x: number, y: number, dt: number): void {
+    if (x === 0 && y === 0) return;
+    const { giro, alto } = CONFIG.controller.telecamera;
+    this.trascina((-x * giro * dt) / 3.4, (y * alto * dt) / 2);
+  }
+
+  /** Positivo avvicina. */
+  avvicina(quanto: number, dt: number): void {
+    if (quanto === 0) return;
+    const { foto, telecamera } = CONFIG.controller;
+    if (this.tipo === 'foto') this.libera.fov = limita(this.libera.fov * Math.exp(-quanto * foto.zoom * dt), 10, 80);
+    else this.pizzica(Math.exp(quanto * telecamera.zoom * dt));
+  }
+
+  /** Lo sguardo torna morbido dov'era all'inizio, zoom compreso. */
+  ricentra(): void {
+    this.dito.rientra = true;
+  }
+
+  /** Telecamera delle foto: di lato, avanti e in alto, da -1 a 1. */
+  sposta(lato: number, avanti: number, su: number, dt: number): void {
+    const { muovi, sale } = CONFIG.controller.foto;
+    const f = this.libera;
+    const passo = new THREE.Vector3(lato, 0, -avanti).applyAxisAngle(new THREE.Vector3(0, 1, 0), f.giro).multiplyScalar(muovi * dt);
+    f.posizione.add(passo.setY(su * sale * dt));
+  }
+
+  /** Inclina l'orizzonte delle foto, in radianti: positivo a sinistra. */
+  inclina(quanto: number): void {
+    this.libera.rollio = limita(this.libera.rollio + quanto, -Math.PI / 2, Math.PI / 2);
+  }
+
+  /** Un orizzonte quasi dritto torna dritto. */
+  raddrizza(): void {
+    if (Math.abs(this.libera.rollio) < 3 * RAD) this.libera.rollio = 0;
+  }
+
   tieni(tocca: boolean): void {
     this.dito.tocca = tocca;
   }
@@ -106,6 +145,12 @@ export class Telecamere {
     this.scossa = insegui(this.scossa, 0, 0.25, dt);
     const d = this.dito;
     if (!d.tocca) d.fermo += dt;
+    if (d.rientra) {
+      d.giro = insegui(angolo(d.giro), 0, 0.14, dt);
+      d.alto = insegui(d.alto, 0, 0.14, dt);
+      d.zoom = insegui(d.zoom, 1, 0.14, dt);
+      if (Math.abs(d.giro) + Math.abs(d.alto) + Math.abs(d.zoom - 1) < 0.002) Object.assign(d, { giro: 0, alto: 0, zoom: 1, rientra: false });
+    }
     let fov: number = c.campoVisivo;
     const dati = volo.dati.volo;
     // metri tra l'elicottero e il punto più basso di ciò che è appeso
@@ -211,7 +256,7 @@ export class Telecamere {
         const da = f.posizione.clone().sub(p);
         if (da.length() > 220) f.posizione.copy(p).add(da.setLength(220));
         camera.position.copy(f.posizione);
-        camera.quaternion.setFromEuler(new THREE.Euler(f.alto, f.giro, 0, 'YXZ'));
+        camera.quaternion.setFromEuler(new THREE.Euler(f.alto, f.giro, f.rollio, 'YXZ'));
         fov = f.fov;
         break;
       }

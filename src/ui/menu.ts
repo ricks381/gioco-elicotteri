@@ -1,11 +1,14 @@
 import type { Gioco, Vista } from '../core/gioco';
 import { ELICOTTERI, ID_ELICOTTERI, type IdElicottero } from '../vehicles/dati';
+import type { Ingressi } from '../input/ingressi';
+import { mostraAlbum } from './album';
 import { mostraComandi } from './comandi';
 import { mostraCrediti } from './crediti';
 import { mostraDiagnosi } from './diagnosi';
 import { el, numero, tasto, testoVersione } from './dom';
 import { mostraImpostazioni } from './impostazioni';
 import { avviaProva } from './prova';
+import { mostraProvaController } from './provaController';
 import type { InterfacciaVolo } from './volo';
 
 /** Spazio occupato a sinistra dalla scheda (stile.css), in punti. */
@@ -14,10 +17,11 @@ const LARGHEZZA_SCHEDA = 330;
 const VISTE: [Vista, string][] = [['seahawk', 'Seahawk'], ['entrambi', 'Entrambi'], ['ch47', 'Chinook']];
 
 /** Menu della vetrina: scelta dell'elicottero, decollo, impostazioni; il resto sta sotto "Altro". */
-export function creaMenu(gioco: Gioco, volo: InterfacciaVolo): void {
+export function creaMenu(gioco: Gioco, volo: InterfacciaVolo, ingressi: Ingressi): void {
   const scheda = el('aside', 'scheda');
   const scelta = el('div', 'scelta');
   scelta.setAttribute('role', 'group');
+  scelta.dataset.schede = '';
   scelta.setAttribute('aria-label', 'Elicottero da guardare');
 
   const parti = tasto('Parti mobili', '', () => {
@@ -36,6 +40,7 @@ export function creaMenu(gioco: Gioco, volo: InterfacciaVolo): void {
   });
 
   const decolli = ID_ELICOTTERI.map((id: IdElicottero) => [id, tasto(`Vola col ${ELICOTTERI[id].nome}`, 'primario vola', () => void volo.vola(id))] as const);
+  for (const [, b] of decolli) b.dataset.primo = '';
 
   function aggiorna(): void {
     gioco.motore.spostaCentro(gioco.vista === 'entrambi' ? 0 : LARGHEZZA_SCHEDA / 2);
@@ -65,17 +70,35 @@ export function creaMenu(gioco: Gioco, volo: InterfacciaVolo): void {
     );
   }
 
-  const altre = el('div', 'altre', parti, tasto('Diagnosi', '', () => void mostraDiagnosi(gioco)), tasto('Prova 60 s', '', () => void avviaProva(gioco)), tasto('Crediti', '', mostraCrediti));
+  const altre = el(
+    'div',
+    'altre',
+    parti,
+    tasto('Le mie foto', '', () => void mostraAlbum()),
+    tasto('Prova del controller', '', () => mostraProvaController(ingressi)),
+    tasto('Diagnosi', '', () => void mostraDiagnosi(gioco)),
+    tasto('Prova 60 s', '', () => void avviaProva(gioco)),
+    tasto('Crediti', '', mostraCrediti),
+  );
   altre.hidden = true;
-  const altro = tasto('Altro', '', () => {
-    altre.hidden = !altre.hidden;
-    altro.setAttribute('aria-expanded', String(!altre.hidden));
-  });
+  const apri = (si: boolean) => {
+    altre.hidden = !si;
+    altro.setAttribute('aria-expanded', String(si));
+  };
+  const altro = tasto('Altro', '', () => apri(!!altre.hidden));
   altro.setAttribute('aria-expanded', 'false');
 
   const barra = el('nav', 'barra', scelta, ...decolli.map(([, b]) => b));
-  const alto = el('nav', 'alto', tasto('Comandi', '', mostraComandi), tasto('Impostazioni', '', () => mostraImpostazioni(gioco, volo, () => {})), altro, altre);
-  document.body.append(el('div', 'interfaccia', scheda, alto, barra, el('p', 'versione', testoVersione())));
+  const alto = el('nav', 'alto', tasto('Comandi', '', () => mostraComandi(ingressi)), tasto('Impostazioni', '', () => mostraImpostazioni(gioco, volo, ingressi, () => {})), altro, altre);
+  const interfaccia = el('div', 'interfaccia', scheda, alto, barra, el('p', 'versione', testoVersione()), el('p', 'invito-controller', 'Hai un controller? Premi un tasto del controller'));
+  // B chiude prima l'elenco delle parti, poi il menu Altro
+  interfaccia.addEventListener('indietro', (e) => {
+    if (gioco.partiVisibili) gioco.mostraParti(false);
+    else if (!altre.hidden) apri(false);
+    else return;
+    e.preventDefault();
+  });
+  document.body.append(interfaccia);
   gioco.alCambio = aggiorna;
   aggiorna();
 }
@@ -88,7 +111,7 @@ export function controllaVersione(): void {
       if (!r.ok || document.querySelector('.nuova-versione')) return;
       const nuova = (await r.json()) as typeof __VERSIONE__;
       if (nuova.data > __VERSIONE__.data && nuova.codice !== __VERSIONE__.codice) {
-        document.body.append(tasto('C’è una versione nuova: tocca per aggiornare', 'primario nuova-versione', () => location.replace(`${location.pathname}?v=${nuova.codice}`)));
+        document.body.append(tasto('C’è una versione nuova: aggiorna', 'primario nuova-versione', () => location.replace(`${location.pathname}?v=${nuova.codice}`)));
       }
     } catch {
       // senza rete si continua con la versione già aperta

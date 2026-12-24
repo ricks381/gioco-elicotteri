@@ -1,12 +1,19 @@
 import type { Gioco } from '../core/gioco';
 import { PREDEFINITE, salvaImpostazioni, type Impostazioni } from '../core/impostazioni';
-import { el, numero, tasto } from './dom';
+import type { IdAzione } from '../input/azioni';
+import type { Ingressi } from '../input/ingressi';
+import { schedaController } from './controller';
+import { el, numero, tasto, tastoChiudi } from './dom';
 import { posto, type NomeComando } from './leve';
-import { suona } from './suoni';
+import { rigaCursore, rigaScelta } from './righe';
+import { Scritta } from './scritte';
 import type { InterfacciaVolo } from './volo';
 
+/** Scheda aperta l'ultima volta: riaprendo si riparte da lì. */
+let ultima: 'Gioco' | 'Controller' = 'Gioco';
+
 /** Pagina delle impostazioni: ogni scelta vale subito e resta salvata su questo iPad. */
-export function mostraImpostazioni(gioco: Gioco, volo: InterfacciaVolo, cambiate: () => void): void {
+export function mostraImpostazioni(gioco: Gioco, volo: InterfacciaVolo, ingressi: Ingressi, cambiate: () => void): void {
   const i = gioco.impostazioni;
   const salva = () => {
     salvaImpostazioni(i);
@@ -14,49 +21,40 @@ export function mostraImpostazioni(gioco: Gioco, volo: InterfacciaVolo, cambiate
   };
 
   function scelta<K extends keyof Impostazioni>(nome: string, chiave: K, voci: [Impostazioni[K], string][], spiega?: (v: Impostazioni[K]) => string): HTMLElement {
-    const nota = el('span', 'nota');
-    const gruppo = el('div', 'scelta');
-    gruppo.setAttribute('role', 'group');
-    gruppo.setAttribute('aria-label', nome);
-    const tasti = voci.map(([valore, testo]) => {
-      const b = tasto(testo, '', () => {
-        i[chiave] = valore;
-        mostra();
-        salva();
-        suona('tocco');
-      });
-      gruppo.append(b);
-      return [valore, b] as const;
-    });
-    const mostra = () => {
-      for (const [v, b] of tasti) b.setAttribute('aria-pressed', String(v === i[chiave]));
-      nota.textContent = spiega?.(i[chiave]) ?? '';
-    };
-    mostra();
-    return el('div', 'riga', el('div', '', el('span', '', nome), nota), gruppo);
+    return rigaScelta(nome, voci, () => i[chiave], (v) => {
+      i[chiave] = v;
+      salva();
+    }, spiega);
   }
 
-  function cursore(nome: string, chiave: 'sensibilita' | 'grandezza' | 'opacita', minimo: number, massimo: number): HTMLElement {
-    const valore = el('span', 'nota');
-    const c = el('input');
-    Object.assign(c, { type: 'range', min: String(minimo), max: String(massimo), step: '0.05' });
-    c.value = String(i[chiave]);
-    c.setAttribute('aria-label', nome);
-    const mostra = () => (valore.textContent = `${numero(i[chiave] * 100)}%`);
-    c.addEventListener('input', () => {
-      i[chiave] = Number(c.value);
-      mostra();
-      cambiate();
-    });
-    c.addEventListener('change', salva);
-    mostra();
-    return el('div', 'riga', el('div', '', el('span', '', nome), valore), c);
-  }
+  const cursore = (nome: string, chiave: 'sensibilita' | 'grandezza' | 'opacita', minimo: number, massimo: number): HTMLElement =>
+    rigaCursore(nome, [minimo, massimo], 0.05, () => i[chiave], (v, fine) => {
+      i[chiave] = v;
+      if (fine) salva();
+      else cambiate();
+    }, (v) => `${numero(v * 100)}%`);
 
-  const pagina = el(
-    'section',
-    'pagina impostazioni',
-    el('header', '', el('h1', '', 'Impostazioni'), tasto('Chiudi', 'primario', () => pagina.remove())),
+  /** Riga che cambia la stessa cosa di un'azione del controller. */
+  const di = (a: IdAzione, r: HTMLElement): HTMLElement => {
+    r.dataset.azione = a;
+    return r;
+  };
+
+  const schede = el('div', 'scelta schede');
+  schede.dataset.schede = '';
+  const corpo = el('div', 'corpo-scheda');
+  const apri = (quale: typeof ultima) => {
+    ultima = quale;
+    for (const b of schede.children) b.setAttribute('aria-pressed', String(b.textContent === quale));
+    corpo.replaceChildren(...(quale === 'Gioco' ? [schedaGioco()] : schedaController(ingressi, () => apri('Controller'))));
+  };
+  schede.append(...(['Gioco', 'Controller'] as const).map((n) => tasto(n, '', () => {
+    apri(n);
+    pagina.scrollTop = 0;
+  })));
+  const pagina = el('section', 'pagina impostazioni', el('header', '', el('h1', '', 'Impostazioni'), schede, tastoChiudi(() => pagina.remove())), corpo);
+
+  const schedaGioco = () =>
     el(
       'div',
       'colonne',
@@ -64,41 +62,40 @@ export function mostraImpostazioni(gioco: Gioco, volo: InterfacciaVolo, cambiate
         'div',
         '',
         el('h2', '', 'Volo'),
-        scelta('Pilotaggio', 'modalita', [['assistita', 'Assistito'], ['realistica', 'Realistico']], (v) =>
+        di('modalita', scelta('Pilotaggio', 'modalita', [['assistita', 'Assistito'], ['realistica', 'Realistico']], (v) =>
           v === 'assistita' ? 'Se lasci le leve si livella, si ferma e tiene la quota.' : 'Nessun aiuto. La leva sinistra resta dove la lasci e devi compensare la rotazione.',
-        ),
+        )),
         scelta('Accensione', 'avvioRapido', [[true, '5 secondi'], [false, '25 secondi']]),
         scelta('Vento', 'vento', [['calmo', 'Calmo'], ['leggero', 'Leggero'], ['forte', 'Forte']]),
         scelta('Carburante', 'carburante', [[true, 'Si consuma'], [false, 'Infinito']]),
         el('h2', '', 'Schermo e suoni'),
-        scelta('Strumenti', 'hud', [['completo', 'Completi'], ['minimo', 'Minimi'], ['spento', 'Spenti']]),
+        di('hud', scelta('Strumenti', 'hud', [['completo', 'Completi'], ['minimo', 'Minimi'], ['spento', 'Spenti']])),
         scelta('Vista dal gancio', 'riquadro', [[true, 'Accesa'], [false, 'Spenta']], () => 'Riquadro in alto a sinistra quando la corda è calata.'),
         scelta('Suoni dei pulsanti', 'suoni', [[true, 'Accesi'], [false, 'Spenti']]),
       ),
       el(
         'div',
         '',
-        el('h2', '', 'Leve'),
+        el('h2', '', 'Leve a schermo'),
         cursore('Sensibilità', 'sensibilita', 0.5, 1.5),
         cursore('Grandezza', 'grandezza', 0.8, 1.4),
         cursore('Visibilità', 'opacita', 0.4, 1.6),
         scelta('Spingere in su la sinistra', 'invertiSali', [[false, 'Sale'], [true, 'Scende']]),
         scelta('Spingere in su la destra', 'invertiAvanti', [[false, 'Avanti'], [true, 'Indietro']]),
         scelta('Mano', 'mancino', [[false, 'Destra'], [true, 'Mancina']], (v) => (v ? 'Leve scambiate di lato.' : '')),
-        el('div', 'riga', tasto('Sposta le leve', '', () => spostaComandi(gioco, volo, pagina)), tasto('Torna ai valori iniziali', '', () => {
+        el('div', 'riga', tasto('Sposta le leve', '', () => spostaComandi(gioco, volo, ingressi, pagina)), tasto('Torna ai valori iniziali', '', () => {
           Object.assign(i, structuredClone(PREDEFINITE));
           salva();
-          pagina.remove();
-          mostraImpostazioni(gioco, volo, cambiate);
+          apri('Gioco');
         })),
       ),
-    ),
-  );
+    );
+  apri(ultima);
   document.body.append(pagina);
 }
 
 /** Leve, Hovering e Gancio si trascinano dove fa comodo. */
-function spostaComandi(gioco: Gioco, volo: InterfacciaVolo, pagina: HTMLElement): void {
+function spostaComandi(gioco: Gioco, volo: InterfacciaVolo, ingressi: Ingressi, pagina: HTMLElement): void {
   const i = gioco.impostazioni;
   pagina.hidden = true;
   volo.mostraPerSpostare(true);
@@ -112,12 +109,20 @@ function spostaComandi(gioco: Gioco, volo: InterfacciaVolo, pagina: HTMLElement)
       const p = posto(nome, i);
       presa = { id: e.pointerId, dx: p.x - e.clientX, dy: p.y - e.clientY };
     });
-    m.addEventListener('pointermove', (e) => {
-      if (presa?.id !== e.pointerId) return;
-      const x = Math.min(1, Math.max(0, (e.clientX + presa.dx) / innerWidth));
-      const y = Math.min(1, Math.max(0, (e.clientY + presa.dy) / innerHeight));
+    const porta = (px: number, py: number) => {
+      const x = Math.min(1, Math.max(0, px / innerWidth));
+      const y = Math.min(1, Math.max(0, py / innerHeight));
       i.posti[nome] = { x: i.mancino ? 1 - x : x, y };
       metti();
+    };
+    m.addEventListener('pointermove', (e) => {
+      if (presa?.id === e.pointerId) porta(e.clientX + presa.dx, e.clientY + presa.dy);
+    });
+    // col controller la sposta la levetta destra
+    m.addEventListener('trascina', (e) => {
+      const { dx, dy } = (e as CustomEvent<{ dx: number; dy: number }>).detail;
+      const p = posto(nome, i);
+      porta(p.x + dx, p.y + dy);
     });
     for (const t of ['pointerup', 'pointercancel']) m.addEventListener(t, () => (presa = null));
     m.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
@@ -130,16 +135,18 @@ function spostaComandi(gioco: Gioco, volo: InterfacciaVolo, pagina: HTMLElement)
       m.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -50%)`;
     }
   };
+  const guida = new Scritta(el('p'), ingressi);
+  guida.scrivi('{naviga|Trascina leve e pulsanti dove ti è più comodo|Scegli un comando con la croce e spostalo con la levetta destra}');
   const strato = el(
     'div',
     'sposta',
-    el('div', 'istruzioni', el('p', '', 'Trascina leve e pulsanti dove ti è più comodo'), el('div', '', tasto('Fatto', 'primario', () => {
+    el('div', 'istruzioni', guida.corpo, el('div', '', tastoChiudi(() => {
       salvaImpostazioni(i);
       removeEventListener('resize', metti);
       strato.remove();
       volo.mostraPerSpostare(false);
       pagina.hidden = false;
-    }), tasto('Rimetti a posto', '', () => {
+    }, 'Fatto'), tasto('Rimetti a posto', '', () => {
       i.posti = {};
       metti();
     }))),

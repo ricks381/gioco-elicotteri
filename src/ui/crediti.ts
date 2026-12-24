@@ -1,4 +1,4 @@
-import { el, tasto } from './dom';
+import { el, tastoChiudi } from './dom';
 
 interface Credito {
   titolo: string;
@@ -60,7 +60,7 @@ const collegamento = (testo: string, href: string) => {
 };
 
 export function mostraCrediti(): void {
-  const pagina = el('section', 'pagina', el('header', '', el('h1', '', 'Crediti'), tasto('Chiudi', 'primario', () => pagina.remove())));
+  const pagina = el('section', 'pagina', el('header', '', el('h1', '', 'Crediti'), tastoChiudi(() => pagina.remove())));
   const lista = el('ul', 'crediti');
   for (const c of CREDITI) {
     const url = LICENZE[c.licenza];

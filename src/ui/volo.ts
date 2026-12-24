@@ -1,27 +1,40 @@
 import { CONFIG } from '../config';
-import { Pilota, type Azione } from '../core/comandi';
+import { quanteFoto } from '../core/album';
 import { erroreGrave, registraErrore } from '../core/errori';
 import type { Gioco } from '../core/gioco';
 import type { Avviso, Sessione } from '../core/sessione';
-import type { Carico } from '../physics/carico';
 import type { Telecamera } from '../core/telecamere';
-import { ELICOTTERI, type IdElicottero } from '../vehicles/dati';
+import { Veglia } from '../core/veglia';
+import { AZIONI, esiste, type IdAzione } from '../input/azioni';
+import { curva, curvaCoppia } from '../input/curve';
+import type { Fonte, Ingressi } from '../input/ingressi';
+import { Pilota } from '../input/pilota';
+import { dove, RUOTA } from '../input/schemi';
+import type { Carico } from '../physics/carico';
+import { mostraAlbum } from './album';
+import { AzioniVolo } from './azioniVolo';
 import { mostraComandi } from './comandi';
 import { el, numero, tasto } from './dom';
-import { mostraFoto } from './foto';
+import { mostraFoto, type SchermoFoto } from './foto';
 import { ComandiGancio } from './gancio';
+import { glifo } from './glifi';
 import { icona } from './icone';
 import { mostraImpostazioni } from './impostazioni';
 import { Leve, posto } from './leve';
+import { Ruota } from './ruota';
+import { Scritta } from './scritte';
+import { Segnali } from './segnali';
 import { Strumenti } from './strumenti';
 import { colpisci, ronza, suona } from './suoni';
+import type { IdElicottero } from '../vehicles/dati';
 
 const NOMI: Record<Telecamera, string> = { esterna: 'Esterna', abitacolo: 'Abitacolo', gancio: 'Gancio', portellone: 'Portellone', cinematica: 'Cinematica', foto: 'Foto' };
 
 /** Pulsante da usare in volo: risponde appena il dito tocca, anche mentre altre dita tengono le leve (in Safari "click" allora non arriva). */
-function tastoVolo(contenuto: string | Node, nome: string, classe: string, tocco: () => void): HTMLButtonElement {
+function tastoVolo(contenuto: string | Node, nome: string, classe: string, tocco: () => void, azione?: IdAzione): HTMLButtonElement {
   const b = el('button', `tasto ${classe}`.trim(), contenuto);
   b.type = 'button';
+  if (azione) b.dataset.azione = azione;
   if (typeof contenuto !== 'string') b.setAttribute('aria-label', nome);
   b.addEventListener('pointerdown', (e) => {
     e.preventDefault();
@@ -43,77 +56,105 @@ interface Consiglio {
 }
 const vicinoAgliOggetti = (s: Sessione) => s.operazioni.oggetti.some((o) => Math.hypot(o.carico.adesso.posizione.x - s.volo.adesso.posizione.x, o.carico.adesso.posizione.z - s.volo.adesso.posizione.z) < 30);
 const CONSIGLI: readonly Consiglio[] = [
-  { testo: (r) => (r ? 'Alza piano la leva sinistra: è il collettivo' : 'Spingi in su la leva sinistra per decollare'), fatto: (s) => s.volo.letture.altezza > 4 },
-  { testo: () => 'Con la leva destra inclini l’elicottero: spingila avanti per partire', fatto: (s) => s.volo.letture.suolo > 9 },
-  { testo: () => 'Tocca Hovering per fermarti sul posto', fatto: (s) => s.volo.comandi.hovering },
-  { testo: () => 'Per sollevare un oggetto tocca Cala gancio', fatto: (s) => !s.operazioni.corda.riposto, quando: (s) => s.volo.letture.suolo < 5 && s.volo.letture.altezza > 6 && vicinoAgliOggetti(s) },
-  { testo: () => 'Porta il gancio sopra l’oggetto: quando si illumina, tocca Aggancia', fatto: (s) => s.operazioni.corda.carico !== null, quando: (s) => !s.operazioni.corda.riposto },
+  { testo: (r) => (r ? '{sali|Alza piano la leva sinistra: è|Tieni @ per alzare} il collettivo' : '{sali|Spingi in su la leva sinistra|Tieni premuto @} per decollare'), fatto: (s) => s.volo.letture.altezza > 4 },
+  { testo: () => '{inclina|Con la leva destra inclini l’elicottero: spingila avanti per partire|Con @ inclini l’elicottero: spingi avanti per partire}', fatto: (s) => s.volo.letture.suolo > 9 },
+  { testo: () => '{hovering|Tocca Hovering} per fermarti sul posto', fatto: (s) => s.volo.comandi.hovering },
+  { testo: () => 'Per sollevare un oggetto {gancio|tocca Cala gancio|cala il gancio con @}', fatto: (s) => !s.operazioni.corda.riposto, quando: (s) => s.volo.letture.suolo < 5 && s.volo.letture.altezza > 6 && vicinoAgliOggetti(s) },
+  { testo: () => 'Porta il gancio sopra l’oggetto: quando si illumina, {gancio|tocca Aggancia}', fatto: (s) => s.operazioni.corda.carico !== null, quando: (s) => !s.operazioni.corda.riposto },
 ];
 const CHIAVE_CONSIGLI = 'elicotteri.consigli';
+
+/** Azioni del pannello "Motore ed elicottero", nell'ordine: compaiono solo quelle che si possono fare adesso. */
+const PANNELLO: readonly IdAzione[] = ['motore', 'portellone', 'porta', 'faiScendere', 'verricello', 'emergenza', 'pieghe', 'riquadro', 'riordina', 'rifornisci', 'fini', 'cambia', 'riparti'];
 
 /** Tutto ciò che sta sopra l'immagine durante il volo. */
 export class InterfacciaVolo {
   readonly pilota: Pilota;
   readonly leve: Leve;
+  readonly azioni: AzioniVolo;
   private readonly strumenti = new Strumenti();
+  private readonly segnali: Segnali;
+  private readonly ruota: Ruota;
+  private readonly veglia = new Veglia();
   private readonly corpo: HTMLElement;
   private readonly hovering: HTMLButtonElement;
   private readonly gancio: ComandiGancio;
   private readonly tastoLuci = tastoVolo(icona('luci'), 'Luci', 'piccolo', () => this.apri('luci'));
-  private readonly messaggio = el('p', 'messaggio');
-  private readonly allarme = el('p', 'messaggio allarme');
+  private readonly fineFaro = tastoVolo('Fatto', 'Fatto', 'fine-faro', () => this.finisciFaro());
+  private readonly messaggio: Scritta;
+  private readonly allarme: Scritta;
   private readonly buio = el('div', 'buio');
   private menu: HTMLElement | null = null;
   private pausa: HTMLElement | null = null;
+  private scollegato: HTMLElement | null = null;
+  private foto: SchermoFoto | null = null;
   private restaMessaggio = 0;
   private consiglio = this.leggiConsiglio();
   private primaDellaFoto: Telecamera = 'esterna';
   private statoPannello = '';
   private lavorava = 0;
-  private veglia: { release(): Promise<void> } | null = null;
+  /** Secondi di sforzo eccessivo, per segnalarlo una volta e non di continuo. */
+  private sforzo = 0;
+  private inFaro = false;
 
-  constructor(private readonly gioco: Gioco) {
+  constructor(private readonly gioco: Gioco, private readonly ingressi: Ingressi) {
     const i = gioco.impostazioni;
-    this.pilota = new Pilota(i);
-    this.leve = new Leve(this.pilota, i);
+    this.messaggio = new Scritta(el('p', 'messaggio'), ingressi);
+    this.allarme = new Scritta(el('p', 'messaggio allarme'), ingressi);
+    this.pilota = new Pilota(i, ingressi);
+    this.leve = new Leve(this.pilota, ingressi, i);
     this.leve.alTocco = () => this.chiudiMenu();
-    this.hovering = tastoVolo('Hovering', 'Hovering', 'hovering', () => this.cambiaHovering());
-    this.gancio = new ComandiGancio(gioco, this.pilota, (a) => this.avvisa(a));
-    this.messaggio.setAttribute('role', 'status');
-    this.allarme.setAttribute('role', 'alert');
+    this.hovering = tastoVolo('Hovering', 'Hovering', 'hovering', () => this.azioni.fai('hovering'), 'hovering');
+    this.gancio = new ComandiGancio(gioco, ingressi, (a) => this.avvisa(a));
+    this.segnali = new Segnali(ingressi, this.pilota);
+    this.ruota = new Ruota(ingressi);
+    this.azioni = new AzioniVolo(gioco, this.pilota, this.gancio, {
+      avvisa: (a) => this.avvisa(a),
+      inquadra: (t) => this.inquadra(t),
+      pausa: () => this.mettiInPausa(),
+      comandi: () => {
+        this.mettiInPausa(true);
+        mostraComandi(this.ingressi);
+      },
+      cambiate: () => this.cambiate(),
+      ricollega: () => this.ricollega(),
+      orientaFaro: () => this.orientaFaro(),
+    });
+    this.messaggio.corpo.setAttribute('role', 'status');
+    this.allarme.corpo.setAttribute('role', 'alert');
+    this.fineFaro.hidden = true;
     this.corpo = el(
       'div',
       'volo',
       this.leve.superficie,
       this.strumenti.corpo,
-      el('div', 'messaggi', this.allarme, this.messaggio),
+      el('div', 'messaggi', this.allarme.corpo, this.messaggio.corpo),
       this.hovering,
       ...this.gancio.corpi,
+      ...this.segnali.corpi,
+      this.fineFaro,
       el(
         'div',
         'angolo',
-        tastoVolo(icona('pannello'), 'Motore ed elicottero', 'piccolo', () => this.apri('pannello')),
+        tastoVolo(icona('pannello'), 'Motore ed elicottero', 'piccolo', () => this.apri('pannello'), 'ruota'),
         this.tastoLuci,
-        tastoVolo(icona('telecamera'), 'Telecamera', 'piccolo', () => this.apri('telecamere')),
-        tastoVolo(icona('pausa'), 'Pausa', 'piccolo', () => this.mettiInPausa()),
+        tastoVolo(icona('telecamera'), 'Telecamera', 'piccolo', () => this.apri('telecamere'), 'telecamera'),
+        tastoVolo(icona('pausa'), 'Pausa', 'piccolo', () => this.mettiInPausa(), 'pausa'),
       ),
+      this.ruota.corpo,
       this.buio,
     );
     this.corpo.hidden = true;
     document.body.append(this.corpo);
 
-    this.pilota.azione = (a) => this.azione(a);
-    this.pilota.alCambioFonte = (f) => document.body.classList.toggle('senza-leve', f !== 'dita');
-    const daTastiera = (giu: boolean) => (e: KeyboardEvent) => {
-      if (!this.gioco.sessione || e.metaKey || e.ctrlKey || e.altKey || e.repeat || document.querySelector('.pagina, .scatto')) return;
-      if (this.pausa && giu && !['Escape', 'KeyP'].includes(e.code)) return;
-      if (this.pilota.tasto(e.code, giu)) e.preventDefault();
+    // spegnere i motori in volo chiede più tempo; dove non si può, basta poco per leggere perché
+    ingressi.tempoLungo = (a) => {
+      const v = this.gioco.sessione?.volo;
+      return a === 'motore' && v && !v.controllo.posato && v.controllo.modalita === 'realistica' && v.motore.stato === 'acceso' ? CONFIG.controller.motoreInVolo : null;
     };
-    addEventListener('keydown', daTastiera(true));
-    addEventListener('keyup', daTastiera(false));
+    ingressi.alCambio.add((f) => this.cambiaMezzo(f));
     addEventListener('resize', () => this.disponi());
     matchMedia('(orientation: portrait)').addEventListener('change', (e) => e.matches && this.interrotto());
-    document.addEventListener('visibilitychange', () => !document.hidden && this.gioco.sessione && void this.sveglio());
     gioco.alleInterruzioni = () => this.interrotto();
     this.disponi();
   }
@@ -126,17 +167,31 @@ export class InterfacciaVolo {
       const s = await this.gioco.prepara();
       s.avvisa = (a) => this.avvisa(a);
       s.alEvento = (e) => {
-        if (e.tipo === 'atterraggio') suona(e.voto === 'perfetto' ? 'bene' : e.voto === 'duro' ? 'attenzione' : 'grave');
-        else if (e.tipo === 'incidente' || e.tipo === 'senzaCarburante') suona('grave');
-        else if (e.tipo === 'aggancio') colpisci('aggancio');
-        else if (e.tipo === 'sgancio') colpisci('sgancio');
-        else if (e.tipo === 'tesa') colpisci('tesa');
-        else if (e.tipo === 'botta') colpisci((e.chi as Partial<Carico>).dati?.suono ?? 'metallo', Math.min(1, e.velocita / 6));
-        if (e.tipo === 'incidente') this.pilota.azzera(s.volo);
+        const { scosse } = CONFIG.controller;
+        // niente vibrazione su iPadOS: al suo posto suoni, una scossa leggera e i bordi che si accendono
+        if (e.tipo === 'atterraggio') {
+          suona(e.voto === 'perfetto' ? 'bene' : e.voto === 'duro' ? 'attenzione' : 'grave');
+          if (e.voto !== 'perfetto') this.segnali.bagliore(e.voto === 'duro' ? 'attenzione' : 'grave');
+        } else if (e.tipo === 'incidente' || e.tipo === 'senzaCarburante') suona('grave');
+        else if (e.tipo === 'aggancio') {
+          colpisci('aggancio');
+          s.telecamere.scuoti(scosse.aggancio);
+          this.segnali.bagliore('bene');
+        } else if (e.tipo === 'sgancio') colpisci('sgancio');
+        else if (e.tipo === 'tesa') {
+          colpisci('tesa');
+          s.telecamere.scuoti(scosse.tesa);
+          this.segnali.bagliore('attenzione');
+        } else if (e.tipo === 'botta') colpisci((e.chi as Partial<Carico>).dati?.suono ?? 'metallo', Math.min(1, e.velocita / 6));
+        if (e.tipo === 'incidente') {
+          this.pilota.azzera(s.volo);
+          this.segnali.bagliore('grave');
+        }
       };
       this.togliPausa();
       await this.gioco.vola(id, dove);
       this.leve.collega(s.volo, s.telecamere);
+      this.pilota.fini = false;
       this.corpo.hidden = false;
       document.body.classList.add('in-volo');
       this.gioco.leggiComandi = (dt) => this.leggi(dt);
@@ -144,7 +199,6 @@ export class InterfacciaVolo {
       this.disponi();
       this.aggiorna(0);
       if (this.verticale()) this.interrotto();
-      void this.sveglio();
     } catch (e) {
       erroreGrave('Il volo non può cominciare', e);
     } finally {
@@ -156,6 +210,8 @@ export class InterfacciaVolo {
   esci(): void {
     this.togliPausa();
     this.chiudiMenu();
+    this.chiudiRuota(false);
+    this.finisciFaro();
     this.leve.collega(null, null);
     this.gancio.spegni();
     this.gioco.leggiComandi = this.gioco.dopoIlDisegno = null;
@@ -164,17 +220,7 @@ export class InterfacciaVolo {
     document.body.classList.remove('in-volo');
     this.restaMessaggio = 0;
     ronza((this.lavorava = 0));
-    void this.veglia?.release().catch(() => {});
-    this.veglia = null;
-  }
-
-  /** Lo schermo non si spegne mentre si vola col gamepad. */
-  private async sveglio(): Promise<void> {
-    try {
-      this.veglia = await (navigator as { wakeLock?: { request(t: 'screen'): Promise<{ release(): Promise<void> }> } }).wakeLock?.request('screen') ?? null;
-    } catch {
-      // risparmio energetico attivo: si continua lo stesso
-    }
+    this.veglia.lascia();
   }
 
   private verticale(): boolean {
@@ -192,6 +238,111 @@ export class InterfacciaVolo {
     this.strumenti.corpo.dataset.livello = i.hud;
   }
 
+  private cambiate(): void {
+    this.gioco.sessione?.applicaImpostazioni();
+    this.disponi();
+  }
+
+  private ricollega(): void {
+    const s = this.gioco.sessione!;
+    this.finisciFaro();
+    this.leve.collega(s.volo, s.telecamere);
+  }
+
+  // --- azioni
+
+  /** Un'azione di volo scattata da controller o tastiera. */
+  scatta(a: IdAzione, da: Fonte): void {
+    // dal controller la ruota resta aperta finché si tiene premuto (`segui`); chi ha la tastiera usa il pannello
+    if (a === 'ruota') return da === 'tastiera' ? this.apri('pannello') : undefined;
+    if (a === 'zoom') return;
+    this.chiudiMenu();
+    this.azioni.fai(a);
+  }
+
+  scattaFoto(a: IdAzione): void {
+    this.foto?.scatta(a);
+  }
+
+  /** A ogni fotogramma, subito dopo aver letto i comandi e a tempo vero: telecamera, ruota, faro, foto, schermo acceso. */
+  segui(dt: number): void {
+    const s = this.gioco.sessione;
+    if (!s) return;
+    const c = this.ingressi;
+    this.veglia.passo(dt, !this.pausa && !this.scollegato);
+    if (c.situazione === 'foto') return this.foto?.segui(dt);
+    this.seguiRuota(s);
+    if (c.situazione !== 'volo') return;
+    const g = c.sguardo();
+    const verso = curvaCoppia(g, 1);
+    const x = verso.x * (c.scelte.invertiGuardaLati ? -1 : 1);
+    const y = verso.y * (c.scelte.invertiGuardaSu ? -1 : 1);
+    if (this.inFaro) s.elicottero.impianti.orientaFaro(x * CONFIG.controller.faro * dt, y * CONFIG.controller.faro * dt);
+    else s.telecamere.guarda(x * c.scelte.telecamera, y * c.scelte.telecamera, dt);
+    s.telecamere.avvicina(curva(g.zoom, 1, 0), dt);
+  }
+
+  private seguiRuota(s: Sessione): void {
+    const c = this.ingressi;
+    const vuole = c.situazione === 'volo' && c.fonte === 'controller' && c.quanto('ruota') > 0;
+    if (vuole && !this.ruota.aperta) {
+      this.chiudiMenu();
+      this.finisciFaro();
+      this.ruota.apri(RUOTA.filter((a) => esiste(a) && this.azioni.esiste(a, s)).map((id) => ({ id, nome: AZIONI[id].nome, stato: this.azioni.stato(id, s), perche: this.azioni.perche(id, s) })));
+      suona('tocco');
+      this.gioco.rallenta = CONFIG.controller.ruota.rallenta;
+      c.blocca({ levette: ['destra'] });
+      c.sospesa = 'destra';
+      // B annulla; gli altri tasti non fanno nulla, tranne quelli che pilotano finché si tengono
+      c.intercetta = (t) => {
+        if (t === 'B') this.chiudiRuota(false);
+        return t === 'B' || !c.schema.tasti[t].tiene;
+      };
+    }
+    if (!this.ruota.aperta) return;
+    if (this.ruota.punta(c.lettore.pad?.levette.destra ?? { x: 0, y: 0 })) suona('tocco');
+    if (!vuole) this.chiudiRuota(c.situazione === 'volo');
+  }
+
+  private chiudiRuota(conferma: boolean): void {
+    if (!this.ruota.aperta) return;
+    const c = this.ingressi;
+    const { scelta } = this.ruota;
+    this.ruota.chiudi();
+    this.gioco.rallenta = 1;
+    c.sospesa = c.intercetta = null;
+    const t = dove(c.schema.tasti, 'ruota');
+    c.blocca({ levette: ['destra'], tasti: t ? [t.tasto] : [] });
+    if (conferma && scelta) this.azioni.fai(scelta.id);
+  }
+
+  /** La levetta (o il dito) che gira la telecamera ora muove il fascio del faro. */
+  private orientaFaro(): void {
+    const s = this.gioco.sessione!;
+    const { impianti } = s.elicottero;
+    impianti.faro = true;
+    this.inFaro = true;
+    this.fineFaro.hidden = false;
+    this.leve.trascina = (dx, dy) => impianti.orientaFaro(dx * 70, -dy * 70);
+    this.ingressi.intercetta = (t) => {
+      if (t !== 'A' && t !== 'B') return false;
+      this.finisciFaro();
+      return true;
+    };
+    this.avvisa({ testo: '{guarda|Trascina con un dito|Usa @} per orientare il faro', tono: 'normale', dura: 5 });
+  }
+
+  private finisciFaro(): void {
+    if (!this.inFaro) return;
+    this.inFaro = false;
+    this.fineFaro.hidden = true;
+    this.leve.trascina = null;
+    this.ingressi.intercetta = null;
+    this.ingressi.blocca({ levette: ['destra', 'sinistra'] });
+    suona('spento');
+  }
+
+  /** Prima della fisica: riempie i comandi dell'elicottero e muove la corda. */
   private leggi(dt: number): void {
     const s = this.gioco.sessione;
     if (!s || this.gioco.congelato) return;
@@ -206,6 +357,7 @@ export class InterfacciaVolo {
     this.leve.aggiorna();
     this.strumenti.aggiorna(dt, s);
     this.gancio.aggiorna(s);
+    this.segnali.aggiorna(s, this.gancio.invito(s), this.inFaro);
     const acceso = String(s.volo.comandi.hovering);
     if (this.hovering.getAttribute('aria-pressed') !== acceso) this.hovering.setAttribute('aria-pressed', acceso);
     this.buio.style.opacity = s.buio.toFixed(2);
@@ -219,14 +371,29 @@ export class InterfacciaVolo {
       this.restaMessaggio -= dt;
       if (this.restaMessaggio <= 0) this.suggerisci(s);
       this.controllaAllarmi(s);
+      this.controllaSforzo(dt, s);
     }
     if (this.menu?.dataset.tipo === 'pannello' && this.statoPannello !== this.descriviPannello(s)) this.apri('pannello', true);
   }
 
   private avvisa({ testo, tono, dura = 2.8 }: Avviso): void {
-    this.messaggio.textContent = testo;
-    this.messaggio.dataset.tono = tono;
+    this.messaggio.scrivi(testo);
+    this.messaggio.corpo.dataset.tono = tono;
     this.restaMessaggio = dura;
+  }
+
+  /** Motore oltre il massimo o carico troppo pesante: scossa leggera e bordi rossi, una volta ogni pochi secondi. */
+  private controllaSforzo(dt: number, s: Sessione): void {
+    const { corda } = s.operazioni;
+    const troppo = !s.volo.distrutto && (s.volo.letture.potenza > 1.02 || (corda.troppo && corda.tensione > corda.capacita * 3));
+    if (!troppo) return void (this.sforzo = 0);
+    const prima = this.sforzo;
+    this.sforzo += dt;
+    // il primo mezzo secondo può essere solo un colpo di vento
+    if (Math.floor((prima - 0.5) / 4) === Math.floor((this.sforzo - 0.5) / 4)) return;
+    this.segnali.bagliore('grave');
+    s.telecamere.scuoti(CONFIG.controller.scosse.sovraccarico);
+    suona('attenzione');
   }
 
   /** Pericoli che restano a schermo finché durano. */
@@ -236,15 +403,15 @@ export class InterfacciaVolo {
     let testo = '';
     if (v.distrutto) testo = '';
     else if (s.operazioni.corda.troppo && s.operazioni.corda.tensione > s.operazioni.corda.capacita * 3) testo = `Troppo pesante: il gancio regge ${numero(s.operazioni.corda.capacita)} kg`;
-    else if (l.vortice > 0.25) testo = 'Cadi nella tua stessa aria: spingi avanti la leva destra';
-    else if (!v.controllo.posato && l.altezza > 1 && v.motore.stato !== 'acceso') testo = 'Motori spenti: abbassa la leva sinistra e plana';
+    else if (l.vortice > 0.25) testo = 'Cadi nella tua stessa aria: {inclina|spingi avanti la leva destra|spingi avanti @}';
+    else if (!v.controllo.posato && l.altezza > 1 && v.motore.stato !== 'acceso') testo = 'Motori spenti: {scendi|abbassa la leva sinistra|tieni @} e plana';
     else if (!v.controllo.posato && v.giri < CONFIG.volo.giriBassi && l.altezza > 0.5) testo = 'Giri bassi: chiedi meno potenza';
     else if (v.consumaCarburante && v.carburante < v.carattere.carburante * 0.08) testo = 'Carburante quasi finito: torna alla base';
     else if (s.rifornisce) testo = 'Rifornimento in corso';
-    if (this.allarme.textContent === testo) return;
+    if (this.allarme.adesso === testo) return;
     if (testo && !s.rifornisce) suona('attenzione');
-    this.allarme.dataset.tono = s.rifornisce ? 'bene' : 'grave';
-    this.allarme.textContent = testo;
+    this.allarme.corpo.dataset.tono = s.rifornisce ? 'bene' : 'grave';
+    this.allarme.scrivi(testo);
   }
 
   private leggiConsiglio(): number {
@@ -268,35 +435,13 @@ export class InterfacciaVolo {
         }
       } else testo = c.testo(s.volo.controllo.modalita === 'realistica');
     }
-    if (this.messaggio.textContent !== testo) {
-      this.messaggio.textContent = testo;
-      this.messaggio.dataset.tono = 'normale';
+    if (this.messaggio.adesso !== testo) {
+      this.messaggio.scrivi(testo);
+      this.messaggio.corpo.dataset.tono = 'normale';
     }
   }
 
-  private azione(a: Azione): void {
-    if (this.gioco.sessione?.telecamere.tipo === 'foto') return;
-    if (a === 'pausa') return this.pausa ? this.togliPausa() : this.mettiInPausa();
-    if (this.pausa) return;
-    if (a === 'hovering') this.cambiaHovering();
-    else if (a === 'pannello') this.apri('pannello');
-    else {
-      const giro = this.telecamereDisponibili().filter((t) => t !== 'foto');
-      this.inquadra(giro[(giro.indexOf(this.gioco.sessione!.telecamere.tipo) + 1) % giro.length]!);
-    }
-  }
-
-  private cambiaHovering(): void {
-    const s = this.gioco.sessione;
-    if (!s || s.volo.distrutto) return;
-    const acceso = this.pilota.hovering(s.volo);
-    suona(acceso ? 'acceso' : 'spento');
-    this.avvisa({ testo: acceso ? 'Hovering attivo: resta fermo, spostamenti lenti e precisi' : 'Hovering spento', tono: 'normale' });
-  }
-
-  private telecamereDisponibili(): Telecamera[] {
-    return ['esterna', 'abitacolo', 'gancio', 'portellone', 'cinematica', 'foto'];
-  }
+  // --- pannelli a schermo
 
   private chiudiMenu(): void {
     this.menu?.remove();
@@ -316,115 +461,78 @@ export class InterfacciaVolo {
   }
 
   private elencoTelecamere(s: Sessione): HTMLElement[] {
-    return this.telecamereDisponibili().map((t) => {
+    const voci = (['esterna', 'abitacolo', 'gancio', 'portellone', 'cinematica', 'foto'] as const).map((t) => {
       const nome = t === 'portellone' && s.attivo === 'ch47' ? 'Rampa' : NOMI[t];
       const b = tastoVolo(nome, nome, '', () => {
         this.chiudiMenu();
         this.inquadra(t);
-      });
+      }, t === 'foto' ? 'foto' : 'telecamera');
       b.setAttribute('aria-pressed', String(t === s.telecamere.tipo));
       return b;
     });
+    return [...voci, this.voce('Ricentra', 'ricentra')];
+  }
+
+  /** Voce di un pannello che fa un'azione e lo chiude. */
+  private voce(testo: string, a: IdAzione): HTMLButtonElement {
+    return tastoVolo(testo, testo, '', () => {
+      this.chiudiMenu();
+      suona('tocco');
+      this.azioni.fai(a);
+    }, a);
   }
 
   /** Luci di posizione con lampeggianti, e faro di atterraggio: ognuna si accende e si spegne da sola. */
   private elencoLuci(s: Sessione): HTMLElement[] {
     const i = s.elicottero.impianti;
-    const voce = (nome: string, campo: 'luci' | 'faro') => {
+    const interruttore = (nome: string, campo: 'luci' | 'faro') => {
       const b = tastoVolo(nome, nome, '', () => {
-        i[campo] = !i[campo];
-        suona(i[campo] ? 'acceso' : 'spento');
+        this.azioni.fai(campo);
         b.setAttribute('aria-pressed', String(i[campo]));
-      });
+      }, campo);
       b.setAttribute('aria-pressed', String(i[campo]));
       return b;
     };
-    return [voce('Luci di posizione', 'luci'), voce('Faro', 'faro')];
+    return [interruttore('Luci di posizione', 'luci'), interruttore('Faro', 'faro'), this.voce('Orienta il faro', 'orientaFaro')];
   }
 
-  /** Ciò da cui dipendono i pulsanti del pannello: se cambia, il pannello si ridisegna. */
+  /** Le azioni che il pannello mostra adesso. */
+  private vociPannello(s: Sessione): IdAzione[] {
+    const { corda } = s.operazioni;
+    return PANNELLO.filter((a) => {
+      if (!this.azioni.esiste(a, s) || this.azioni.perche(a, s) !== null) return false;
+      if (a === 'emergenza') return !!corda.carico?.persona;
+      // acceso si spegne dalla sua crocetta
+      return a !== 'riquadro' || (!corda.riposto && !this.gioco.impostazioni.riquadro);
+    });
+  }
+
+  /** Ciò che il pannello dice: se cambia, si ridisegna. */
   private descriviPannello(s: Sessione): string {
-    const { portellone, porta, pieghe } = s.elicottero.impianti;
-    const { operazioni: o } = s;
-    const r = o.soccorso;
-    return [r && [r.vuole, r.attivo, r.fase, r.puoSmettere, r.puoSganciare, r.occupato].join(), !!o.corda.carico, o.corda.riposto, o.inDisordine, this.gioco.impostazioni.riquadro, s.attivo, s.puoCambiare, s.volo.motore.stato, s.volo.controllo.posato, s.volo.distrutto, s.puoRipiegare, s.puoAprire, portellone.meta, porta.meta, pieghe.meta, pieghe.t === 0].join();
+    return [...this.vociPannello(s).map((a) => this.azioni.nome(a, s)), s.puoCambiare].join();
   }
 
   private pannello(s: Sessione): HTMLElement[] {
     this.statoPannello = this.descriviPannello(s);
     const v = s.volo;
-    const o = s.operazioni;
-    const r = o.soccorso;
-    const fai = (testo: string, cosa: () => void) =>
-      tastoVolo(testo, testo, '', () => {
-        this.chiudiMenu();
-        suona('tocco');
-        cosa();
-      });
-    const voci: HTMLElement[] = [];
-    const gira = v.motore.stato === 'acceso' || v.motore.stato === 'avviamento';
-    const { impianti, dati } = s.elicottero;
-    const { pieghe, prontoAlVolo } = impianti;
-    if (!v.distrutto && !gira && prontoAlVolo) voci.push(fai('Accendi i motori', () => s.accendi()));
-    // in volo si spengono solo in modalità realistica, per provare l'autorotazione
-    else if (gira && !v.distrutto && (v.controllo.posato || v.controllo.modalita === 'realistica')) voci.push(fai(v.controllo.posato ? 'Spegni i motori' : 'Spegni i motori in volo', () => v.motore.spegni()));
-    if (s.puoAprire) {
-      for (const { chiave, nome } of dati.aperture) {
-        // chi lavora al portellone non si chiude fuori
-        if (chiave === 'portellone' && s.attivo === 'seahawk' && r?.occupato) continue;
-        const corsa = impianti[chiave];
-        voci.push(fai(`${corsa.meta ? 'Chiudi' : 'Apri'} ${nome}`, () => (corsa.meta = corsa.meta ? 0 : 1)));
-      }
-    }
-    if (s.attivo === 'seahawk' && r && !v.distrutto && prontoAlVolo) {
-      if (r.fase === 'bordo' && s.puoCambiare) voci.push(fai('Fai scendere la persona', () => r.faiScendere()));
-      if (!r.vuole && !r.attivo && s.puoAprire && !o.corda.carico && !o.corda.presa && r.fase !== 'sale' && r.fase !== 'scende') {
-        voci.push(fai('Usa il verricello', () => {
-          o.usaVerricello();
-          this.avvisa({ testo: 'Si apre il portellone e l’addetto si prepara…', tono: 'normale', dura: 5 });
-        }));
-      }
-      if (r.puoSganciare) voci.push(fai('Sgancia la persona', () => o.sgancia()));
-      if (r.puoSmettere) voci.push(fai('Torna al gancio', () => r.smetti()));
-    }
-    if (s.puoRipiegare) voci.push(fai(pieghe.meta ? 'Apri pale e coda' : 'Ripiega pale e coda', () => (pieghe.meta = pieghe.meta ? 0 : 1)));
-    if (!s.operazioni.corda.riposto && !this.gioco.impostazioni.riquadro) voci.push(fai('Accendi vista dal gancio', () => this.gancio.accendiRiquadro(true)));
-    if (s.operazioni.inDisordine) voci.push(fai('Rimetti a posto gli oggetti', () => {
-      s.operazioni.riordina();
-      this.avvisa({ testo: 'Gli oggetti sono tornati al loro posto, a est del piazzale', tono: 'bene' });
-    }));
-    if (s.puoCambiare) {
-      const altro: IdElicottero = s.attivo === 'ch47' ? 'seahawk' : 'ch47';
-      voci.push(
-        fai(`Passa al ${ELICOTTERI[altro].nome}`, () => {
-          this.pilota.azzera(v);
-          s.cambia(altro);
-          this.leve.collega(s.volo, s.telecamere);
-        }),
-      );
-    }
-    voci.push(fai('Riparti dalla base', () => this.riparti()));
+    const voci: HTMLElement[] = this.vociPannello(s).map((a) => this.voce(this.azioni.nome(a, s) ?? AZIONI[a].nome, a));
     if (!s.puoCambiare && !v.distrutto) voci.push(el('p', 'nota', `Per cambiare elicottero${v.controllo.modalita === 'assistita' ? ' o spegnere i motori' : ''}, atterra.`));
     return voci;
-  }
-
-  private riparti(): void {
-    const s = this.gioco.sessione!;
-    s.allaBase();
-    this.leve.collega(s.volo, s.telecamere);
   }
 
   private inquadra(t: Telecamera): void {
     const s = this.gioco.sessione!;
     suona('tocco');
     if (t === 'foto') {
+      this.finisciFaro();
       this.primaDellaFoto = s.telecamere.tipo;
       this.leve.lasciaTutto();
       this.pilota.azzera(s.volo);
       document.body.classList.add('in-foto');
       // le leve spariscono: tutto lo schermo muove la telecamera
       this.leve.soloSguardo = true;
-      mostraFoto(this.gioco, () => {
+      this.foto = mostraFoto(this.gioco, this.ingressi, () => {
+        this.foto = null;
         document.body.classList.remove('in-foto');
         this.leve.soloSguardo = false;
         this.gioco.inquadra(this.primaDellaFoto);
@@ -433,31 +541,88 @@ export class InterfacciaVolo {
     this.gioco.inquadra(t);
   }
 
+  // --- dita e controller
+
+  private cambiaMezzo(f: Fonte): void {
+    if (f === 'dita') return void this.chiudiRuota(false);
+    // un dito rimasto su un comando che è appena svanito non deve continuare a comandare
+    this.leve.lasciaTutto();
+    this.gancio.lascia();
+    if (f === 'controller') this.chiudiMenu();
+  }
+
+  /** Scollegato o scarico in volo: tutto fermo e comandi a zero, finché non torna o non si tocca lo schermo. */
+  controllerPerso(): void {
+    const s = this.gioco.sessione;
+    if (!s || this.pausa || this.scollegato) return;
+    this.fermaTutto(s);
+    const testo = el('p', '', 'Controller scollegato. Ricollegalo o tocca lo schermo');
+    const continua = tasto('Continua', 'primario', () => this.riprendi());
+    continua.hidden = true;
+    this.scollegato = el('section', 'scollegato', el('div', '', testo, continua));
+    this.scollegato.setAttribute('role', 'alertdialog');
+    this.scollegato.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      this.riprendi();
+    });
+    document.body.append(this.scollegato);
+    this.gioco.congelato = true;
+  }
+
+  controllerTrovato(): void {
+    if (!this.scollegato) {
+      if (this.gioco.sessione && !this.gioco.congelato) this.avvisa({ testo: 'Controller collegato', tono: 'bene' });
+      return;
+    }
+    const [testo, continua] = this.scollegato.firstElementChild!.children as unknown as [HTMLElement, HTMLButtonElement];
+    testo.replaceChildren('Controller ricollegato. Premi ', glifo('A'), ' per continuare');
+    testo.classList.add('trovato');
+    continua.hidden = false;
+  }
+
+  private riprendi(): void {
+    this.scollegato?.remove();
+    this.scollegato = null;
+    this.gioco.congelato = !!this.pausa || this.gioco.sessione?.telecamere.tipo === 'foto';
+  }
+
   // --- pausa
+
+  /** Leve, corda e comandi a zero; niente ruota aperta né tasti ancora premuti. */
+  private fermaTutto(s: Sessione): void {
+    this.chiudiMenu();
+    this.chiudiRuota(false);
+    this.finisciFaro();
+    this.leve.lasciaTutto();
+    this.gancio.lascia();
+    this.ingressi.interrompi();
+    this.pilota.azzera(s.volo);
+    s.operazioni.muovi(0);
+    ronza((this.lavorava = 0));
+  }
 
   /** Notifica, cambio di app, iPad girato in verticale: comandi a zero e gioco in pausa. */
   private interrotto(): void {
     const s = this.gioco.sessione;
-    if (!s) return;
-    this.leve.lasciaTutto();
-    this.gancio.lascia();
-    this.pilota.azzera(s.volo);
+    if (!s) return this.ingressi.interrompi();
+    this.fermaTutto(s);
     if (s.telecamere.tipo !== 'foto') this.mettiInPausa(true);
   }
 
   private mettiInPausa(silenzio = false): void {
-    if (this.pausa || !this.gioco.sessione) return;
+    const s = this.gioco.sessione;
+    if (this.pausa || !s) return;
     if (!silenzio) suona('tocco');
-    this.chiudiMenu();
-    this.leve.lasciaTutto();
-    this.gancio.lascia();
-    this.pilota.azzera(this.gioco.sessione.volo);
+    this.fermaTutto(s);
     this.gioco.congelato = true;
-    ronza((this.lavorava = 0));
-    const cambiate = () => {
-      this.gioco.sessione?.applicaImpostazioni();
-      this.disponi();
-    };
+    const riprendi = tasto('Riprendi', 'primario', () => this.togliPausa());
+    riprendi.dataset.indietro = '';
+    const comandi = tasto('Comandi', '', () => mostraComandi(this.ingressi));
+    comandi.dataset.azione = 'comandi';
+    // compare solo se c'è qualcosa da vedere
+    const foto = tasto('Le mie foto', '', () => void mostraAlbum());
+    foto.hidden = true;
+    void quanteFoto().then((n) => (foto.hidden = n === 0), () => {});
     this.pausa = el(
       'section',
       'pausa',
@@ -465,13 +630,14 @@ export class InterfacciaVolo {
         'div',
         '',
         el('h1', '', 'In pausa'),
-        tasto('Riprendi', 'primario', () => this.togliPausa()),
+        riprendi,
         tasto('Riparti dalla base', '', () => {
           this.togliPausa();
-          this.riparti();
+          this.azioni.fai('riparti');
         }),
-        tasto('Impostazioni', '', () => mostraImpostazioni(this.gioco, this, cambiate)),
-        tasto('Comandi', '', mostraComandi),
+        tasto('Impostazioni', '', () => mostraImpostazioni(this.gioco, this, this.ingressi, () => this.cambiate())),
+        comandi,
+        foto,
         tasto('Torna al menu', '', () => this.esci()),
       ),
     );
@@ -487,7 +653,7 @@ export class InterfacciaVolo {
     this.gioco.congelato = this.gioco.sessione?.telecamere.tipo === 'foto';
   }
 
-  /** Mostra le leve sopra qualunque schermata per spostarle col dito. */
+  /** Mostra le leve sopra qualunque schermata per spostarle. */
   mostraPerSpostare(attivo: boolean): void {
     document.body.classList.toggle('sposta-comandi', attivo);
     this.corpo.hidden = !attivo && !this.gioco.sessione;
@@ -495,8 +661,8 @@ export class InterfacciaVolo {
   }
 }
 
-export function creaInterfacciaVolo(gioco: Gioco): InterfacciaVolo {
+export function creaInterfacciaVolo(gioco: Gioco, ingressi: Ingressi): InterfacciaVolo {
   // la fisica si scarica mentre si guarda il menu: se fallisce si ritenta al momento di volare
   setTimeout(() => void gioco.prepara().catch(registraErrore), 1200);
-  return new InterfacciaVolo(gioco);
+  return new InterfacciaVolo(gioco, ingressi);
 }

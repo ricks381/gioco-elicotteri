@@ -1,5 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { curva, Pilota } from '../src/core/comandi';
+import { curva } from '../src/input/curve';
+import { Ingressi } from '../src/input/ingressi';
+import { Pilota } from '../src/input/pilota';
 import { leggiImpostazioni, PREDEFINITE } from '../src/core/impostazioni';
 import { Leva } from '../src/core/leva';
 import { RisoluzioneAutomatica } from '../src/core/risoluzione';
@@ -8,6 +10,11 @@ import type { Volo } from '../src/physics/volo';
 const finto = (modalita: 'assistita' | 'realistica') =>
   ({ controllo: { modalita }, letture: { passo: 0.62 }, comandi: { su: 0, gira: 0, avanti: 0, destra: 0, collettivo: 0.5, hovering: false } }) as unknown as Volo;
 const imp = (altro = {}) => ({ ...PREDEFINITE, posti: {}, ...altro });
+const inVolo = () => {
+  const i = new Ingressi();
+  i.doveSono = () => 'volo';
+  return i;
+};
 
 describe('curva di sensibilità', () => {
   it('ferma al centro, piena a fondo corsa, simmetrica e sempre crescente', () => {
@@ -57,12 +64,12 @@ describe('leva a schermo', () => {
   });
 });
 
-describe('dita, tastiera e gamepad', () => {
+describe('dita e tastiera', () => {
   beforeAll(() => {
     if (!globalThis.navigator) Object.defineProperty(globalThis, 'navigator', { value: {} });
   });
   it('la direzione della leva destra resta quella del dito', () => {
-    const p = new Pilota(imp());
+    const p = new Pilota(imp(), inVolo());
     const v = finto('assistita');
     Object.assign(p.dita, { destra: 0.3, avanti: 0.6 });
     p.aggiorna(0.016, v);
@@ -70,7 +77,7 @@ describe('dita, tastiera e gamepad', () => {
     expect(v.comandi.avanti).toBeGreaterThan(0);
   });
   it('inverte gli assi quando richiesto', () => {
-    const p = new Pilota(imp({ invertiAvanti: true, invertiSali: true }));
+    const p = new Pilota(imp({ invertiAvanti: true, invertiSali: true }), inVolo());
     const v = finto('assistita');
     Object.assign(p.dita, { avanti: 0.8, su: 0.8 });
     p.aggiorna(0.016, v);
@@ -78,7 +85,7 @@ describe('dita, tastiera e gamepad', () => {
     expect(v.comandi.su).toBeLessThan(0);
   });
   it('in realistica la leva sinistra è il collettivo e lasciandola non cambia', () => {
-    const p = new Pilota(imp());
+    const p = new Pilota(imp(), inVolo());
     const v = finto('realistica');
     p.aggiorna(0.016, v);
     expect(v.comandi.collettivo).toBe(0.5);
@@ -92,7 +99,7 @@ describe('dita, tastiera e gamepad', () => {
     expect(v.comandi.collettivo).toBeCloseTo(0.75);
   });
   it("uscendo dall'hovering il collettivo riparte dal passo attuale", () => {
-    const p = new Pilota(imp());
+    const p = new Pilota(imp(), inVolo());
     const v = finto('realistica');
     expect(p.hovering(v)).toBe(true);
     expect(p.levaResta(v)).toBe(false);
@@ -100,34 +107,17 @@ describe('dita, tastiera e gamepad', () => {
     expect(v.comandi.collettivo).toBeCloseTo(0.62);
   });
   it('i tasti muovono i comandi, le interruzioni li azzerano', () => {
-    const p = new Pilota(imp());
+    const i = inVolo();
+    const p = new Pilota(imp(), i);
     const v = finto('assistita');
-    expect(p.tasto('KeyW', true)).toBe(true);
-    expect(p.tasto('KeyQ', true)).toBe(false);
+    expect(i.daTastiera('KeyW', true)).toBe(true);
+    expect(i.daTastiera('KeyQ', true)).toBe(false);
     for (let i = 0; i < 60; i++) p.aggiorna(1 / 60, v);
-    expect(p.fonte).toBe('tastiera');
+    expect(i.fonte).toBe('tastiera');
     expect(v.comandi.su).toBeCloseTo(1);
     p.azzera(v);
     p.aggiorna(1 / 60, v);
     expect(v.comandi.su).toBe(0);
-  });
-  it('il gamepad comanda le leve e i pulsanti scattano una volta sola', () => {
-    const p = new Pilota(imp());
-    const v = finto('assistita');
-    const azioni: string[] = [];
-    p.azione = (a) => azioni.push(a);
-    const premi = (si: boolean) => ({ connected: true, axes: [0, -1, 0, -1], buttons: Array.from({ length: 12 }, (_, i) => ({ pressed: si && i === 0 })) });
-    let pad = premi(true);
-    Object.defineProperty(navigator, 'getGamepads', { value: () => [null, pad], configurable: true });
-    p.aggiorna(0.016, v);
-    p.aggiorna(0.016, v);
-    pad = premi(false);
-    p.aggiorna(0.016, v);
-    expect(p.fonte).toBe('gamepad');
-    expect(azioni).toEqual(['hovering']);
-    expect(v.comandi.su).toBeCloseTo(1);
-    expect(v.comandi.avanti).toBeCloseTo(1);
-    Object.defineProperty(navigator, 'getGamepads', { value: () => [], configurable: true });
   });
 });
 

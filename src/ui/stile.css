@@ -109,7 +109,8 @@ a { color: inherit; }
 }
 .pagina > header { display: flex; align-items: center; gap: 18px; margin-bottom: 14px; }
 .pagina > header p { color: var(--tenue); }
-.pagina > header .tasto { margin-left: auto; }
+.pagina > header > .tasto { margin-left: auto; }
+.pagina > header > .tasto ~ .tasto { margin-left: 0; }
 .pagina footer { margin-top: 8px; font-size: 14px; color: var(--tenue); }
 .nota { margin-top: 10px; font-size: 15px; color: var(--tenue); }
 
@@ -176,7 +177,7 @@ a { color: inherit; }
 /* --- menu: angolo in alto e decollo --- */
 [hidden] { display: none !important; }
 .alto { position: absolute; top: max(24px, env(safe-area-inset-top)); right: var(--margine); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; max-width: 560px; }
-.altre { display: flex; flex-basis: 100%; justify-content: flex-end; gap: 10px; }
+.altre { display: flex; flex-wrap: wrap; flex-basis: 100%; justify-content: flex-end; gap: 10px; }
 .vola { min-height: 68px; padding: 0 30px; font-size: 20px; }
 .barra { align-items: flex-end; }
 .in-volo .interfaccia, .in-volo .nuova-versione { display: none; }
@@ -186,7 +187,7 @@ a { color: inherit; }
 .volo { position: fixed; inset: 0; overflow: hidden; --opacita: 1; }
 .tocco { position: absolute; inset: 0; touch-action: none; }
 
-.leva { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: calc(0.62 * var(--opacita)); transition: opacity 160ms; pointer-events: none; --lato: calc(192px * var(--grandezza)); }
+.leva { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: calc(0.62 * var(--opacita)); transition: opacity 160ms, visibility 0s; pointer-events: none; --lato: calc(192px * var(--grandezza)); }
 .leva.presa { opacity: calc(1 * var(--opacita)); }
 .leva::before {
   content: '';
@@ -229,7 +230,6 @@ a { color: inherit; }
 }
 .sinistra .pomello { border-radius: calc(22px * var(--grandezza)); }
 .presa .pomello { background: var(--segnale); }
-.senza-leve .leva, .senza-leve .volo .hovering { display: none; }
 
 .volo .tasto { background: rgb(18 24 29 / 0.62); border-color: rgb(255 255 255 / 0.5); touch-action: none; }
 .volo .tasto.premuto { transform: scale(0.94); }
@@ -312,7 +312,7 @@ a { color: inherit; }
 .messaggio[data-tono='attenzione'] { background: var(--segnale); color: #1c1503; }
 .messaggio[data-tono='grave'] { background: #b3271a; }
 
-.in-foto .volo > :not(.tocco), .in-foto .leva { display: none; }
+.in-foto .volo > :not(.tocco), .in-foto .leva, .foto-nuda :is(.scatto, .legenda) { display: none; }
 .ferma .volo > :not(.tocco, .strumenti), .ferma .leva { display: none; }
 .scatto { position: fixed; left: 0; right: 0; bottom: calc(var(--fondo) + 10px); display: flex; justify-content: center; align-items: center; gap: 12px; pointer-events: none; }
 .scatto .tasto { pointer-events: auto; }
@@ -361,7 +361,6 @@ a { color: inherit; }
 /* tenendo premuto Sgancia il pulsante si riempie: a pieno, il carico cade */
 .gancio i { position: absolute; inset: 0; background: #b3271a; transform: scaleX(var(--tenuto, 0)); transform-origin: 0 50%; }
 .gancio span { position: relative; }
-.senza-leve .gruppo-gancio { display: none; }
 .sposta-comandi .volo > .gruppo-gancio { display: block; }
 .maniglia.gancio { width: 184px; height: 160px; border-radius: 30px; margin-top: -39px; }
 
@@ -386,3 +385,133 @@ a { color: inherit; }
 .riquadro .spegni { right: 0; top: 0; width: 58px; height: 58px; display: grid; place-items: center; filter: drop-shadow(0 0 3px rgb(0 0 0 / 0.9)); }
 .riquadro .croce { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; translate: -50% -50%; border: 2px solid rgb(255 255 255 / 0.9); border-radius: 50%; box-shadow: 0 0 3px rgb(0 0 0 / 0.6), inset 0 0 3px rgb(0 0 0 / 0.6); pointer-events: none; }
 .riquadro b { position: absolute; left: 10px; bottom: 7px; font-size: 18px; color: #fff; text-shadow: 0 0 3px rgb(0 0 0 / 0.9), 0 0 6px rgb(0 0 0 / 0.7); pointer-events: none; }
+
+/* --- icone dei tasti: disco scuro con bordo bianco, leggibili anche sulla sabbia chiara --- */
+.glifo { display: inline-block; vertical-align: -0.36em; height: 1.55em; }
+.glifo svg { display: block; height: 100%; width: auto; overflow: visible; }
+.glifo text, .disegno-controller text { font-family: -apple-system, system-ui, sans-serif; font-weight: 750; text-anchor: middle; }
+.fondo-glifo { fill: #12181d; stroke: #fff; stroke-width: 2.4; }
+
+/* --- controller in uso: i comandi a schermo svaniscono, un tocco li riporta --- */
+.volo :is(.hovering, .gruppo-gancio, .angolo), .scatto { transition: opacity 300ms, visibility 0s; }
+.senza-leve .volo :is(.leva, .hovering, .gruppo-gancio),
+.con-controller .volo .angolo, .con-controller .scatto { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 300ms, visibility 0s 300ms; }
+.con-controller .volo .gruppo-gancio .tasto { pointer-events: none; }
+.con-controller .riquadro .spegni, .con-controller .fine-faro { visibility: hidden; }
+.con-controller { cursor: none; }
+
+/* voce scelta nei menu: bordo luminoso e un filo più grande */
+.scelto { outline: 3px solid #fff; outline-offset: 3px; box-shadow: 0 0 0 7px rgb(255 181 46 / 0.55), 0 0 24px rgb(255 181 46 / 0.75); transform: scale(1.04); position: relative; z-index: 1; scroll-margin: 90px 0 110px; }
+.tasto.scelto:focus-visible { outline: 3px solid #fff; }
+.scelta .tasto.scelto { border-radius: 12px; }
+input.scelto { border-radius: 14px; transform: none; }
+a.scelto { border-radius: 6px; }
+.maniglia.scelto { position: absolute; border-style: solid; background: rgb(255 181 46 / 0.16); }
+
+.legenda { position: fixed; z-index: 4; right: var(--margine); bottom: calc(var(--fondo) - 12px); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 20px; padding: 7px 14px; border-radius: 12px; background: rgb(18 24 29 / 0.78); font-size: 15px; font-weight: 600; pointer-events: none; }
+.legenda span { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+.legenda .glifo { height: 26px; }
+.legenda[data-dove='vetrina'] { padding: 3px 12px; bottom: calc(var(--fondo) - 14px); }
+.legenda[data-dove='foto'] { right: 50%; translate: 50% 0; width: max-content; max-width: calc(100vw - 40px); justify-content: center; bottom: calc(var(--fondo) + 4px); }
+.con-controller .pagina { padding-bottom: calc(var(--fondo) + 56px); }
+.invito-controller { position: absolute; right: var(--margine); bottom: calc(var(--fondo) - 6px); font-size: 14px; color: #fff; text-shadow: 0 0 4px rgb(0 0 0 / 0.9), 0 1px 2px rgb(0 0 0 / 0.8); }
+.controller-visto .invito-controller { display: none; }
+
+.avviso { position: fixed; z-index: 11; left: 50%; bottom: calc(var(--fondo) + 64px); translate: -50% 0; width: max-content; max-width: min(620px, calc(100vw - 80px)); padding: 13px 22px; border-radius: 14px; background: var(--chiaro); color: var(--notte); font-size: 18px; font-weight: 600; text-align: center; text-wrap: balance; pointer-events: none; box-shadow: 0 6px 24px rgb(0 0 0 / 0.4); }
+
+/* --- segnali in volo --- */
+.lampo { position: absolute; inset: 0; opacity: 0; pointer-events: none; --l: 255 181 46; box-shadow: inset 0 0 0 5px rgb(var(--l) / 0.95), inset 0 0 90px 10px rgb(var(--l) / 0.6); }
+.lampo[data-tono='bene'] { --l: 134 224 90; }
+.lampo[data-tono='grave'] { --l: 255 75 51; }
+
+.cerchio { position: absolute; left: 50%; top: 66%; translate: -50% -50%; display: grid; justify-items: center; gap: 8px; pointer-events: none; }
+.cerchio > svg { width: 104px; height: 104px; }
+.cerchio .pista { fill: rgb(18 24 29 / 0.72); stroke: rgb(255 255 255 / 0.4); stroke-width: 6; }
+.cerchio .arco { fill: none; stroke: var(--segnale); stroke-width: 7; }
+.cerchio > span { position: absolute; top: 52px; translate: 0 -50%; }
+.cerchio .glifo { height: 46px; vertical-align: top; }
+.cerchio > b { padding: 6px 16px; border-radius: 12px; background: rgb(18 24 29 / 0.82); font-size: 18px; white-space: nowrap; }
+
+.stati { position: absolute; left: 50%; bottom: calc(var(--fondo) + 84px); translate: -50% 0; display: flex; gap: 10px; pointer-events: none; }
+.stati span:not(.glifo) { display: flex; align-items: center; gap: 8px; padding: 7px 16px; border-radius: 12px; background: rgb(18 24 29 / 0.78); font-size: 17px; font-weight: 650; white-space: nowrap; }
+.stati .acceso { box-shadow: inset 0 0 0 2px var(--segnale); }
+.stati .glifo { height: 28px; }
+
+.collettivo-hud { position: absolute; left: max(34px, env(safe-area-inset-left)); bottom: calc(var(--fondo) + 24px); display: flex; align-items: flex-end; gap: 14px; pointer-events: none; text-shadow: 0 0 2px rgb(0 0 0 / 0.8), 0 0 7px rgb(0 0 0 / 0.6); }
+.collettivo-hud .guida { position: relative; width: 16px; height: 190px; border: 2px solid #fff; border-radius: 8px; background: rgb(18 24 29 / 0.45); }
+.collettivo-hud .guida i { position: absolute; left: -13px; width: 38px; height: 16px; margin-bottom: -8px; border-radius: 5px; background: var(--segnale); box-shadow: 0 0 0 1.5px rgb(18 24 29 / 0.8); }
+.collettivo-hud b { display: block; font-size: 30px; line-height: 1.1; }
+.collettivo-hud span { font-size: 15px; font-weight: 600; }
+
+.fine-faro { position: absolute; left: 50%; bottom: calc(var(--fondo) + 90px); translate: -50% 0; }
+.volo .fine-faro.tasto { background: var(--segnale); border-color: var(--segnale); color: #1c1503; padding: 0 36px; }
+
+.etichetta em { display: none; margin-top: 6px; font-style: normal; font-size: 17px; }
+.con-controller .etichetta em { display: block; }
+.con-controller .etichetta[data-tono='grave'] em { display: none; }
+
+/* --- ruota delle azioni --- */
+.ruota-azioni { position: absolute; inset: 0; background: rgb(18 24 29 / 0.55); --rx: min(390px, 36vw); --ry: min(280px, 36vh); pointer-events: none; }
+.spicchio { position: absolute; translate: -50% -50%; width: 196px; min-height: 58px; display: grid; place-content: center; padding: 8px 12px; border: 1.5px solid rgb(255 255 255 / 0.55); border-radius: 16px; background: rgb(18 24 29 / 0.9); font-size: 17px; font-weight: 650; line-height: 1.2; text-align: center; }
+.spicchio[aria-disabled='true'] { border-color: rgb(255 255 255 / 0.18); background: rgb(18 24 29 / 0.72); color: #8b959b; }
+.spicchio.scelto { position: absolute; background: var(--segnale); border-color: var(--segnale); color: #1c1503; }
+.spicchio.scelto[aria-disabled='true'] { background: #57626a; border-color: #57626a; color: #fff; box-shadow: 0 0 0 5px rgb(255 255 255 / 0.25); }
+.mozzo { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 330px; height: 172px; display: grid; align-content: center; justify-items: center; gap: 6px; padding: 0 22px; border-radius: 86px; background: rgb(18 24 29 / 0.92); text-align: center; }
+.mozzo b { font-size: 22px; line-height: 1.2; }
+.mozzo > span { font-size: 16px; color: var(--tenue); text-wrap: balance; }
+.mozzo > span.no { color: var(--segnale); }
+.mozzo .lancetta { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.mozzo .lancetta::before { content: ''; position: absolute; left: -9px; top: -104px; border: 9px solid transparent; border-bottom: 13px solid var(--segnale); border-top: 0; }
+
+/* --- controller scollegato, domande a tutto schermo --- */
+.scollegato, .cattura { position: fixed; inset: 0; z-index: 6; display: grid; place-content: center; background: rgb(18 24 29 / 0.66); }
+.scollegato > div, .cattura > div { width: min(560px, calc(100vw - 80px)); display: grid; justify-items: center; gap: 20px; padding: 32px; border-radius: 22px; background: var(--notte); text-align: center; }
+.scollegato p { font-size: 24px; font-weight: 650; line-height: 1.35; text-wrap: balance; }
+.cattura h1 { line-height: 1.35; text-wrap: balance; }
+.cattura .nota { margin: 0; }
+.cattura progress { width: 100%; height: 8px; accent-color: var(--segnale); }
+.cattura div div { display: flex; gap: 14px; }
+
+/* --- disegno del controller e sue pagine --- */
+.pagina > header .scelta { margin-right: 0; }
+.con-disegno { margin: 6px auto 10px; max-width: 1140px; }
+.disegno-controller { display: block; width: 100%; height: auto; }
+.scocca { fill: #26313a; stroke: #5d6b75; stroke-width: 2; }
+.pozzetto { fill: #1a2229; stroke: #5d6b75; stroke-width: 1.5; }
+.spento { fill: #1a2229; }
+.tasto-c { fill: color-mix(in srgb, #ffb52e calc(var(--premuto, 0) * 100%), #3b4954); stroke: #c9d2d7; stroke-width: 1.6; }
+.tasto-c.centro { stroke: none; }
+.tratto { fill: none; stroke: #7f8d96; stroke-width: 1.4; }
+.disegno-controller .fa { font-size: 17px; font-weight: 650; fill: var(--chiaro); }
+.disegno-controller .tieni { font-size: 14.5px; font-weight: 500; fill: var(--segnale); }
+.disegno-controller .a-sinistra .fa { text-anchor: end; }
+.disegno-controller .a-destra .fa { text-anchor: start; }
+.collegamento b { color: var(--segnale); }
+
+.prova-controller .con-disegno { max-width: 430px; }
+.azione-viva { margin-top: 6px; font-size: 20px; }
+.azione-viva b { color: var(--segnale); }
+.adesso { min-height: 3em; color: var(--tenue); }
+.uscita { position: relative; margin-top: 14px; padding: 12px 16px; border: 1px solid var(--riga); border-radius: 12px; overflow: hidden; }
+.uscita i { position: absolute; inset: auto 0 0; height: 5px; background: var(--segnale); transform: scaleX(0); transform-origin: 0 50%; }
+.prova-controller h2 { margin-top: 12px; }
+.prova-controller h2:first-child { margin-top: 0; }
+.chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 6px; }
+.chip { display: flex; justify-content: space-between; padding: 7px 10px; border-radius: 9px; background: rgb(255 255 255 / 0.07); font-size: 15px; }
+.chip i { font-style: normal; }
+.chip[data-giu='true'] { background: var(--segnale); color: #1c1503; }
+
+.azioni-tasti { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 10px; margin: 14px 0; }
+.azione-tasto { display: flex; justify-content: space-between; align-items: center; gap: 14px; text-align: left; }
+.azione-tasto small { display: block; font-weight: 500; font-size: 14px; color: var(--tenue); }
+.azione-tasto small:empty { display: none; }
+.azione-tasto .glifo { height: 34px; }
+
+.griglia-foto { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 24px; margin-top: 10px; }
+.griglia-foto figure { margin: 0; }
+.griglia-foto img { display: block; width: 100%; aspect-ratio: 59 / 41; object-fit: cover; background: #26313a; }
+.griglia-foto figcaption { margin: 8px 0; font-size: 15px; color: var(--tenue); }
+.griglia-foto figure div { display: flex; gap: 10px; }
+.otturatore { position: fixed; inset: 0; z-index: 9; background: #fff; pointer-events: none; animation: otturatore 380ms ease-out forwards; }
+@keyframes otturatore { from { opacity: 0.85; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .otturatore { opacity: 0.25; } }

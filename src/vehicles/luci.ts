@@ -30,6 +30,7 @@ export class Luci {
   private readonly perno: THREE.Object3D | null;
   private tempo = 0;
   private alza = 0;
+  private giro = 0;
 
   constructor(modello: THREE.Object3D, private readonly stato: Stato) {
     const c = CONFIG.luci;
@@ -65,6 +66,8 @@ export class Luci {
       }
     }
     this.perno = modello.getObjectByName('faro') ?? null;
+    // prima gira ai lati, poi si alza: così l'orizzonte del fascio resta dritto
+    this.perno?.rotation.reorder('YXZ');
   }
 
   get presenti(): boolean {
@@ -106,11 +109,16 @@ export class Luci {
     }
     if (this.perno) {
       // spento sta chiuso contro la pancia; acceso guarda il suolo, e in velocità più avanti
-      const meta = s.faro ? -(c.faro.inclinazione - c.faro.alzaInVolo * volo) : 78;
+      const meta = s.faro ? s.mira.alto - (c.faro.inclinazione - c.faro.alzaInVolo * volo) : 78;
+      const lato = s.faro ? -s.mira.giro : 0;
       // arrivato a posto non si tocca più: nella vetrina lo può muovere chi guarda le parti
-      if (Math.abs(meta - this.alza) > 0.05) {
-        this.alza += (meta - this.alza) * (1 - Math.exp(-dt / 0.45));
+      if (Math.abs(meta - this.alza) + Math.abs(lato - this.giro) > 0.05) {
+        // esce e rientra piano, ma quando lo si orienta segue subito la mano
+        const k = 1 - Math.exp(-dt / (s.faro && Math.abs(meta - this.alza) < 12 ? 0.12 : 0.45));
+        this.alza += (meta - this.alza) * k;
+        this.giro += (lato - this.giro) * k;
         this.perno.rotation.x = THREE.MathUtils.degToRad(this.alza);
+        this.perno.rotation.y = THREE.MathUtils.degToRad(this.giro);
       }
     }
     if (this.faro) this.faro.intensity = s.faro ? c.faro.forza : 0;

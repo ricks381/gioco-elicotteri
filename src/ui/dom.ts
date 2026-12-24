@@ -13,6 +13,13 @@ export function tasto(testo: string, classe: string, tocco: () => void): HTMLBut
   return b;
 }
 
+/** Pulsante che chiude una schermata: con il controller lo fa anche B. */
+export function tastoChiudi(tocco: () => void, testo = 'Chiudi'): HTMLButtonElement {
+  const b = tasto(testo, 'primario', tocco);
+  b.dataset.indietro = '';
+  return b;
+}
+
 export function tabella(righe: [string, string][]): HTMLElement {
   return el('dl', 'tabella', ...righe.map(([k, v]) => el('div', '', el('dt', '', k), el('dd', '', v))));
 }

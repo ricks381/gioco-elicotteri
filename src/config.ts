@@ -196,23 +196,68 @@ export const CONFIG = {
       caccia: [62, -24, 236],
     },
   },
-  /** Leve a schermo, tastiera e gamepad. */
+  /** Leve a schermo e tastiera. */
   comandi: {
     /** Parte centrale della leva che non fa nulla (0,04 = 4% della corsa). */
     zonaMorta: 0.04,
     zonaMortaRotazione: 0.12,
-    zonaMortaGamepad: 0.1,
     /** Quanto il centro della leva è più fine dei bordi: 0 = lineare, 1 = tutto cubico. */
     progressiva: 0.6,
     /** Corsa delle leve in punti, e corsa verticale della leva sinistra nella modalità realistica. */
     corsa: 70,
     corsaCollettivo: 105,
-    /** Con tastiera e gamepad, in realistica: quanto cambia il collettivo al secondo a fondo corsa. */
+    /** Con tastiera e controller, in realistica: quanto cambia il collettivo al secondo a fondo corsa. */
     collettivoAlSecondo: 0.45,
     /** Zona in cui la leva risponde al pollice, in punti attorno al suo posto: verso il centro dello schermo e verso l'alto. */
     zona: { dentro: 215, su: 175 },
     /** Posto delle leve, in frazioni dello schermo (la destra è allo specchio). */
     posto: { x: 0.125, y: 0.77 },
+    /** Comandi fini: quanto resta di ogni comando (0,4 = 40%). */
+    fini: 0.4,
+    /** Con l'hovering acceso la velocità richiesta non supera questi m/s. */
+    hoveringMassimo: 4.5,
+  },
+
+  /** Controller Xbox (e simili). Ciò che si può cambiare anche dal menu parte da qui. */
+  controller: {
+    /** Parte centrale delle levette e inizio corsa dei grilletti che non fanno nulla, e punto da cui il comando è già pieno. */
+    mortaLevette: 0.1,
+    mortaGrilletti: 0.03,
+    fineCorsa: 0.97,
+    /** Schema Simulatore: chi sale non deve ruotare per sbaglio, quindi i due assi della levetta sinistra hanno un corridoio a testa. */
+    corridoio: 0.12,
+    /** LB e RB sono tasti: secondi perché la rotazione cresca del tutto, e perché torni a zero. */
+    rotazioneSale: 0.25,
+    rotazioneCala: 0.15,
+    /** Lo stesso per sali e scendi, se si mettono su un tasto che non è un grilletto. */
+    salitaTasto: 0.25,
+    /** Tocco breve: si rilascia entro questi secondi. Il cerchio che si riempie compare poco dopo aver premuto. */
+    breve: 0.35,
+    cerchio: 0.2,
+    /** Secondi di "tieni premuto" per ogni azione. */
+    tempi: { emergenza: 0.8, cambia: 1, motore: 1, pieghe: 1, faro: 0.6, ruota: 0.35, zoom: 0.35 } as Partial<Record<string, number>>,
+    /** Spegnere i motori in volo (solo in Realistica) chiede più tempo. */
+    motoreInVolo: 2,
+    /** Corda con la croce: parte a questa frazione della velocità, e dopo tot secondi accelera fino al massimo. */
+    corda: { lenta: 0.35, dopo: 0.5, accelera: 0.4 },
+    /** Ruota delle azioni: velocità del gioco finché è aperta, e quanto va spinta la levetta per scegliere. */
+    ruota: { rallenta: 0.2, soglia: 0.5 },
+    /** Telecamera con la levetta: giro e altezza in radianti al secondo, zoom (più alto = più rapido). */
+    telecamera: { giro: 2.1, alto: 1.2, zoom: 1.3 },
+    /** Faro orientato con la levetta: gradi al secondo. */
+    faro: 42,
+    /** Modalità foto: metri al secondo di lato e in verticale, gradi al secondo di inclinazione, zoom. */
+    foto: { muovi: 9, sale: 5, inclina: 30, zoom: 0.8 },
+    /** Menu: spinta della levetta che sposta la selezione, attesa prima di ripetere, intervallo tra una voce e l'altra (secondi), scorrimento (punti al secondo). */
+    menu: { soglia: 0.55, attesa: 0.4, ripeti: 0.11, scorre: 1100 },
+    /** Vetrina: radianti al secondo e zoom. */
+    vetrina: { giro: 1.7, alto: 1, zoom: 1.1 },
+    /** Spinta della levetta che vale come "sto usando il controller". */
+    uso: 0.3,
+    /** Dopo questi secondi di pausa lo schermo può di nuovo spegnersi da solo. */
+    pausaLunga: 120,
+    /** Scosse leggere al posto della vibrazione, da 0 a 1. */
+    scosse: { aggancio: 0.07, tesa: 0.12, sovraccarico: 0.1 },
   },
 
   incidente: {
@@ -304,6 +349,8 @@ export const CONFIG = {
     lampo: 0.11,
     /** Faro di atterraggio: forza, apertura in gradi, portata in metri, inclinazione verso il basso in gradi. */
     faro: { forza: 14_000, apertura: 15, portata: 420, inclinazione: 24, alzaInVolo: 14 },
+    /** Di quanti gradi il pilota può girarlo: ai lati, verso l'alto e verso il basso. */
+    mira: { lati: 70, su: 22, giu: 55 },
     /** Luminosità degli strumenti dell'abitacolo. */
     strumenti: 1.6,
     /** Luci del vano di carico del Chinook: quanto illuminano pareti e pavimento, e quanto si vedono accese le plafoniere. */

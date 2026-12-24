@@ -15,7 +15,10 @@ describe("parametri nell'indirizzo", () => {
     expect(p).toMatchObject({ heli: null, pos: null, alt: null, ora: 17.5, hdg: 0, corda: null });
   });
   it('riconosce diagnosi, prova e webgl', () => {
-    expect(leggiParametri('?diagnosi=1&prova=1&webgl=1')).toMatchObject({ diagnosi: true, prova: true, webgl: true });
+    expect(leggiParametri('?diagnosi=1&prova=1&webgl=1')).toMatchObject({ diagnosi: true, prova: true, webgl: true, controller: false });
+  });
+  it('riconosce la prova del controller', () => {
+    expect(leggiParametri('?controller=1').controller).toBe(true);
   });
 });
 

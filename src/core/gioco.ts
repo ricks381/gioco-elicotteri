@@ -53,6 +53,10 @@ export class Gioco {
   /** Il volo in corso, se c'è. */
   sessione: Sessione | null = null;
   readonly impostazioni = caricaImpostazioni();
+  /** Legge dita, tastiera e controller: il primo lavoro di ogni fotogramma, anche nei menu e in pausa. */
+  leggiIngressi: ((dt: number) => void) | null = null;
+  /** Velocità del tempo di gioco: 1 = normale, meno finché è aperta la ruota delle azioni. */
+  rallenta = 1;
   /** Scrive i comandi del pilota prima di ogni fotogramma, e si aggiorna subito dopo il disegno. */
   leggiComandi: ((dt: number) => void) | null = null;
   dopoIlDisegno: ((dt: number) => void) | null = null;
@@ -186,6 +190,7 @@ export class Gioco {
     this.motore.spostaCentro(0);
     s.inizia(id, dove);
     this.congelato = false;
+    this.rallenta = 1;
     this.sessione = s;
     return s;
   }
@@ -196,6 +201,7 @@ export class Gioco {
     if (!s) return;
     this.sessione = null;
     this.congelato = false;
+    this.rallenta = 1;
     s.finisci();
     this.alPosto();
     const { camera } = this.motore;
@@ -241,6 +247,20 @@ export class Gioco {
     this.controlli.target.copy(bersaglio);
     this.motore.camera.lookAt(bersaglio);
     this.controlli.update();
+  }
+
+  /** Vetrina: gira attorno all'elicottero di tanti radianti, a destra e in su, e si avvicina (positivo) o si allontana. */
+  orbita(destra: number, su: number, avvicina: number): void {
+    if (this.sessione || (destra === 0 && su === 0 && avvicina === 0)) return;
+    this.gira = false;
+    this.passaggio = null;
+    const { camera } = this.motore;
+    const { target, minDistance, maxDistance, maxPolarAngle } = this.controlli;
+    const s = new THREE.Spherical().setFromVector3(camera.position.clone().sub(target));
+    s.theta += destra;
+    s.phi = THREE.MathUtils.clamp(s.phi + su, 0.15, maxPolarAngle);
+    s.radius = THREE.MathUtils.clamp(s.radius * Math.exp(-avvicina), minDistance, maxDistance);
+    camera.position.setFromSpherical(s).add(target);
   }
 
   giraDaSola(attiva: boolean): void {
@@ -387,8 +407,9 @@ export class Gioco {
   /** Un fotogramma intero: comandi, fisica, disegno, interfaccia. Senza disegno serve solo agli script di prova. */
   avanza(ms: number, disegna = true): void {
     const dt = Math.min(ms / 1000, 0.25);
-    this.leggiComandi?.(dt);
-    if (!this.congelato) this.ciclo.avanza(ms / 1000);
+    this.leggiIngressi?.(dt);
+    this.leggiComandi?.(dt * this.rallenta);
+    if (!this.congelato) this.ciclo.avanza((ms / 1000) * this.rallenta);
     this.primaDiDisegnare?.(ms / 1000);
     if (disegna) this.disegna();
     else this.applica();

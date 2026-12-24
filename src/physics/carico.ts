@@ -8,6 +8,9 @@ import { APPESI, SOLLEVABILI, type MondoFisico } from './mondo';
 import { GRAVITA, gradino, limita, rumore1 } from './numeri';
 import type { Volo } from './volo';
 
+/** Da quanti metri sopra la superficie si lascia andare un oggetto quando lo si posa. */
+export const SOPRA = 0.02;
+
 /** Qualunque cosa si possa appendere al gancio: un oggetto oppure l'altro elicottero. */
 export interface Agganciabile {
   readonly nome: string;
@@ -120,7 +123,7 @@ export class Carico implements Agganciabile {
   /** Lo posa in un punto, sopra il terreno o a una quota data. `rotazione` = prua in gradi oppure assetto completo. */
   metti(p: { x: number; z: number }, quota?: number, rotazione: number | Quaternion = 0): void {
     const q = typeof rotazione === 'number' ? new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), (-rotazione * Math.PI) / 180) : rotazione;
-    this.corpo.setTranslation({ x: p.x, y: quota ?? this.mondo.sotto(p.x, 2000, p.z, this.corpo).quota + 0.02, z: p.z }, true);
+    this.corpo.setTranslation({ x: p.x, y: quota ?? this.mondo.appoggio(p.x, p.z, this.corpo).quota + SOPRA, z: p.z }, true);
     this.corpo.setRotation(q, true);
     this.corpo.setLinvel({ x: 0, y: 0, z: 0 }, true);
     this.corpo.setAngvel({ x: 0, y: 0, z: 0 }, true);

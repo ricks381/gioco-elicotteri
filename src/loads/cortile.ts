@@ -98,6 +98,11 @@ export class Cortile {
     this.salva();
   }
 
+  /** Abbastanza vicino, all'ultimo fotogramma, da distinguere le sue cinghie. */
+  siVedonoCinghie(p: Pezzo): boolean {
+    return this.conCinghie.has(p);
+  }
+
   /** Da chiamare a ogni fotogramma, con la telecamera già al suo posto. */
   aggiorna(camera: THREE.PerspectiveCamera): void {
     const zoom = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / Math.tan(THREE.MathUtils.degToRad(CONFIG.disegno.campoVisivo / 2));

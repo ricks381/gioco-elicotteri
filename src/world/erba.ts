@@ -146,7 +146,8 @@ export class Erba {
       const sguardo = cameraPosition.sub(posto.xyz).toVar();
       const diTaglio = smoothstep(0.6, 0.85, sguardo.y.div(sguardo.length())).mul(smoothstep(3, 9, sguardo.length())).oneMinus().toVar();
       alto.mulAssign(diTaglio);
-      const largo = modo.y.mul(diTaglio);
+      // un ciuffo senza altezza non deve avere nemmeno larghezza: resterebbe steso piatto, come una stella
+      const largo = modo.y.mul(diTaglio).mul(alto.greaterThan(0.005).toFloat());
       const q = vec3(p.x.mul(c).add(p.z.mul(s)).mul(largo), p.y.mul(alto), p.z.mul(c).sub(p.x.mul(s)).mul(largo)).toVar();
       const onda = this.tempo.mul(2.1).add(posto.x.mul(0.35)).add(posto.z.mul(0.22)).sin().mul(0.5).add(this.tempo.mul(5.3).add(posto.x.mul(1.9)).sin().mul(0.18)).add(0.6);
       q.addAssign(vec3(this.vento.x, 0, this.vento.z).mul(onda.mul(p.y).mul(alto).mul(0.035)));
@@ -178,6 +179,8 @@ export class Erba {
   private cresce(x: number, z: number, caso: number, altro: number): [number, number] {
     const { suolo, pavimenti } = this;
     if (suolo.materiale(x, z) !== 'erba' || suolo.strada(x, z) < 6.5) return [0, 0];
+    // sul fondo del mare e sulla battigia non cresce
+    if (this.rilievo.altezza(x, z) < 0.6) return [0, 0];
     const campo = suolo.campo(x, z);
     if (campo === 'arato') return [0, 0];
     if (pavimenti.coperto(x, z)) return [0, 0];

@@ -79,6 +79,11 @@ export class MondoFisico {
     return acqua !== null && acqua > solido.quota ? { quota: acqua, normale: new Vector3(0, 1, 0), acqua: true } : solido;
   }
 
+  /** Dove si posa ciò che si mette in un punto della mappa: piazzale, molo o strada se ce n'è uno appena sopra il terreno, altrimenti terreno o acqua. */
+  appoggio(x: number, z: number, escludi?: RAPIER.RigidBody): Appoggio {
+    return this.sotto(x, this.rilievo.altezza(x, z) + 4, z, escludi);
+  }
+
   /** Superficie solida sotto un punto: terreno, oppure piazzola o tetto se ce n'è uno in mezzo. */
   solido(x: number, y: number, z: number, escludi?: RAPIER.RigidBody): Appoggio {
     const quota = this.rilievo.altezza(x, z);

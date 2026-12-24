@@ -224,7 +224,7 @@ export class Volo {
   riparti(p: Partenza): void {
     const alto = p.altezza ?? 0;
     const prua = (p.prua ?? 0) * RAD;
-    const quota = this.mondo.sotto(p.x, 2000, p.z, this.corpo).quota;
+    const quota = this.mondo.appoggio(p.x, p.z, this.corpo).quota;
     const inclina = alto > 0 ? this.alberoMedio(0) : 0;
     this.corpo.setTranslation({ x: p.x, y: quota - this.dati.suolo + alto, z: p.z }, true);
     this.corpo.setRotation(new Quaternion().setFromEuler(new Euler(inclina, -prua, 0, 'YXZ')), true);

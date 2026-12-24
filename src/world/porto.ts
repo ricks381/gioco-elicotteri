@@ -202,9 +202,24 @@ export function porto(luci: Luce[], rilievo: Rilievo): { muri: Cantiere; terra: 
   c.in({ x: -452, y: 2.52, z: 905, giro: 0.1 }, () => (camion(c, pasta('vernice', '#c9ccce'), pasta('vernice', '#34597d')), c.urto(2.5, 3.4, 8.4)), true);
   c.in({ x: -447, y: 2.52, z: 925, giro: 0.1 }, () => (furgone(c, AUTO[4]!), c.urto(2, 2.4, 5.3)), true);
   c.in({ x: -495, y: PIANO, z: 868, giro: 1.4 }, () => (trattorino(c, P.arancio), c.urto(1.6, 1.9, 3.2)), true);
+  // roba da pescatori sulla banchina: rotoli di cima e pile di cassette del pesce
   for (let i = 0; i < 12; i++) c.in({ x: FILO + 5 + caso() * 5, y: PIANO, z: 950 + caso() * 110, giro: caso() * 3 }, () => {
-    if (caso() < 0.5) c.scatola(1.2, 0.5, 0.8, pasta('vernice', '#3a6c8c'));
-    else c.tornito([[0.8, 0], [0.85, 0.3], [0.5, 0.6], [0.01, 0.7]], pasta('vernice', caso() < 0.5 ? '#2c6b6a' : '#8c5a2a'), 9);
+    if (caso() < 0.5) {
+      const tinta = pasta('intonaco', caso() < 0.5 ? '#3f6f8c' : '#b9b3a2');
+      const [pile, alte] = [1 + Math.floor(caso() * 3), 2 + Math.floor(caso() * 4)];
+      for (let p = 0; p < pile; p++) for (let k = 0; k < Math.max(1, alte - p); k++) {
+        const d = { x: p * 0.52 + (caso() - 0.5) * 0.04, z: (caso() - 0.5) * 0.06 };
+        c.scatola(0.44, 0.17, 0.76, tinta, { ...d, y: k * 0.2 });
+        c.scatola(0.48, 0.03, 0.8, tinta, { ...d, y: k * 0.2 + 0.17 });
+      }
+    } else {
+      // giri di cima uno sull'altro, con il buco in mezzo
+      const giri = 3 + Math.floor(caso() * 3);
+      const r = 0.42 + caso() * 0.16;
+      const fuori = Array.from({ length: giri }, (_, k) => [[r, k * 0.1], [r + 0.05, k * 0.1 + 0.05]] as const).flat();
+      const cima = giri * 0.1;
+      c.tornito([...fuori, [r, cima], [r * 0.72, cima + 0.03], [r * 0.5, cima], [r * 0.48, 0.02], [0.01, 0.02]], pasta('intonaco', caso() < 0.6 ? '#a08c62' : '#6f7265'), 14);
+    }
   });
   return { muri: c, terra };
 }

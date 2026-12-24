@@ -22,6 +22,8 @@ interface Tirante {
  * quando il gancio prende l'anello si alzano e si tendono. Tutto si calcola visto dall'oggetto, contro le sue scatole.
  */
 export class Imbraco {
+  /** Come si posano le cinghie di ogni tipo di oggetto: si calcola una volta sola, gli altri dello stesso tipo la copiano. */
+  private static readonly posate = new WeakMap<object, { tiranti: { lunga: number; tesa: Float64Array; x: Float64Array }[]; anello: Vector3 }>();
   readonly tiranti: Tirante[];
   /** Anello in cui si riuniscono, visto dall'oggetto: passo precedente e attuale. */
   anelloPrima = new Vector3();
@@ -34,6 +36,12 @@ export class Imbraco {
 
   constructor(private readonly dati: Pick<DatiCarico, 'scafo' | 'punti' | 'apice'>) {
     this.basso = RAGGIO;
+    const gia = Imbraco.posate.get(dati);
+    if (gia) {
+      this.tiranti = gia.tiranti.map((t, i) => ({ punto: new Vector3(...dati.punti[i]!), lunga: t.lunga, tesa: t.tesa, x: t.x.slice(), prima: t.x.slice(), v: new Float64Array(NODI * 3) }));
+      this.riposa(gia.anello);
+      return;
+    }
     const apice = new Vector3(0, dati.apice, 0);
     this.tiranti = dati.punti.map((p) => {
       const punto = new Vector3(...p);
@@ -50,12 +58,31 @@ export class Imbraco {
       t.tesa.set(t.x);
       return t;
     });
-    this.anello.copy(apice);
-    this.posa();
+    this.cala();
+    Imbraco.posate.set(dati, { tiranti: this.tiranti.map((t) => ({ lunga: t.lunga, tesa: t.tesa, x: t.x.slice() })), anello: this.anello.clone() });
   }
 
-  /** Le lascia cadere e le ferma: è come si trova l'oggetto all'inizio. */
+  private riposa(anello: Vector3): void {
+    this.anello.copy(anello);
+    this.anelloPrima.copy(anello);
+    this.va.set(0, 0, 0);
+    this.quieto = 0;
+    this.fermo = true;
+  }
+
+  /** Le rimette posate e ferme: è come si trova l'oggetto all'inizio. */
   posa(): void {
+    const { tiranti, anello } = Imbraco.posate.get(this.dati)!;
+    this.tiranti.forEach((t, i) => {
+      t.x.set(tiranti[i]!.x);
+      t.prima.set(t.x);
+      t.v.fill(0);
+    });
+    this.riposa(anello);
+  }
+
+  /** Le lascia cadere finché si fermano. */
+  private cala(): void {
     const giu = new Vector3(0, -1, 0);
     this.anello.set(0.05, this.cima() + 0.6, 0.12);
     this.va.set(0, 0, 0);
@@ -172,7 +199,8 @@ export class Imbraco {
     const dx = x[b]! - x[a]!;
     const dy = x[b + 1]! - x[a + 1]!;
     const dz = x[b + 2]! - x[a + 2]!;
-    const d = Math.hypot(dx, dy, dz);
+    // Math.hypot è molto più lento, e questa riga gira di continuo
+    const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
     if (d < 1e-7 || pa + pb === 0) return;
     const e = ((d - l) / d / (pa + pb)) * (d > l ? 1 : 0.1);
     x[a]! += dx * e * pa;
@@ -185,27 +213,39 @@ export class Imbraco {
 
   private allarga(x: Float64Array, i: number, j: number, minimo: number, pa: number, pb: number): void {
     const [a, b] = [i * 3, j * 3];
-    const d = Math.hypot(x[b]! - x[a]!, x[b + 1]! - x[a + 1]!, x[b + 2]! - x[a + 2]!);
+    const dx = x[b]! - x[a]!;
+    const dy = x[b + 1]! - x[a + 1]!;
+    const dz = x[b + 2]! - x[a + 2]!;
+    const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
     if (d >= minimo || d < 1e-7) return;
     const e = ((d - minimo) / d / (pa + pb || 1)) * 0.15;
-    for (let k = 0; k < 3; k++) {
-      const dx = x[b + k]! - x[a + k]!;
-      x[a + k]! += dx * e * pa;
-      x[b + k]! -= dx * e * pb;
-    }
+    x[a]! += dx * e * pa;
+    x[a + 1]! += dy * e * pa;
+    x[a + 2]! += dz * e * pa;
+    x[b]! -= dx * e * pb;
+    x[b + 1]! -= dy * e * pb;
+    x[b + 2]! -= dz * e * pb;
   }
 
   /** Porta il punto fuori dalle scatole dell'oggetto e dal suolo. Vero se toccava. */
   private fuori(x: Float64Array | number[], k: number, r: number, soloGuarda = false): boolean {
     let tocca = false;
-    for (const s of this.dati.scafo) {
-      const d = [0, 1, 2].map((a) => x[k + a]! - s.centro[a as 0 | 1 | 2]) as [number, number, number];
-      const dentro = [0, 1, 2].map((a) => s.mezzi[a as 0 | 1 | 2] + r - Math.abs(d[a as 0 | 1 | 2])) as [number, number, number];
-      if (dentro[0] <= 0 || dentro[1] <= 0 || dentro[2] <= 0) continue;
+    // si chiama milioni di volte quando si preparano gli oggetti: niente tabelle nuove qui dentro
+    for (const { centro, mezzi } of this.dati.scafo) {
+      const dx = x[k]! - centro[0];
+      const px = mezzi[0] + r - Math.abs(dx);
+      if (px <= 0) continue;
+      const dy = x[k + 1]! - centro[1];
+      const py = mezzi[1] + r - Math.abs(dy);
+      if (py <= 0) continue;
+      const dz = x[k + 2]! - centro[2];
+      const pz = mezzi[2] + r - Math.abs(dz);
+      if (pz <= 0) continue;
       tocca = true;
       if (soloGuarda) continue;
-      const a = dentro[1] <= dentro[0] && dentro[1] <= dentro[2] ? 1 : dentro[0] <= dentro[2] ? 0 : 2;
-      x[k + a]! += dentro[a] * Math.sign(d[a] || 1);
+      if (py <= px && py <= pz) x[k + 1]! += py * Math.sign(dy || 1);
+      else if (px <= pz) x[k]! += px * Math.sign(dx || 1);
+      else x[k + 2]! += pz * Math.sign(dz || 1);
     }
     if (x[k + 1]! < this.basso) {
       tocca = true;

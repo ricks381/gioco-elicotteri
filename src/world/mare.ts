@@ -239,10 +239,14 @@ export class Mare {
       const chiazze = texture(increspa, p.xz.div(61)).b.toVar();
       const fila = acqua.mul(2.6).add(this.tempo.mul(0.85)).add(chiazze.mul(2.4)).sin().mul(0.5).add(0.5);
       const frange = smoothstep(2.6, 0.5, acqua).mul(smoothstep(0.45, 0.95, fila)).mul(mosso.mul(0.35).add(0.45).min(1)).toVar();
-      frange.assign(max(frange, smoothstep(0.34, 0.06, acqua).mul(0.85)));
+      // la battigia: un orlo pieno dove l'acqua finisce, poi un merletto sempre più rado
+      frange.assign(max(frange, smoothstep(0.3, 0.02, acqua).mul(0.75)));
       const ripida = smoothstep(0.16, 0.42, inclina.length().mul(0.35).add(alza.x.div(mosso.max(0.2)).mul(0.42)).mul(mosso.mul(0.45).add(0.35)));
       const creste = ripida.mul(smoothstep(0.3, 0.75, chiazze.add(alza.x.mul(0.2)))).mul(smoothstep(0.7, 1.6, mosso.add(0.15))).toVar();
-      const schiuma = smoothstep(0, 0.55, max(frange, creste).mul(1.45).sub(bolle.oneMinus().mul(0.85))).mul(max(frange, creste).mul(1.6).min(1)).toVar();
+      // da vicino si vedono i buchi tra le bolle; da lontano, dove si confondono, resta la riga bianca
+      const buchi = mix(float(1.3), float(0.85), smoothstep(50, 320, d));
+      const piena = max(frange.mul(1.45).sub(bolle.oneMinus().mul(buchi)), creste.mul(1.45).sub(bolle.oneMinus().mul(0.85)));
+      const schiuma = smoothstep(0, 0.55, piena).mul(max(frange, creste).mul(1.6).min(1)).toVar();
 
       // quanto fondo si vede: dipende da quanta acqua attraversa lo sguardo
       const attraversa = acqua.max(0).div(vista.y.max(0.32)).toVar();

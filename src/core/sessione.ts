@@ -64,6 +64,8 @@ export class Sessione {
     seme: number,
   ) {
     for (const o of ostacoli) mondo.aggiungi(o);
+    // da qui i raggi trovano piazzale e moli: serve a posare elicotteri e oggetti alla quota giusta
+    mondo.aggiorna();
     this.telecamere = new Telecamere(motore, mondo);
     this.voli = new Map([...elicotteri.keys()].map((id) => [id, new Volo(mondo, id, seme)]));
     this.operazioni = new Operazioni(mondo, this.voli, cortile);

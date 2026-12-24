@@ -187,6 +187,8 @@ export const CONFIG = {
     lontano: 240,
     /** Oltre questi metri non si disegnano proprio. */
     invisibili: 1400,
+    /** Metri (e radianti) entro cui un oggetto posato si sta solo assestando: le sue cinghie restano ferme e non si ricalcolano. */
+    assesta: 0.03,
     /** Quelli sul lato est del piazzale di casa: metri a est e a sud del suo centro, prua in gradi. */
     posti: {
       barile: [33, 24, 0],

@@ -31,6 +31,7 @@ Simulatore di elicotteri per iPad (SH-60B Seahawk e CH-47 Chinook). La specifica
 - Nomi di file, variabili e commenti in italiano.
 - Primo caricamento sotto 45 MB (oggi 44,3): prima di aggiungere file guardare cosa si può scaricare dopo, durante il menu (`Gioco.oggetti`, `Gioco.arruola`).
 - Limiti dei modelli: LOD0 al massimo 90.000 triangoli. Meno di 200 disegni per fotogramma.
+- Per posare qualcosa sulla mappa si usa `mondo.appoggio(x, z)`: trova piazzali, moli e strade sopra il terreno.
 - Le altezze nelle viste (`sguardo` in `dati.ts`) partono dal suolo, non dall'albero del rotore.
 
 ## Tecnologia

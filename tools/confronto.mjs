@@ -15,7 +15,7 @@ const scatta = async (webgpu) => {
     for (const scena of ['fermi', 'volo', 'corda']) {
       await b.pagina.evaluate(async (scena) => {
         const s = window.__sim;
-        s.imposta({ vista: 'entrambi', risoluzione: 1, nuvole: 0 });
+        s.imposta({ vista: 'entrambi', risoluzione: 1 });
         if (scena === 'fermi') return;
         if (scena === 'corda') {
           // corda lenta, cinghie, contorno giallo e gancio, da vicino

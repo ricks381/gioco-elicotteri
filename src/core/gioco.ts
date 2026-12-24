@@ -7,6 +7,7 @@ import { Elicottero } from '../vehicles/elicottero';
 import { Cortile } from '../loads/cortile';
 import { Funi } from '../loads/funi';
 import { Modelli } from '../loads/modelli';
+import { Composizione } from '../fx/composizione';
 import { premi } from '../fx/contatto';
 import { type Corpo, type DiscoOmbra, Ombre, STRATI, vedeTutto } from '../fx/ombre';
 import { Campo } from '../world/campo';
@@ -15,9 +16,12 @@ import { Costruzioni } from '../world/costruzioni';
 import { Erba } from '../world/erba';
 import { apriMondo, FILE_MONDO } from '../world/genera';
 import { Mare } from '../world/mare';
+import { type IdMeteo, Meteo } from '../world/meteo';
+import { OmbraMonti } from '../world/ombraMonti';
 import { Onde } from '../physics/onde';
 import { BASE, postoElicottero } from '../world/luoghi';
 import { caricaPiante, FILE_PIANTE, Vegetazione } from '../world/piante';
+import { insegui } from '../physics/numeri';
 import type { Rilievo } from '../world/rilievo';
 import type { Suolo } from '../world/suolo';
 import { caricaSuperfici, FILE_SUPERFICI } from '../world/superfici';
@@ -81,6 +85,13 @@ export class Gioco {
   private rilievo!: Rilievo;
   private cielo!: Cielo;
   private ombre!: Ombre;
+  private monti!: OmbraMonti;
+  /** Che tempo fa, ora del giorno (0-24) e quante ore passano ogni minuto. */
+  readonly meteo: Meteo;
+  oraGiorno: number;
+  scorre = 0;
+  private dovEra = new THREE.Vector3(1e6, 0, 0);
+  private suoloNebbia = 0;
   private terreno!: Terreno;
   private mare!: Mare;
   readonly onde = new Onde();
@@ -95,6 +106,7 @@ export class Gioco {
   private disegnato = 0;
   /** Vista dal gancio in un angolo. */
   readonly riquadro: Riquadro;
+  readonly composizione: Composizione;
   private readonly controlli: OrbitControls;
   private readonly timer: THREE.GPUTimer;
   private readonly cpu = new Statistiche(120);
@@ -113,8 +125,11 @@ export class Gioco {
   constructor(readonly motore: Motore, private readonly parametri: Parametri) {
     const { camera, renderer } = motore;
     this.timer = new THREE.GPUTimer(renderer);
+    this.oraGiorno = parametri.ora;
+    this.meteo = new Meteo(parametri.meteo);
     vedeTutto(camera);
     this.riquadro = new Riquadro(motore);
+    this.composizione = new Composizione(motore);
     this.controlli = new OrbitControls(camera, renderer.domElement);
     const v = CONFIG.vetrina;
     Object.assign(this.controlli, { enableDamping: true, dampingFactor: 0.08, enablePan: false, minDistance: v.distanzaMinima, maxDistance: v.distanzaMassima, maxPolarAngle: Math.PI * 0.62, rotateSpeed: 0.7 });
@@ -135,7 +150,6 @@ export class Gioco {
       avanzamento((0.9 * letti.reduce((a, b) => a + b, 0)) / totale);
     };
     this.cielo = new Cielo(renderer, scena);
-    this.ombre = new Ombre(this.cielo.sole);
     const pila = (p: 'terreno' | 'edifici') => caricaSuperfici(p, renderer, (i) => letto(FILE_SUPERFICI[p][i]!));
     const suolo = pila('terreno');
     let terraVera!: Suolo;
@@ -158,6 +172,8 @@ export class Gioco {
       }),
     ]);
     this.campo = campo;
+    this.monti = new OmbraMonti(this.rilievo);
+    this.ombre = new Ombre(this.cielo.sole, [(p) => this.cielo.ombraNubi(p), (p) => this.monti.luce(p)]);
     this.costruzioni = new Costruzioni(muri, terra, campo, this.rilievo);
     campo.ostacoli.forEach((o) => this.costruzioni.pavimenti.ostacolo(o));
     this.erba = new Erba((await piante).rami, this.rilievo, terraVera, this.costruzioni.pavimenti);
@@ -165,11 +181,12 @@ export class Gioco {
     this.riquadro.superflui = ['erba', 'orizzonte', 'gabbiani', 'aria', 'maniche', 'barche-largo'].map((n) => scena.getObjectByName(n)!);
     for (const id of ID_ELICOTTERI) scena.add(this.elicotteri.get(id)!.radice);
     this.alPosto();
-    this.cielo.ora(this.parametri.ora);
+    this.cielo.imposta(this.oraGiorno, this.meteo);
     this.guarda(this.parametri.heli ?? 'entrambi', true);
     this.mostraParti(this.parametri.parti);
     avanzamento(0.93);
-    await renderer.compileAsync(scena, camera);
+    await this.composizione.sulMondo(() => renderer.compileAsync(scena, camera));
+    await this.composizione.prepara(camera);
     avanzamento(1);
   }
 
@@ -188,7 +205,7 @@ export class Gioco {
     this.inArrivo ??= Modelli.carica(renderer, this.costruzioni.muratura.materiale)
       .then(async (m) => {
         const c = new Cortile(m, this.rilievo);
-        await renderer.compileAsync(c.gruppo, camera, scena);
+        await this.composizione.sulMondo(() => renderer.compileAsync(c.gruppo, camera, scena));
         scena.add(c.gruppo);
         return (this.cortile = c);
       })
@@ -322,11 +339,14 @@ export class Gioco {
   }
 
   ora(ora: number): void {
-    this.cielo.ora(ora);
+    this.oraGiorno = ((ora % 24) + 24) % 24;
+    this.cielo.imposta(this.oraGiorno, this.meteo);
   }
 
-  nuvole(velocita: number): void {
-    this.cielo.nuvole(velocita);
+  /** Che tempo fa: `subito` per le foto e l'avvio, altrimenti cambia poco a poco. */
+  cambiaMeteo(quale: IdMeteo, subito = false): void {
+    this.meteo.scegli(quale, subito);
+    if (subito) this.cielo.imposta(this.oraGiorno, this.meteo);
   }
 
   mostraParti(attivo: boolean): void {
@@ -357,7 +377,8 @@ export class Gioco {
 
   private passo(dt: number): void {
     this.tempo += dt;
-    this.onde.voluto = CONFIG.mare.scelte[this.impostazioni.mare];
+    // il vento della tempesta alza il mare anche se nelle impostazioni è calmo
+    this.onde.voluto = Math.max(CONFIG.mare.scelte[this.impostazioni.mare], this.meteo.adesso.vento * CONFIG.mare.colVento);
     this.onde.passo(dt);
     if (this.sessione) {
       this.sessione.passo(dt);
@@ -421,18 +442,35 @@ export class Gioco {
     }
     camera.updateMatrixWorld();
     for (const [id, e] of this.elicotteri) e.guardatoDa(camera, this.congelato ? 0 : dt, this.sessione?.attivo === id && this.sessione.telecamere.tipo === 'abitacolo');
-    this.cielo.segui(camera.position);
+    this.faiCielo(vento, this.congelato ? 0 : dt);
     this.faiOmbre(alto, dt);
     this.terreno.aggiorna(camera);
     this.mare.aggiorna(camera, this.cielo.sole, this.cielo.direzione);
     this.campo.aggiorna(vento, ora);
-    this.costruzioni.aggiorna(camera.position, this.cielo.direzione.y, ora, this.congelato ? 0 : dt, vento, this.onde, this.sessione?.visitatore ?? null);
+    this.costruzioni.aggiorna(camera.position, this.cielo.altezzaSole, ora, this.congelato ? 0 : dt, vento, this.onde, this.sessione?.visitatore ?? null);
     this.vegetazione.aggiorna(camera, vento, ora, this.cielo.sole, this.cielo.direzione);
     this.erba.aggiorna(camera.position, vento, ora, this.cielo.sole, this.cielo.direzione, this.risoluzioneAutomatica && this.adatta.valore <= CONFIG.disegno.risoluzioneMinima ? 0.5 : 1);
     if (this.sessione) this.vegetazione.solide(this.sessione.visitatore.mondo, centro);
     Funi.guarda(camera, this.motore.renderer.domElement.height);
     this.cortile?.aggiorna(camera);
     this.sessione?.operazioni.squadra?.guardataDa(camera);
+  }
+
+  /** Fa passare le ore e cambiare il tempo, e tiene il cielo attorno alla telecamera. */
+  private faiCielo(vento: THREE.Vector3, dt: number): void {
+    const { position } = this.motore.camera;
+    this.oraGiorno = (this.oraGiorno + (this.scorre * dt) / 60 + 24) % 24;
+    this.meteo.passo(dt, CONFIG.cielo.cambiaMeteo);
+    // la nebbia si posa nel punto più basso qui attorno; dopo un salto da un'altra parte ci arriva subito
+    let basso = Infinity;
+    for (const [x, z] of [[0, 0], [260, 0], [-260, 0], [0, 260], [0, -260]] as const) basso = Math.min(basso, this.rilievo.altezza(position.x + x, position.z + z));
+    basso = Math.max(0, basso);
+    this.suoloNebbia = position.distanceTo(this.dovEra) > 200 ? basso : insegui(this.suoloNebbia, basso, 5, dt);
+    this.dovEra.copy(position);
+    this.cielo.suolo(this.suoloNebbia);
+    this.cielo.segui(position);
+    this.cielo.aggiorna(this.oraGiorno, this.meteo, vento, dt);
+    this.monti.aggiorna(this.cielo.direzione);
   }
 
   /** Decide chi va nella mappa dedicata delle ombre: in volo l'elicottero attivo con corda e carico, in vetrina tutti e due. */
@@ -509,8 +547,11 @@ export class Gioco {
     // i contatori si azzerano da soli a ogni fotogramma: si leggono qui, appena disegnato
     const prima = { d: conta.drawCalls, t: conta.triangles };
     this.vistaDalGancio();
-    renderer.render(scena, camera);
-    this.lavoro = { disegni: conta.drawCalls - prima.d, triangoli: Math.round(conta.triangles - prima.t) };
+    this.composizione.sulMondo(() => {
+      renderer.render(scena, camera);
+      this.lavoro = { disegni: conta.drawCalls - prima.d, triangoli: Math.round(conta.triangles - prima.t) };
+    });
+    this.composizione.finisci(camera);
     if (cronometra) {
       this.misuraInCorso = true;
       this.timer

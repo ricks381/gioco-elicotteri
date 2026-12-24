@@ -236,7 +236,8 @@ export class Ombre {
             // più pala vicino al mozzo, meno in punta
             const copre = b.w.div(r.max(0.16)).min(0.6);
             // le pale si intuiscono appena, e solo da vicino: con la distanza il sole le confonde
-            const gira = c.x.mul(q.x.atan(q.z).sub(c.y)).cos().mul(c.z).mul(smoothstep(30, 4, t)).add(1);
+            const petali = c.x.mul(q.x.atan(q.z).sub(c.y)).cos().mul(0.5).add(0.5).pow(3).mul(2.08).add(0.35);
+            const gira = mix(float(1), petali, c.z.mul(smoothstep(40, 6, t)));
             luce.mulAssign(copre.mul(gira).mul(smoothstep(sfuma.oneMinus(), sfuma.add(1), r).oneMinus()).oneMinus());
           });
         });

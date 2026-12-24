@@ -453,6 +453,8 @@ export const CONFIG = {
   mare: {
     /** Quanto sono alte le onde per ogni scelta: 1 = onde di circa un metro tra cavo e cresta. */
     scelte: { calmo: 0.3, mosso: 1, agitato: 1.9, tempesta: 3.2 },
+    /** Onde alzate dal cattivo tempo, per ogni m/s di vento. */
+    colVento: 0.13,
     /** Secondi con cui il mare cambia quando si sceglie altro. */
     cambia: 5,
     /** Quanto resta delle onde proprio a riva. */
@@ -596,13 +598,6 @@ export const CONFIG = {
     declinazione: 5,
     /** Ora in cui il sole è più alto. */
     mezzogiorno: 13.25,
-    /** Nuvole: quanto cielo coprono e quanto sono dense (0-1). */
-    copertura: 0.42,
-    densita: 0.36,
-    /** Grana delle nuvole: più alto = più piccole e spezzate. */
-    quota: 0.7,
-    /** Velocità con cui scorrono (0 = ferme). */
-    velocitaNuvole: 0.00002,
     /** Velo di foschia attorno al sole e all'orizzonte. */
     foschia: 0.005,
     /** Azzurro del cielo: più alto = più carico, ma l'orizzonte ingiallisce. */
@@ -610,8 +605,24 @@ export const CONFIG = {
     /** Forza della luce diretta del sole e di quella diffusa del cielo. */
     forzaSole: 118,
     forzaCielo: 1.8,
-    /** Distanza, in metri, a cui la foschia copre circa due terzi del paesaggio. */
-    distanzaFoschia: 9500,
+    /** Quanto è chiaro il cielo di notte, e la fascia arancione dopo il tramonto. */
+    notte: 1.25,
+    crepuscolo: 1.5,
+    /** Di notte la luce diffusa conta tante volte di più: è l'occhio che si abitua al buio. */
+    occhioNotte: 4.5,
+    /** Lo stesso all'alba e al tramonto, per sole e cielo; a mezzogiorno invece si stringe, altrimenti tutto è slavato. */
+    occhioSera: 1.9,
+    occhioMezzogiorno: 0.72,
+    /** Luna: quante ore prima del tramonto sorge, inclinazione, forza della sua luce e luminosità del disco. */
+    luna: { anticipo: 2.2, declinazione: 9, forza: 9, disco: 14 },
+    /** Luce sulle nuvole, diretta e diffusa. Il tempo che fa è in `src/world/meteo.ts`. */
+    nubi: { sole: 0.034, cielo: 0.62 },
+    /** Ogni quanti secondi, al massimo, si rifanno i riflessi mentre la luce cambia. */
+    ogniRiflessi: 0.6,
+    /** Secondi in cui il tempo cambia da un meteo all'altro. */
+    cambiaMeteo: 25,
+    /** Ore di gioco al minuto quando il tempo scorre: lento e veloce. */
+    scorre: { fermo: 0, lento: 0.1, veloce: 1 },
   },
 
   ombre: {
@@ -629,8 +640,8 @@ export const CONFIG = {
     /** Quanto si allarga il bordo, in metri, per ogni metro tra l'elicottero e la sua ombra: il sole è largo mezzo grado. */
     sfuma: 0.0093,
     /** Quanta luce tolgono le pale in rotazione rispetto a quella vera, e quanto si intuisce ogni pala. */
-    disco: 3,
-    sfarfallio: 0.7,
+    disco: 2.4,
+    sfarfallio: 1,
   },
 
   piazzale: {

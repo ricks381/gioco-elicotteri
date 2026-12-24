@@ -314,8 +314,11 @@ export class Nuvola {
       // si rimescola piano: le stesse sedici forme non si riconoscono
       const t = this.tempo.mul(0.55).add(vSeme.mul(40));
       const q = vQ.add(vec2(vQ.y.mul(4.1).add(t).sin(), vQ.x.mul(3.7).sub(t.mul(0.83)).sin()).mul(0.055)).toVar();
-      const dentro = smoothstep(1, 0.8, q.length());
-      const tessera = vec2(vModo.y.mod(4).add(0.02).floor(), vModo.y.div(4).add(0.004).floor());
+      // il contorno guarda anche il punto non spostato: altrimenti a metà lato resterebbe un po' di colore, e si vedrebbe una riga dritta
+      const dentro = smoothstep(1, 0.8, q.length().max(vQ.length()));
+      // il numero arriva ai punti con piccoli errori: senza arrotondarlo un 4 diventa 3,9999998 e mezzo sbuffo legge fuori dall'immagine
+      const numero = vModo.y.add(0.5).floor().toVar();
+      const tessera = vec2(numero.mod(4), numero.div(4).floor());
       const uv = tessera.add(vec2(q.x.mul(0.5).add(0.5), q.y.mul(-0.5).add(0.5)).clamp(0.004, 0.996)).div(4).toVar();
       // i veli sono fumo steso: dello sbuffo si usa solo il mezzo, e i bordi svaniscono da soli
       uv.assign(mix(uv, tessera.add(q.mul(vec2(0.26, 0.2)).add(0.5)).div(4), vModo.z));

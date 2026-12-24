@@ -12,11 +12,23 @@ const scatta = async (webgpu) => {
     await b.vai('hud=0');
     const nome = webgpu ? 'webgpu' : 'webgl';
     const immagini = [];
-    for (const scena of ['fermi', 'volo', 'corda']) {
+    for (const scena of ['fermi', 'volo', 'corda', 'sabbia', 'pioggia']) {
       await b.pagina.evaluate(async (scena) => {
         const s = window.__sim;
         s.imposta({ vista: 'entrambi', risoluzione: 1 });
         if (scena === 'fermi') return;
+        if (scena === 'sabbia' || scena === 'pioggia') {
+          // nuvola, veli, granelli e segni a terra; poi gocce, bagnato e luci di notte
+          const sabbia = scena === 'sabbia';
+          s.imposta({ ora: sabbia ? 17.5 : 20.5, meteo: sabbia ? 'sereno' : 'pioggia' });
+          await s.vola('seahawk', sabbia ? { x: 3360, z: 3120, altezza: 5, prua: 60, mappa: true } : { x: 20, z: -60, altezza: 6, prua: 20 });
+          s.comandi({ hovering: true });
+          // la scena della corda lascia la telecamera libera e lontana
+          s.gioco.sessione.telecamere.scegli('inseguimento');
+          for (let i = 0; i < 8; i++) s.vivi(0.5, { fps: 30, disegna: false });
+          s.prepara();
+          return;
+        }
         if (scena === 'corda') {
           // corda lenta, cinghie, contorno giallo e gancio, da vicino
           await s.vola('seahawk', { x: 33, z: 15.5, altezza: 9, prua: 20 });
@@ -49,7 +61,7 @@ const scatta = async (webgpu) => {
   }
 };
 const [a, c] = await Promise.all([scatta(true), scatta(false)]);
-for (const [n, scena] of ['elicotteri fermi', 'in volo', 'corda e carichi'].entries()) {
+for (const [n, scena] of ['elicotteri fermi', 'in volo', 'corda e carichi', 'nuvola di sabbia', 'pioggia di sera'].entries()) {
   let d = 0;
   for (let i = 0; i < a[n].length; i++) d += Math.abs(a[n][i] - c[n][i]);
   d /= a[n].length;

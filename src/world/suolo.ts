@@ -52,6 +52,13 @@ export class Suolo {
     return (x > a.x0 - 40 && x < a.x1 + 40 && z > a.z0 - 40 && z < a.z1 + 40) || Math.hypot(x - faro.x, z - faro.z) < 45 || Math.hypot(x - paese.campo.x, z - paese.campo.z) < 70 || Math.hypot(x - rifugio.x, z - rifugio.z) < 26;
   }
 
+  /** Sotto gli alberi: foglie e aghi secchi invece dell'erba. */
+  bosco(x: number, z: number): boolean {
+    const k = this.nodo(x, z);
+    const { verdi, n, mezzi } = this.mappe;
+    return verdi[(Math.min(mezzi - 1, Math.round(Math.floor(k / n) / 2)) * mezzi + Math.min(mezzi - 1, Math.round((k % n) / 2))) * 4 + 2]! > 110;
+  }
+
   materiale(x: number, z: number): Materiale {
     const k = this.nodo(x, z);
     const { duri, verdi, vie, colture, n, mezzi } = this.mappe;

@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { CONFIG } from '../config';
 import { leggiGlb } from '../core/glb';
+import { STRATI, strato } from '../fx/ombre';
 import { gradino, insegui, limita, mescola, rumore1 } from '../physics/numeri';
 import { ANELLO } from '../physics/persona';
 import type { Elicottero } from '../vehicles/elicottero';
@@ -108,6 +109,7 @@ export class Squadra {
     insieme.add(gancio.copia, this.fascia);
     this.attrezzo = new Attrezzo(soccorso.corda, modelli, { gancio: insieme, alto: GOLA });
     this.gruppo.add(this.attrezzo.gruppo, this.figure.in_piedi.nodo, this.figure.appesa.nodo);
+    for (const o of [this.attrezzo.gruppo, this.figure.appesa.nodo]) strato(o, STRATI.elicottero);
     // l'addetto tiene il cavo dall'altro lato: è la figura vista allo specchio
     this.figure.addetto.nodo.scale.x = -1;
     modello.add(this.figure.addetto.nodo, this.figure.seduta.nodo);

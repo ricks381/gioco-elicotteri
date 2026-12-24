@@ -10,6 +10,7 @@ import { SCAFI, type MondoFisico } from './mondo';
 import { GRAVITA, gradino, insegui, limita, rumore1 } from './numeri';
 import { ARIA, anelloDiVortice, passoPerSpinta, potenza, spinta, type Flusso } from './rotore';
 import { Turbina } from './turbina';
+import { VentoRotore } from './ventoRotore';
 
 const RAD = Math.PI / 180;
 
@@ -106,6 +107,9 @@ export class Volo {
     vortice: 0,
     appoggio: 1,
   };
+
+  /** L'aria che i rotori spingono verso terra. */
+  readonly scia = new VentoRotore();
 
   prima: Posa;
   adesso: Posa;
@@ -638,6 +642,7 @@ export class Volo {
 
   /** Dopo il passo del mondo: urti della fusoliera e delle pale. */
   dopo(dt: number): void {
+    this.scia.aggiorna(this);
     if (this.parcheggiato) return;
     const v = this.corpo.linvel();
     const colpo = Math.hypot(v.x - this.attesa.x, v.y - this.attesa.y, v.z - this.attesa.z);

@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu';
-import { attribute, color, faceDirection, float, max, mix, modelScale, normalMap, normalWorld, output, positionLocal, positionView, positionViewDirection, positionWorld, normalView, reflectVector, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { attribute, color, faceDirection, float, Fn, hash, If, int, max, mix, modelScale, normalMap, normalWorld, output, positionLocal, positionView, positionViewDirection, positionWorld, normalView, reflectVector, select, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { CONFIG } from '../config';
 import { caso } from '../physics/numeri';
+import { luce } from '../world/luce';
 import { MaterialeOpaco } from '../world/opaco';
 import type { IdElicottero } from './dati';
 
@@ -16,6 +17,8 @@ export class Stato {
   /** Polvere e acqua accumulate, da 0 a 1 (le useranno sabbia e pioggia). */
   readonly polvere = uniform(0);
   readonly bagnato = uniform(0);
+  /** Secondi, per le gocce che scivolano sui vetri. */
+  readonly tempo = uniform(0);
   /** Dall'abitacolo si guarda con gli occhi del pilota: il suo busto, più vicino di così (metri), non si disegna. */
   readonly busto = uniform(0);
   /** Spostamento, in metri, di mani e piedi dei piloti: cloche, collettivo, pedale destro e sinistro. */
@@ -152,8 +155,51 @@ function luceVano(stato: Stato, colore: Tre, ombra: THREE.Node<'float'>): Tre {
 }
 type Tre = THREE.Node<'vec3'>;
 
+/**
+ * Gocce sui vetri: ognuna è una piccola lente che mostra il mondo capovolto, chiara in basso e scura in alto.
+ * Le piccole stanno ferme e si rinnovano, le grosse scivolano giù lasciando una scia.
+ */
+function gocceSulVetro(stato: Stato, vetro: THREE.Node<'vec4'>): THREE.Node<'vec4'> {
+  return Fn(() => {
+    const esce = vetro.toVar();
+    const d = positionView.length();
+    If(stato.bagnato.greaterThan(0.02).and(d.lessThan(14)), () => {
+      const p = stato.inverso.mul(vec4(positionWorld, 1)).xyz.toVar();
+      const n = stato.inverso.mul(vec4(normalWorld, 0)).xyz.abs().toVar();
+      // sul parabrezza e ai lati le gocce scendono, sui vetri del tetto stanno ferme
+      const q = select(n.y.greaterThan(0.85), p.xz, select(n.x.greaterThan(n.z), vec2(p.z, p.y), vec2(p.x, p.y))).toVar();
+      const goccia = (metri: number, seme: number, scende: number) => {
+        const colonna = q.x.div(metri).floor();
+        const passo = hash(int(colonna.add(4000).mul(13).add(seme))) as unknown as THREE.Node<'float'>;
+        const uv2 = vec2(q.x.div(metri), q.y.div(metri * (scende ? 2.6 : 1)).add(stato.tempo.mul(scende).mul(passo.add(0.35)))).toVar();
+        const cella = uv2.floor().add(4000);
+        const giro = scende ? float(0) : stato.tempo.mul(0.12).add(passo.mul(7)).floor();
+        const caso = (k: number) => hash(int(cella.x.mul(73).add(cella.y.mul(977)).add(giro.mul(37)).add(k * 131 + seme))) as unknown as THREE.Node<'float'>;
+        const grande = caso(1).mul(0.24).add(0.1);
+        const centro = vec2(caso(2).mul(0.4).add(0.3), caso(3).mul(0.4).add(0.3));
+        const o = uv2.fract().sub(centro).mul(scende ? vec2(1, 2.6) : vec2(1, 1)).div(grande).toVar();
+        const c = smoothstep(1, 0.72, o.length()).mul(caso(4).lessThan(stato.bagnato.mul(0.48)).select(1, 0)).toVar();
+        return { o, c };
+      };
+      const piccole = goccia(0.0085, 1, 0);
+      const medie = goccia(0.021, 2, 0);
+      const grosse = goccia(0.034, 3, 0.16);
+      const vicine = smoothstep(14, 5, d);
+      for (const [g, forza] of [[piccole, 0.55], [medie, 0.8], [grosse, 0.95]] as const) {
+        const c = g.c.mul(forza).mul(vicine).toVar();
+        // cielo capovolto dentro la goccia, bordo scuro, un puntino di luce
+        const chiaro = smoothstep(0.75, -0.75, g.o.y).mul(0.75).add(0.12).mul(smoothstep(1.05, 0.6, g.o.length()).mul(0.6).add(0.4));
+        const punto = smoothstep(0.24, 0.1, g.o.sub(vec2(-0.3, 0.38)).length());
+        const dentro = luce.cielo.mul(chiaro.mul(0.85)).add(luce.diretta.mul(punto).mul(0.35));
+        esce.assign(mix(esce, vec4(dentro, 1), c.mul(0.7)));
+      }
+    });
+    return esce;
+  })();
+}
+
 /** Vetro: lascia vedere dietro, si scurisce poco e riflette il cielo, soprattutto di sbieco. */
-function vetro(m: THREE.Material): THREE.Material {
+function vetro(m: THREE.Material, stato: Stato): THREE.Material {
   const c = CONFIG.aspetto;
   const v = new THREE.MeshStandardNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
   // una lastra sola: disegnare prima il retro e poi il fronte costerebbe il doppio senza cambiare nulla
@@ -171,7 +217,7 @@ function vetro(m: THREE.Material): THREE.Material {
   // guardando in giù riflette la terra, molto più scura dell'orizzonte
   const terra = mix(vec3(0.3, 0.29, 0.25), vec3(1), smoothstep(-0.22, 0.04, reflectVector.y));
   // il sole riflesso è più luminoso di quanto l'immagine possa contenere: senza un tetto lascia puntini neri
-  v.outputNode = vec4(output.rgb.mul(terra).min(60), output.a);
+  v.outputNode = gocceSulVetro(stato, vec4(output.rgb.mul(terra).min(60), output.a));
   v.blending = THREE.CustomBlending;
   v.blendSrc = THREE.OneFactor;
   v.blendDst = THREE.OneMinusSrcAlphaFactor;
@@ -243,7 +289,7 @@ export function materiale(m: THREE.Material, stato: Stato): THREE.Material {
     case 'plancia':
       return vernice(s, stato, true);
     case 'vetro':
-      return vetro(m);
+      return vetro(m, stato);
     case 'pilota':
       return persona(s, stato);
     case 'meccanica':

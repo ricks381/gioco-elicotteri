@@ -124,7 +124,7 @@ Fatto il 24 dicembre 2026, tra la Fase 4 e la Fase 5.
 
 ## Aggiungere una funzione nuova
 
-1. Una riga in `AZIONI`. Se l'azione era già prenotata (ora e meteo) basta togliere `futura`.
+1. Una riga in `AZIONI`. Se l'azione è solo prenotata per una fase futura, si segna `futura` e si toglie quando arriva.
 2. Il suo comando sul controller in `schemi.ts`: un tasto, oppure una voce di `RUOTA`.
 3. Il suo comando con le dita in `TOCCO`. Se è un pulsante deve avere `data-azione` con il nome dell'azione.
 4. Cosa fa, in `src/ui/azioniVolo.ts`; se a volte non si può, anche il perché.

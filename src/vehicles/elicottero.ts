@@ -1,11 +1,14 @@
 import * as THREE from 'three/webgpu';
 import { CONFIG } from '../config';
 import { leggiGlb } from '../core/glb';
+import type { Palla } from '../fx/contatto';
+import { type Corpo, type DiscoOmbra, strato } from '../fx/ombre';
 import type { Volo } from '../physics/volo';
 import { gradino, limita } from '../physics/numeri';
 import { Cruscotto, type Lettura } from './cruscotto';
 import { ELICOTTERI, type GruppoParti, type IdElicottero } from './dati';
 import { fase, Impianti, rampa } from './impianti';
+import type { FaroAcceso } from '../fx/nuvola';
 import { Luci } from './luci';
 import { materiale, Stato } from './materiali';
 import { Piloti } from './piloti';
@@ -51,6 +54,7 @@ export class Elicottero {
   /** Mesh di ogni livello di dettaglio: completo, leggero, minimo. */
   private readonly livelli: THREE.Object3D[][] = [[], [], []];
   private livello = 0;
+  private tremito = 0;
   /** Pezzi piccolissimi del modello completo, e pezzi la cui ombra si nota solo da vicino. */
   private readonly minuti: THREE.Object3D[] = [];
   private readonly ombreMinute: THREE.Object3D[] = [];
@@ -138,6 +142,46 @@ export class Elicottero {
     return o.geometry.boundingSphere!.radius > 1.3;
   }
 
+  /** Una palla che contiene l'elicottero, per la mappa delle ombre. */
+  corpo(): Corpo {
+    const { raggio, avanti } = this.dati.ingombro;
+    return { centro: new THREE.Vector3(0, 0, -avanti).applyMatrix4(this.modello.matrixWorld), raggio };
+  }
+
+  /** Le ombre dei rotori che girano veloci: quella di coda è l'ultima. */
+  dischiOmbra(): DiscoOmbra[] {
+    return [...this.rotori, ...(this.coda ? [this.coda] : [])].map((r) => r.ombra()).filter((d) => d !== null);
+  }
+
+  /** Ruote e pancia, che tolgono un pezzo di cielo al terreno lì sotto. */
+  contatti(): Palla[] {
+    const p = new THREE.Vector3();
+    const ruote = this.dati.volo.ruote.map((r): Palla => [...this.mobili.get(r.ruota)!.nodo.getWorldPosition(p).toArray(), r.raggio * 1.15]);
+    const { da, a, raggio, quante } = this.dati.pancia;
+    const pancia = Array.from({ length: quante }, (_, i): Palla => {
+      p.fromArray(da).lerp(new THREE.Vector3().fromArray(a), i / (quante - 1)).applyMatrix4(this.modello.matrixWorld);
+      return [p.x, p.y, p.z, raggio];
+    });
+    return [...ruote, ...pancia];
+  }
+
+  private quale = -1;
+  private pezzi = 0;
+
+  /** In quale mappa delle ombre va: la sua, o quella del mondo. Chi sale a bordo dopo segue l'elicottero. */
+  inStrato(s: number): void {
+    const { length } = this.modello.children;
+    if (s === this.quale && length === this.pezzi) return;
+    this.quale = s;
+    this.pezzi = length;
+    strato(this.radice, s);
+  }
+
+  /** Il faro di atterraggio, se è acceso. */
+  get faroAcceso(): FaroAcceso | null {
+    return this.luci.faroAcceso();
+  }
+
   get haLuci(): boolean {
     return this.luci.presenti;
   }
@@ -161,12 +205,26 @@ export class Elicottero {
     if (v.coda) this.coda = crea(v.coda.mozzo, v.coda.raggio, corda.seahawkCoda, v.coda.giri, 1, true);
   }
 
+  /** Tremito della fusoliera al passaggio delle pale: cresce prendendo velocità e con un carico pesante. */
+  private vibra(volo: Volo, dt: number): void {
+    const c = CONFIG.telecamere.tremito;
+    const kmh = volo.letture.aria * 3.6;
+    const carico = volo.traino ? limita(volo.traino.massa / volo.traino.capacita, 0, 1.2) : 0;
+    const forza = volo.giri ** 2 * (c.fermo + c.traslazione * Math.exp(-(((kmh - 35) / 14) ** 2)) + c.veloce * limita(kmh / 260, 0, 1.2) ** 2 + c.carico * carico);
+    this.tremito = (this.tremito + dt * (this.dati.volo.giri / 60) * this.dati.rotori[0]!.pale.length * volo.giri) % 64;
+    const t = this.tremito * 2 * Math.PI;
+    this.radice.position.y += forza * Math.sin(t);
+    this.radice.rotateX(forza * 0.12 * Math.sin(t + 1.1));
+    this.radice.rotateZ(forza * 0.16 * Math.sin(t * 0.75));
+  }
+
   /** Mette l'elicottero nello stato calcolato dalla fisica. `k` = quanto manca al prossimo passo (0-1). */
   anima(volo: Volo, k: number, dt: number): void {
     const { prima: a, adesso: b } = volo;
     const misto = (x: number, y: number) => x + (y - x) * k;
     this.radice.quaternion.slerpQuaternions(a.rotazione, b.rotazione, k);
     this.radice.position.set(0, this.dati.suolo, 0).applyQuaternion(this.radice.quaternion).add(new THREE.Vector3().lerpVectors(a.posizione, b.posizione, k));
+    this.vibra(volo, dt);
 
     const piega = this.impianti.pieghe.t;
     // la fase riparte da zero ogni mille giri: in quel passo non si interpola

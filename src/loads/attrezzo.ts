@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { CONFIG } from '../config';
-import { soffioRotore } from '../physics/carico';
 import type { Corda } from '../physics/corda';
+import { soffioRotore } from '../physics/ventoRotore';
 import { Filo } from '../physics/filo';
 import { gradino, insegui, limita, mescola } from '../physics/numeri';
 import type { Pezzo } from './cortile';

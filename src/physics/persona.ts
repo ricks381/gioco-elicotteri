@@ -1,7 +1,8 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Vector3 } from 'three/webgpu';
 import { CONFIG } from '../config';
-import { soffioRotore, type Agganciabile } from './carico';
+import type { Agganciabile } from './carico';
+import { soffioRotore } from './ventoRotore';
 import type { Corda } from './corda';
 import { PERSONE, type MondoFisico } from './mondo';
 import { ARIA } from './rotore';

@@ -17,6 +17,8 @@ export interface Rilievo {
 export class Vento {
   /** Velocità media a 10 m dal suolo, in m/s. */
   velocita = 0;
+  /** Raffiche in più del maltempo, da sommare a quelle di sempre. */
+  raffiche = 0;
   /** Direzione da cui soffia, in gradi: 0 = nord, 90 = est. */
   da = 270;
   /** Quanto si sentono gli scossoni dietro il faro: 1 in Realistica, meno in Assistita. */
@@ -49,7 +51,7 @@ export class Vento {
     const f = this.faro;
     const largo = f ? Math.exp(-(((p.x - f.x) ** 2 + (p.z - f.z) ** 2) / c.isolotto.raggio ** 2)) : 0;
     const strappi = largo > 0.01 ? c.isolotto.raffiche * largo * (0.6 * raffica + 0.55 * rumore1((s * 5.1) / c.periodoRaffiche, this.seme + 4)) : 0;
-    const forza = this.velocita * limita((Math.max(alto, 1) / 10) ** 0.14, 0.7, 1.9) * (1 + c.raffiche * raffica + strappi + crinale);
+    const forza = this.velocita * limita((Math.max(alto, 1) / 10) ** 0.14, 0.7, 1.9) * (1 + (c.raffiche + this.raffiche) * raffica + strappi + crinale);
     const vx = Math.sin(verso + gira) * forza;
     const vz = -Math.cos(verso + gira) * forza;
     const sale = (vx * pendX + vz * pendZ) * Math.exp(-alto / c.altezzaRilievo) * Math.min(1, alto / 12);

@@ -132,6 +132,7 @@ export class Costruzioni {
   /** `sole` = altezza del sole, da −1 a 1: al tramonto si accendono finestre e lampioni. */
   aggiorna(camera: THREE.Vector3, sole: number, tempo: number, dt: number, vento: THREE.Vector3, onde: Onde, chi: Visitatore | null): void {
     this.muratura.notte.value = THREE.MathUtils.smoothstep(-sole, -0.16, 0.03);
+    this.muratura.tempo.value = tempo % 1024;
     for (const z of this.zone) z.pezzo.visible = camera.distanceTo(z.centro) - z.raggio < z.fino;
     this.radar.rotation.y = -tempo * 1.25;
     this.rocce.aggiorna(camera);

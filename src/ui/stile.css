@@ -114,6 +114,13 @@ a { color: inherit; }
 .pagina > header > .tasto { margin-left: auto; }
 .pagina > header > .tasto ~ .tasto { margin-left: 0; }
 .pagina footer { margin-top: 8px; font-size: 14px; color: var(--tenue); }
+/* ora e meteo: solo in basso, sopra si vede il cielo che cambia */
+.pagina.tempo { inset: auto 0 0; max-height: 70%; padding-top: 16px; border-top: 1px solid var(--riga); background: rgb(18 24 29 / 0.97); }
+.tempo > header { margin-bottom: 4px; }
+.tempo > header .momenti { display: flex; flex-wrap: wrap; gap: 8px; margin-left: 12px; }
+.tempo .riga { min-height: 70px; padding: 6px 0; }
+.tempo .riga:last-child { border-bottom: 0; }
+.tempo .riga input { flex: 1 1 60%; }
 .nota { margin-top: 10px; font-size: 15px; color: var(--tenue); }
 
 .colonne { display: grid; grid-template-columns: 1fr 1fr; gap: 0 36px; }

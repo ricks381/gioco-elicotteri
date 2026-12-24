@@ -337,6 +337,8 @@ export const CONFIG = {
     ritardoPrua: 0.45,
     /** Ampiezza della vibrazione in cabina, in metri. */
     vibrazione: 0.0035,
+    /** Tremito della fusoliera visto da fuori, in metri: in hovering, attorno ai 35 km/h, in crociera veloce, con il massimo carico appeso. */
+    tremito: { fermo: 0.0022, traslazione: 0.005, veloce: 0.0035, carico: 0.003 },
     /** Durata massima di un'inquadratura cinematica, in secondi. */
     durataFissa: 10,
   },
@@ -349,6 +351,8 @@ export const CONFIG = {
     /** Tra questi giri (1 = regime) le pale lasciano il posto al disco sfocato. */
     sfocaDa: 0.3,
     sfocaA: 0.62,
+    /** I pezzetti del mozzo più lontani di così dal centro (metri) sono bulloni delle pale: spariscono con loro. */
+    bulloni: 0.72,
     /** Tempo di scatto simulato, in secondi: più lungo = scia più larga. */
     otturatore: 0.009,
     /** Quanto si addensa il disco visto di taglio: più piccolo = più scuro (tra 0,1 e 1). */
@@ -451,8 +455,12 @@ export const CONFIG = {
   },
 
   mare: {
+    /** Acqua sotto il rotore: altezza dei cerchi, quanto si imbianca il centro, quanto schiuma la corona attorno. */
+    rotore: { cerchi: 0.5, centro: 0.6, corona: 0.8 },
     /** Quanto sono alte le onde per ogni scelta: 1 = onde di circa un metro tra cavo e cresta. */
     scelte: { calmo: 0.3, mosso: 1, agitato: 1.9, tempesta: 3.2 },
+    /** Onde alzate dal cattivo tempo, per ogni m/s di vento. */
+    colVento: 0.13,
     /** Secondi con cui il mare cambia quando si sceglie altro. */
     cambia: 5,
     /** Quanto resta delle onde proprio a riva. */
@@ -485,6 +493,84 @@ export const CONFIG = {
     scelte: { calmo: 0, leggero: 4, forte: 10 },
     /** Isolotto: raffiche in più rispetto a terra, entro quanti metri, e scossoni dietro il faro (in Realistica; in Assistita ne resta una parte). */
     isolotto: { raffiche: 0.45, raggio: 320, scossoni: 0.55, assistita: 0.3 },
+  },
+
+  /** Aria spinta a terra dai rotori: vale per polvere, erba, acqua, persone e bandiere. */
+  scia: {
+    /** Fin da quale altezza la scia si sente a terra, in diametri del rotore. */
+    tocca: 1.5,
+    /** Chinook: quanto l'aria esce più forte dai lati che da davanti e dietro (0,3 = ±30%). */
+    lati: 0.3,
+    /** Il bordo che si arrotola: distanza dal centro, altezza e larghezza in raggi del rotore, forza rispetto al vento a terra, e quanto si stacca dal suolo. */
+    rotolo: { dove: 2, alto: 0.5, largo: 0.5, forza: 0.5, alza: 0.09 },
+  },
+
+  /** Polvere, neve e spruzzi che il rotore alza da terra. */
+  polvere: {
+    /** Quante nuvole e quanti veli bassi al massimo, e quanti granelli. */
+    nuvole: 280,
+    veli: 150,
+    granelli: 30_000,
+    /** Vita delle nuvole e dei veli in secondi (minima e massima). */
+    vita: [5, 12],
+    vitaVeli: [0.9, 1.9],
+    /** Raggio appena nate e quanto crescono al secondo, in metri. */
+    nasce: 1.7,
+    cresce: 1.5,
+    /** Metri quadri che una nuvoletta basta a coprire: più alto = polvere più fitta. Divisi tra foschia continua e grumi disegnati. */
+    foschia: 8.5,
+    grumi: 44,
+    /** Quanto splende sotto il sole e quanto sotto il cielo. */
+    luceSole: 0.47,
+    luceCielo: 0.37,
+    /** Quanto si accende nel fascio del faro, e quanta luce del cielo resta di notte: meno luce diffusa = fascio più netto. */
+    luceFaro: 0.8,
+    notte: 0.4,
+    /** Grumi nella foschia: differenza tra dove è fitta e dove è rada (0-1), e quanto si stacca il lato in luce da quello in ombra. */
+    contrasto: 0.7,
+    rilievo: 2.6,
+    /** Quanta luce lascia passare di lato: più alto = lato in ombra più scuro. */
+    ombra: 1.4,
+    /** Turbolenza che rimescola le nuvole, rispetto alla velocità dell'aria lì attorno. */
+    turbina: 0.2,
+    /** Quanto resta sospesa: metri al secondo verso l'alto fuori dalla scia. */
+    sale: 0.45,
+    /** Secondi in cui i segni soffiati sulla sabbia si cancellano. */
+    segni: 60,
+    /**
+     * Che cosa si alza da ogni terreno. `quanta` = da 0 a 1; `soglia` = vento a terra da cui comincia (m/s);
+     * `alta` = quanto sale rispetto alla sabbia; `colore` = tinta della polvere (sRGB); `grani` = che cosa vola via rasoterra e quanto.
+     */
+    superfici: {
+      sabbia: { quanta: 1, soglia: 5, alta: 1, colore: 0xd8b887, grani: 'sabbia', quanti: 0.75 },
+      terra: { quanta: 0.55, soglia: 6, alta: 0.7, colore: 0xb0906a, grani: 'sassolini', quanti: 0.35 },
+      secca: { quanta: 0.24, soglia: 7, alta: 0.55, colore: 0xb9a37a, grani: 'fili', quanti: 0.45 },
+      erba: { quanta: 0.05, soglia: 9, alta: 0.5, colore: 0xa39a78, grani: 'fili', quanti: 0.3 },
+      sottobosco: { quanta: 0.07, soglia: 8, alta: 0.6, colore: 0x8d7c5c, grani: 'foglie', quanti: 0.3 },
+      neve: { quanta: 0.95, soglia: 4.5, alta: 1.05, colore: 0xf4f7fb, grani: 'neve', quanti: 1 },
+      roccia: { quanta: 0.09, soglia: 9, alta: 0.4, colore: 0x9d968a, grani: 'sassolini', quanti: 0.16 },
+      ghiaia: { quanta: 0.2, soglia: 8, alta: 0.45, colore: 0xada596, grani: 'sassolini', quanti: 0.45 },
+      fango: { quanta: 0.05, soglia: 10, alta: 0.4, colore: 0x8a7558, grani: 'sassolini', quanti: 0.12 },
+      asfalto: { quanta: 0.05, soglia: 8, alta: 0.35, colore: 0xb5ab9a, grani: 'carta', quanti: 0.004 },
+      cemento: { quanta: 0.05, soglia: 8, alta: 0.35, colore: 0xb8b0a2, grani: 'carta', quanti: 0.004 },
+      acqua: { quanta: 0.22, soglia: 8, alta: 0.55, colore: 0xf2f6f8, grani: 'gocce', quanti: 0.9 },
+    },
+  },
+
+  /** Aria calda e fumo dietro gli scarichi dei motori. */
+  scarichi: {
+    /** Metri di getto caldo che si vedono tremolare, e raggio in fondo. */
+    lungo: 7,
+    largo: 0.95,
+    /** Quanto si sposta lo sfondo, in metri. */
+    trema: 0.035,
+    /** Velocità del getto alla bocca, in metri al secondo. */
+    getto: 22,
+    /** All'accensione: sbuffi al secondo, quanto coprono, quanto durano, e fino a quale frazione dei giri escono. */
+    sbuffi: 7,
+    fumo: 0.06,
+    vitaFumo: 3.2,
+    fumoFinoA: 0.3,
   },
 
   /** Disegno del terreno: riquadri che si dividono in quattro avvicinandosi. La forma viene da `npm run mondo`, i luoghi da `src/world/luoghi.json`. */
@@ -596,13 +682,6 @@ export const CONFIG = {
     declinazione: 5,
     /** Ora in cui il sole è più alto. */
     mezzogiorno: 13.25,
-    /** Nuvole: quanto cielo coprono e quanto sono dense (0-1). */
-    copertura: 0.42,
-    densita: 0.36,
-    /** Grana delle nuvole: più alto = più piccole e spezzate. */
-    quota: 0.7,
-    /** Velocità con cui scorrono (0 = ferme). */
-    velocitaNuvole: 0.00002,
     /** Velo di foschia attorno al sole e all'orizzonte. */
     foschia: 0.005,
     /** Azzurro del cielo: più alto = più carico, ma l'orizzonte ingiallisce. */
@@ -610,20 +689,72 @@ export const CONFIG = {
     /** Forza della luce diretta del sole e di quella diffusa del cielo. */
     forzaSole: 118,
     forzaCielo: 1.8,
-    /** Distanza, in metri, a cui la foschia copre circa due terzi del paesaggio. */
-    distanzaFoschia: 9500,
+    /** Quanto è chiaro il cielo di notte, e la fascia arancione dopo il tramonto. */
+    notte: 1.25,
+    crepuscolo: 1.5,
+    /** Di notte la luce diffusa conta tante volte di più: è l'occhio che si abitua al buio. */
+    occhioNotte: 4.5,
+    /** Luce diffusa che non manca mai quando il sole è basso o appena tramontato. */
+    luceMinima: 3.6,
+    /** Lo stesso all'alba e al tramonto, per sole e cielo; a mezzogiorno invece si stringe, altrimenti tutto è slavato. */
+    occhioSera: 1.9,
+    occhioMezzogiorno: 0.72,
+    /** Luna: quante ore prima del tramonto sorge, inclinazione, forza della sua luce e luminosità del disco. */
+    luna: { anticipo: 2.2, declinazione: 9, forza: 9, disco: 14 },
+    /** Luce sulle nuvole, diretta e diffusa. Il tempo che fa è in `src/world/meteo.ts`. */
+    nubi: { sole: 0.034, cielo: 0.62 },
+    /** Ogni quanti secondi, al massimo, si rifanno i riflessi mentre la luce cambia. */
+    ogniRiflessi: 0.6,
+    /** Secondi in cui il tempo cambia da un meteo all'altro: in volo, e mentre si sceglie nel pannello "Ora e meteo". */
+    cambiaMeteo: 25,
+    cambiaMeteoScegliendo: 4,
+    /** La tempesta di sabbia sta nel deserto: metri dal suo centro fino a cui è piena, e a cui finisce. */
+    tempesta: [1700, 2900],
+    /** Ore di gioco al minuto quando il tempo scorre: lento e veloce. */
+    scorre: { fermo: 0, lento: 0.1, veloce: 1 },
+  },
+
+  sporco: {
+    /** Secondi in una nuvola fitta (si vede a 20 metri) per impolverarsi del tutto, e quanto ci si può sporcare. */
+    impolvera: 45,
+    massimo: 0.62,
+    /** Secondi di pioggia per bagnarsi e per lavare via la polvere, e secondi per asciugarsi. */
+    bagna: 12,
+    lava: 25,
+    asciuga: 50,
+  },
+
+  pioggia: {
+    /** Gocce che cadono e schizzi a terra disegnati attorno alla telecamera con la pioggia piena. */
+    gocce: 3600,
+    schizzi: 900,
+    /** Metri al secondo a cui cadono, e secondi di scia che si vede di ognuna. */
+    cade: 8.5,
+    scia: 0.035,
+    /** Quanto si vedono: 1 = bianche. */
+    forza: 0.8,
+    /** Quanto si scuriscono e si lisciano terra, strade e muri bagnati. */
+    scurisce: 0.42,
+    liscia: 0.62,
   },
 
   ombre: {
-    /** Lato dell'immagine dell'ombra, in pixel. */
-    risoluzione: 4096,
-    /** Lato dell'area coperta dall'ombra, in metri. */
-    area: 190,
-    /** In vetrina e nelle foto, a meno di questi metri da un elicottero si copre un'area più piccola: ombre più nitide. */
-    vicino: 18,
-    areaVicina: 72,
-    /** Morbidezza del bordo. */
-    raggio: 1.6,
+    /** Lato delle tre immagini delle ombre, in puntini: elicottero con corda e carico, mondo vicino, mondo lontano. */
+    elicottero: 2048,
+    vicina: 2048,
+    larga: 2048,
+    /** Lato dell'area coperta dalle due mappe del mondo, in metri. */
+    areaVicina: 120,
+    areaLarga: 820,
+    /** Ogni quanti secondi si rifà comunque la mappa lontana, anche stando fermi. */
+    ogniLarga: 12,
+    /** Morbidezza del bordo delle ombre del mondo, in puntini. */
+    bordo: 1.5,
+    /** Quanto si allarga il bordo, in metri, per ogni metro tra l'elicottero e la sua ombra: il sole è largo mezzo grado. */
+    sfuma: 0.0093,
+    /** Quanta luce tolgono le pale in rotazione rispetto a quella vera, e quanto si intuisce ogni pala. */
+    disco: 2.4,
+    sfarfallio: 1,
   },
 
   piazzale: {
@@ -664,8 +795,5 @@ export const CONFIG = {
     secondiPerScena: 10,
     /** I primi secondi di ogni scena non contano: servono a preparare la grafica. */
     secondiScarto: 2,
-    particelle: 10_000,
-    /** Diametro delle nuvolette di prova, in metri. */
-    diametroParticelle: 1.5,
   },
 } as const;

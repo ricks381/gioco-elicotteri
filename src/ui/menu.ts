@@ -7,6 +7,7 @@ import { mostraCrediti } from './crediti';
 import { mostraDiagnosi } from './diagnosi';
 import { el, numero, tasto, testoVersione } from './dom';
 import { mostraImpostazioni } from './impostazioni';
+import { mostraOraMeteo } from './oraMeteo';
 import { avviaProva } from './prova';
 import { mostraProvaController } from './provaController';
 import type { InterfacciaVolo } from './volo';
@@ -89,7 +90,7 @@ export function creaMenu(gioco: Gioco, volo: InterfacciaVolo, ingressi: Ingressi
   altro.setAttribute('aria-expanded', 'false');
 
   const barra = el('nav', 'barra', scelta, ...decolli.map(([, b]) => b));
-  const alto = el('nav', 'alto', tasto('Comandi', '', () => mostraComandi(ingressi)), tasto('Impostazioni', '', () => mostraImpostazioni(gioco, volo, ingressi, () => {})), altro, altre);
+  const alto = el('nav', 'alto', tasto('Comandi', '', () => mostraComandi(ingressi)), tasto('Ora e meteo', '', () => mostraOraMeteo(gioco)), tasto('Impostazioni', '', () => mostraImpostazioni(gioco, volo, ingressi, () => {})), altro, altre);
   const interfaccia = el('div', 'interfaccia', scheda, alto, barra, el('p', 'versione', testoVersione()), el('p', 'invito-controller', 'Hai un controller? Premi un tasto del controller'));
   // B chiude prima l'elenco delle parti, poi il menu Altro
   interfaccia.addEventListener('indietro', (e) => {

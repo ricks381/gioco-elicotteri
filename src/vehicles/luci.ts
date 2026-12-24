@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { color, float, uniform, uv } from 'three/tsl';
 import { CONFIG } from '../config';
+import type { FaroAcceso } from '../fx/nuvola';
 import type { Impianti } from './impianti';
 import type { Stato } from './materiali';
 
@@ -122,5 +123,13 @@ export class Luci {
       }
     }
     if (this.faro) this.faro.intensity = s.faro ? c.faro.forza : 0;
+  }
+
+  /** Il faro di atterraggio, se è acceso: illumina anche la polvere sospesa. */
+  faroAcceso(): FaroAcceso | null {
+    const f = this.faro;
+    if (!f || f.intensity === 0) return null;
+    const p = f.getWorldPosition(new THREE.Vector3());
+    return { p, verso: f.target.getWorldPosition(new THREE.Vector3()).sub(p).normalize(), colore: f.color.clone().multiplyScalar(f.intensity), bordo: Math.cos(f.angle) };
   }
 }

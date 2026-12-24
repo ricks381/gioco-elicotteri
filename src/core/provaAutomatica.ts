@@ -1,14 +1,12 @@
 import * as THREE from 'three/webgpu';
 import { CONFIG } from '../config';
-import { ParticelleProva } from '../fx/particelleProva';
 import { ELICOTTERI, type IdElicottero } from '../vehicles/dati';
 import { BASE } from '../world/luoghi';
 import type { Gioco, Misure } from './gioco';
 
 export interface Risultato {
   scena: string;
-  /** null se la scena non si può provare su questo dispositivo. */
-  misure: Misure | null;
+  misure: Misure;
 }
 
 interface Pezzi {
@@ -21,7 +19,6 @@ interface Scena {
   risoluzione: number;
   /** Prepara la scena e restituisce come smontarla e cosa fare a ogni fotogramma. */
   prepara?: (g: Gioco) => Pezzi | Promise<Pezzi>;
-  soloWebGPU?: boolean;
   /** Nelle scene di volo la telecamera è quella del gioco. */
   camera?: (t: number) => { p: THREE.Vector3; b: THREE.Vector3 };
 }
@@ -31,12 +28,14 @@ const attorno = (cx: number, raggio: number, alto: number, giro: number, inizio:
   return { p: new THREE.Vector3(BASE.x + cx + Math.sin(a) * raggio, BASE.y + alto, BASE.z + Math.cos(a) * raggio), b: new THREE.Vector3(BASE.x + cx, BASE.y + guarda, BASE.z) };
 };
 
-const nuvola = (quante: number) => (g: Gioco) => {
-  const n = new ParticelleProva(g.motore.renderer, quante);
-  n.oggetto.position.set(BASE.x + CONFIG.vetrina.postoChinook, BASE.y, BASE.z);
-  g.motore.scena.add(n.oggetto);
-  return { smonta: () => n.libera(), avanza: () => n.avanza() };
-};
+/** La scena più pesante: il Chinook fermo a 5 metri sulla sabbia, con la telecamera dentro la nuvola. */
+async function nellaPolvere(g: Gioco): Promise<Pezzi> {
+  const s = await g.vola('ch47', { x: 3360, z: 3120, altezza: 5, prua: 285 });
+  s.telecamere.scegli('esterna');
+  s.volo.comandi.hovering = true;
+  g.leggiComandi = null;
+  return { smonta: () => g.atterra() };
+}
 
 /** Volo guidato vero, con fisica e telecamera esterna, zigzagando. */
 const volo = (id: IdElicottero, da: { x: number; z: number; altezza: number; prua: number }) => async (g: Gioco): Promise<Pezzi> => {
@@ -69,8 +68,7 @@ async function cordaCalata(g: Gioco): Promise<Pezzi> {
 }
 
 const P = CONFIG.prova;
-const { postoSeahawk: S, postoChinook: C } = CONFIG.vetrina;
-const mila = (n: number) => n.toLocaleString('it-IT');
+const { postoSeahawk: S } = CONFIG.vetrina;
 
 export const SCENE: readonly Scena[] = [
   { nome: 'Volo basso sui campi, risoluzione 1,5', risoluzione: 1.5, prepara: volo('seahawk', { x: 420, z: -300, altezza: 28, prua: 240 }) },
@@ -78,7 +76,7 @@ export const SCENE: readonly Scena[] = [
   { nome: 'Due elicotteri, risoluzione 1,5', risoluzione: 1.5, camera: attorno(0.5, 34, 7, 0.09, -1.7) },
   { nome: `${ELICOTTERI.seahawk.nome} da vicino, risoluzione 2,0`, risoluzione: 2, camera: attorno(S, 7.5, 2.4, 0.16, -2.9, 2) },
   { nome: 'Volo sul porto, risoluzione 1,5', risoluzione: 1.5, prepara: volo('ch47', { x: -200, z: 1330, altezza: 45, prua: 318 }) },
-  { nome: `${mila(P.particelle)} particelle, risoluzione 1,5`, risoluzione: 1.5, soloWebGPU: true, prepara: nuvola(P.particelle), camera: attorno(C, 30, 5, 0.09, -2.4) },
+  { nome: 'Chinook nella nuvola di sabbia, risoluzione 1,5', risoluzione: 1.5, prepara: nellaPolvere },
 ];
 
 /** Esegue tutte le scene una dopo l'altra. `mostra` riceve il nome della scena e i secondi rimasti. */
@@ -93,10 +91,6 @@ export async function eseguiProva(g: Gioco, mostra: (scena: string, secondi: num
   prepara();
   for (const [i, s] of SCENE.entries()) {
     const restanti = (SCENE.length - i) * P.secondiPerScena;
-    if (s.soloWebGPU && !g.motore.webgpu) {
-      risultati.push({ scena: s.nome, misure: null });
-      continue;
-    }
     g.motore.risoluzione(s.risoluzione);
     const pezzi = await s.prepara?.(g);
     const misure = await new Promise<Misure>((finita) => {

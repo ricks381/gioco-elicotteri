@@ -128,6 +128,6 @@ Terreno, mare, edifici, strade, barche, mezzi e alberi sono costruiti apposta pe
 
 ## Programmi
 
-- **Three.js** di mrdoob e collaboratori. Licenza MIT. https://threejs.org
+- **Three.js** di mrdoob e collaboratori. Licenza MIT. https://threejs.org (anche il colore del cielo e il modo di scolpire le nuvole, dal suo `SkyMesh`)
 - **Rapier** di Dimforge. Licenza Apache 2.0. https://rapier.rs
 - **Basis Universal** di Binomial. Licenza Apache 2.0. https://github.com/BinomialLLC/basis_universal

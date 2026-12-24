@@ -1,7 +1,7 @@
 import { CONFIG } from '../config';
 import type { IdElicottero } from '../vehicles/dati';
+import { type IdMeteo, METEO } from '../world/meteo';
 
-const METEO = ['sereno', 'nuvoloso', 'pioggia', 'vento', 'nebbia', 'sabbia'] as const;
 const CAMERE = ['esterna', 'abitacolo', 'gancio', 'portellone', 'cinematica', 'foto'] as const;
 
 export interface Parametri {
@@ -10,7 +10,7 @@ export interface Parametri {
   alt: number | null;
   hdg: number;
   ora: number;
-  meteo: (typeof METEO)[number];
+  meteo: IdMeteo;
   cam: (typeof CAMERE)[number] | null;
   carico: string | null;
   corda: number | null;

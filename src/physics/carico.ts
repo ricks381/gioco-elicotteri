@@ -6,7 +6,7 @@ import { ARIA } from './rotore';
 import type { Corda } from './corda';
 import { APPESI, SOLLEVABILI, type MondoFisico } from './mondo';
 import { GRAVITA, gradino, limita, rumore1 } from './numeri';
-import type { Volo } from './volo';
+import { soffioRotore } from './ventoRotore';
 
 /** Da quanti metri sopra la superficie si lascia andare un oggetto quando lo si posa. */
 export const SOPRA = 0.02;
@@ -294,21 +294,4 @@ export class Carico implements Agganciabile {
     this.mondo.carichi.delete(this);
     this.mondo.rapier.removeRigidBody(this.corpo);
   }
-}
-
-/** Velocità verso il basso dell'aria spinta dai rotori in un punto sotto l'elicottero, in m/s. */
-export function soffioRotore(volo: Volo, p: Vector3): number {
-  if (volo.parcheggiato || volo.giri < 0.3) return 0;
-  const { posizione, dischi } = volo.adesso;
-  const v = volo.dati.volo;
-  let w = 0;
-  v.rotori.forEach((r, i) => {
-    const spinta = Math.max(0, dischi[i]!.carico * ((volo.carattere.reggeKg * GRAVITA) / v.rotori.length));
-    const vi = Math.sqrt(spinta / (2 * ARIA * Math.PI * r.raggio * r.raggio));
-    const giu = posizione.y + r.centro[1] - p.y;
-    const largo = Math.hypot(p.x - posizione.x, p.z - posizione.z);
-    // la colonna d'aria accelera fino a un raggio sotto il disco, poi si allarga e si spegne; in velocità resta indietro
-    w += vi * (1 + gradino(giu, 0, r.raggio)) * (1 - gradino(giu, r.raggio * 1.2, r.raggio * 5)) * (1 - gradino(largo, r.raggio * 0.8, r.raggio * 1.5)) * (giu > 0 ? 1 : 0) * (1 - gradino(volo.letture.aria, 8, 20));
-  });
-  return w / v.rotori.length + (v.rotori.length > 1 ? w * 0.15 : 0);
 }

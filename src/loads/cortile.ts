@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { CONFIG } from '../config';
 import { Cinghie } from './cinghie';
+import { STRATI, strato } from '../fx/ombre';
 import type { Rilievo } from '../world/rilievo';
 import { CARICHI, type IdCarico } from './dati';
 import { Funi } from './funi';
@@ -33,6 +34,13 @@ export class Pezzo extends Cinghie {
   segnala(si: boolean): void {
     if (si && !this.contorno) this.gruppo.add((this.contorno = this.modelli.contorno(this.modelli.geometria(this.cosa, 1))));
     if (this.contorno) this.contorno.visible = si;
+  }
+
+  private quale = 0;
+
+  /** In quale mappa delle ombre va. */
+  inStrato(s: number): void {
+    if (s !== this.quale) strato(this.gruppo, (this.quale = s));
   }
 
   /** Livello di dettaglio: 0 completo, 1 leggero, altrimenti ci pensa il disegno d'insieme. */
@@ -68,6 +76,7 @@ export class Cortile {
   /** L'oggetto si è fermato qui: entra nel disegno d'insieme. */
   posato(p: Pezzo): void {
     p.vivo = false;
+    p.inStrato(STRATI.mondo);
     const m = p.matrice();
     for (const { pezzi, livelli } of this.insiemi) {
       const i = pezzi.indexOf(p);

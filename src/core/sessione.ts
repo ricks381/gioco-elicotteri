@@ -1,12 +1,12 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three/webgpu';
 import { CONFIG } from '../config';
+import { STRATI, strato } from '../fx/ombre';
 import type { Agganciabile } from '../physics/carico';
 import type { Comandi } from '../physics/controllo';
 import type { Onde } from '../physics/onde';
 import { MondoFisico, type Ostacolo } from '../physics/mondo';
 import { gradino, limita } from '../physics/numeri';
-import { soffioATerra } from '../physics/soffio';
 import { Volo, type Evento, type Partenza } from '../physics/volo';
 import type { IdElicottero } from '../vehicles/dati';
 import type { Elicottero } from '../vehicles/elicottero';
@@ -106,20 +106,31 @@ export class Sessione {
     v.parcheggia(true);
   }
 
+  private tempo = { vento: 0, raffiche: 0 };
+
   /** Vento, carburante e modalità scelti nelle impostazioni. */
   applicaImpostazioni(): void {
     const i = this.impostazioni;
     for (const v of this.voli.values()) {
-      v.vento.velocita = CONFIG.vento.scelte[i.vento];
       v.vento.scossoni = i.modalita === 'assistita' ? CONFIG.vento.isolotto.assistita : 1;
       v.vento.faro = { x: FARO.x, z: FARO.z, base: FARO.base, alto: 26 };
       v.consumaCarburante = i.carburante;
       v.motore.durataAvvio = i.avvioRapido ? CONFIG.volo.avvioRapido : CONFIG.volo.avvioCompleto;
     }
+    this.soffia(this.tempo);
     const v = this.volo;
     if (v.controllo.modalita !== i.modalita) {
       v.controllo.modalita = i.modalita;
       v.comandi.collettivo = limita(v.letture.passo, 0, 1);
+    }
+  }
+
+  /** Vento del tempo che fa: vince il più forte tra questo e quello scelto nelle impostazioni. */
+  soffia(tempo: { vento: number; raffiche: number }): void {
+    this.tempo = tempo;
+    for (const v of this.voli.values()) {
+      v.vento.velocita = Math.max(CONFIG.vento.scelte[this.impostazioni.vento], tempo.vento);
+      v.vento.raffiche = tempo.raffiche;
     }
   }
 
@@ -224,7 +235,7 @@ export class Sessione {
   /** Come lo vede chi sta a terra: auto, gabbiani, segnalatore. */
   get visitatore(): Visitatore {
     const v = this.volo;
-    return { p: this.elicottero.radice.position, prua: v.letture.prua, alto: v.letture.altezza, gira: v.giri > 0.25, soffio: (x, z) => soffioATerra(v, x, z), mondo: this.mondo };
+    return { p: this.elicottero.radice.position, prua: v.letture.prua, alto: v.letture.altezza, gira: v.giri > 0.25, soffio: (x, z) => v.scia.soffia(x, z), mondo: this.mondo };
   }
 
   private pulisci(): void {
@@ -344,6 +355,7 @@ export class Sessione {
       corpo.setLinvel(via, true);
       corpo.setAngvel(giro, true);
       this.motore.scena.add(oggetto);
+      strato(oggetto, STRATI.mondo);
       this.detriti.push({ corpo, oggetto });
     });
   }

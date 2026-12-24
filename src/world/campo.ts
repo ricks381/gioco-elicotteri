@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { abs, attribute, color, float, floor, Fn, fract, hash, int, max, mix, mx_noise_float, normalLocal, normalMap, positionLocal, positionWorld, cameraPosition, smoothstep, step, texture, uniform, uniformArray, vec2, vec3 } from 'three/tsl';
+import { abs, attribute, color, float, floor, Fn, fract, hash, int, max, mix, mx_noise_float, normalLocal, normalMap, positionLocal, positionWorld, cameraPosition, smoothstep, step, texture, uniformArray, vec2, vec3 } from 'three/tsl';
 import { CONFIG } from '../config';
 import { scarica } from '../core/errori';
 import type { Ostacolo } from '../physics/mondo';
@@ -15,9 +15,11 @@ const PALO = 5;
 export class Campo {
   readonly gruppo = new THREE.Group();
   readonly ostacoli: Ostacolo[] = [];
-  /** Per ogni pezzo della manica a vento: dove comincia (x, y) e quanto è piegato (coseno, seno). L'ultimo è il palo, che sta dritto. */
-  private readonly pieghe = Array.from({ length: PALO + 1 }, () => new THREE.Vector4(0, 0, 1, 0));
-  private readonly verso = uniform(new THREE.Vector2(1, 0));
+  /** Per ogni pezzo di ogni manica a vento: dove comincia (x, y) e quanto è piegato (coseno, seno). L'ultimo di ognuna è il palo, che sta dritto. */
+  private pieghe: THREE.Vector4[] = [];
+  /** Da che parte tira ogni manica. */
+  private versi: THREE.Vector4[] = [];
+  private posti: THREE.Vector4[] = [];
 
   private constructor(private readonly mappe: THREE.Texture[]) {
     const p = CONFIG.piazzale;
@@ -86,11 +88,14 @@ export class Campo {
 
   /** Tutte le maniche a vento in un solo disegno: palo e cinque anelli di stoffa, piegati dalla scheda video. */
   private stoffa(posti: THREE.Vector4[]): THREE.Mesh {
-    const pezzi = posti.flatMap((posto) => Array.from({ length: PALO + 1 }, (_, i) => {
+    this.posti = posti;
+    this.pieghe = posti.flatMap(() => Array.from({ length: PALO + 1 }, () => new THREE.Vector4(0, 0, 1, 0)));
+    this.versi = posti.map(() => new THREE.Vector4(1, 0, 0, 0));
+    const pezzi = posti.flatMap((posto, quale) => Array.from({ length: PALO + 1 }, (_, i) => {
       const [r1, r2] = [0.46 - i * 0.055, 0.46 - (i + 1) * 0.055];
       const g = i === PALO ? new THREE.CylinderGeometry(0.05, 0.09, 7, 10).translate(0, 3.5, 0) : new THREE.CylinderGeometry(r2, r1, 0.74, 14, 1, true).rotateZ(-Math.PI / 2).translate(0.36, 0, 0);
       const n = g.getAttribute('position').count;
-      g.setAttribute('anello', new THREE.BufferAttribute(new Float32Array(n).fill(i), 1));
+      g.setAttribute('anello', new THREE.BufferAttribute(new Float32Array(n).fill(i + quale * (PALO + 1)), 1));
       g.setAttribute('posto', new THREE.BufferAttribute(new Float32Array(n * 4).map((_, k) => posto.getComponent(k % 4)), 4));
       return g;
     }));
@@ -102,13 +107,14 @@ export class Campo {
       const x = v.x.mul(piega.z).sub(v.y.mul(piega.w));
       return vec3(x, v.x.mul(piega.w).add(v.y.mul(piega.z)), v.z);
     };
-    const verso = (v: THREE.Node<'vec3'>) => vec3(v.x.mul(this.verso.x).add(v.z.mul(this.verso.y)), v.y, v.z.mul(this.verso.x).sub(v.x.mul(this.verso.y)));
+    const tira = uniformArray(this.versi, 'vec4').element(int(quale.add(0.5)).div(PALO + 1)) as unknown as THREE.Node<'vec4'>;
+    const verso = (v: THREE.Node<'vec3'>) => vec3(v.x.mul(tira.x).add(v.z.mul(tira.y)), v.y, v.z.mul(tira.x).sub(v.x.mul(tira.y)));
     m.positionNode = Fn(() => {
       normalLocal.assign(verso(gira(normalLocal)));
       return verso(gira(positionLocal).add(vec3(piega.xy, 0))).mul(posto.w).add(posto.xyz);
     })();
     // arancione e bianco a strisce; il palo, che è il numero 5, resta bianco
-    m.colorNode = mix(color(0xe2541b), color(0xf1ede2), step(0.5, quale.add(0.5).floor().mod(2)));
+    m.colorNode = mix(color(0xe2541b), color(0xf1ede2), step(0.5, quale.add(0.5).floor().mod(PALO + 1).mod(2)));
     const o = new THREE.Mesh(mergeGeometries(pezzi), m);
     o.name = 'maniche';
     o.frustumCulled = false;
@@ -122,19 +128,28 @@ export class Campo {
     for (const [x, y, z, scala = 1] of posti) this.ostacoli.push({ forma: 'cilindro', x, y: y + 3.5 * scala, z, raggio: 0.12, mezzaAltezza: 3.5 * scala });
   }
 
-  /** Muove le maniche a vento. */
-  aggiorna(vento: THREE.Vector3, tempo: number): void {
-    const forza = Math.hypot(vento.x, vento.z);
-    const teso = Math.min(1, forza / 9);
-    const verso = Math.atan2(-vento.z, vento.x);
-    this.verso.value.set(Math.cos(verso), Math.sin(verso));
-    // ogni anello è attaccato alla fine di quello prima: posto e angolo si sommano
-    let [x, y, angolo] = [0.1, 6.8, 0];
-    for (let k = 0; k < PALO; k++) {
-      angolo += -(1 - teso) * (k === 0 ? 1.15 : 0.1) + Math.sin(tempo * (2 + forza * 0.5) - k * 0.9) * 0.1 * Math.min(1, forza / 3);
-      this.pieghe[k]!.set(x, y, Math.cos(angolo), Math.sin(angolo));
-      x += Math.cos(angolo) * 0.72;
-      y += Math.sin(angolo) * 0.72;
-    }
+  /** Muove le maniche a vento: ognuna sente il vento e, se è vicina, l'aria del rotore (`raso`). */
+  aggiorna(vento: THREE.Vector3, tempo: number, raso: ((x: number, z: number) => THREE.Vector2) | null): void {
+    this.posti.forEach((posto, i) => {
+      const qui = raso?.(posto.x, posto.z);
+      const [vx, vz] = [vento.x + (qui?.x ?? 0) * 0.7, vento.z + (qui?.y ?? 0) * 0.7];
+      const forza = Math.hypot(vx, vz);
+      const teso = Math.min(1, forza / 9);
+      const gira = this.versi[i]!;
+      // la direzione cambia piano: la stoffa ha un peso
+      gira.x += (vx / Math.max(0.1, forza) - gira.x) * 0.08;
+      gira.y += (-vz / Math.max(0.1, forza) - gira.y) * 0.08;
+      const lungo = Math.hypot(gira.x, gira.y) || 1;
+      gira.x /= lungo;
+      gira.y /= lungo;
+      // ogni anello è attaccato alla fine di quello prima: posto e angolo si sommano
+      let [x, y, angolo] = [0.1, 6.8, 0];
+      for (let k = 0; k < PALO; k++) {
+        angolo += -(1 - teso) * (k === 0 ? 1.15 : 0.1) + Math.sin(tempo * (2 + Math.min(forza, 14) * 0.5) - k * 0.9 + i) * 0.1 * Math.min(1, forza / 3);
+        this.pieghe[i * (PALO + 1) + k]!.set(x, y, Math.cos(angolo), Math.sin(angolo));
+        x += Math.cos(angolo) * 0.72;
+        y += Math.sin(angolo) * 0.72;
+      }
+    });
   }
 }

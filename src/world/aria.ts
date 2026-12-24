@@ -1,5 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, cameraProjectionMatrix, cameraViewMatrix, float, Fn, instanceIndex, normalLocal, positionGeometry, smoothstep, texture, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { soffio } from '../fx/scia';
+import type { Terna } from '../fx/tipi';
 import type { V3 } from './cantiere';
 
 /** Ciò che il vento muove: fumo dai camini e bandiere. Due disegni in tutto. */
@@ -25,7 +27,8 @@ export class Aria {
     const eta = this.tempo.mul(0.09).add(n.div(sbuffi)).fract();
     const caso = n.mul(12.9898).sin().mul(43.7).fract();
     m.vertexNode = Fn(() => {
-      const via = vec3(this.vento.x, 0, this.vento.z).mul(eta.pow(1.25).mul(6.5));
+      const spinto = soffio(attribute<'vec3'>('camino', 'vec3') as Terna);
+      const via = vec3(this.vento.x.add(spinto.x), 0, this.vento.z.add(spinto.y)).mul(eta.pow(1.25).mul(6.5));
       const su = eta.sqrt().mul(5.5).add(eta.mul(1.5));
       const p = attribute<'vec3'>('camino', 'vec3').add(via).add(vec3(caso.sub(0.5).mul(eta).mul(1.8), su, caso.mul(7).sin().mul(eta))).toVar();
       const r = float(0.28).add(eta.mul(2.6));
@@ -61,11 +64,14 @@ export class Aria {
     const m = new THREE.MeshStandardNodeMaterial({ name: 'bandiere', side: THREE.DoubleSide, roughness: 0.9 });
     const asta = attribute<'vec4'>('asta', 'vec4');
     const p = positionGeometry;
-    const forza = this.vento.length();
-    const verso = this.vento.div(forza.max(0.01));
-    const teso = smoothstep(0.5, 7, forza);
-    const t = this.tempo.mul(forza.mul(0.55).add(2.2)).add(asta.x);
     m.positionNode = Fn(() => {
+      const via = soffio(asta.xyz as Terna);
+      const qui = this.vento.add(vec3(via.x, 0, via.y)).toVar();
+      const forza = qui.length().toVar();
+      const verso = qui.div(forza.max(0.01)).toVar();
+      const teso = smoothstep(0.5, 7, forza).toVar();
+      // il ritmo dello sventolio segue il vento comune: se cambiasse con quello del rotore, il drappo farebbe scatti
+      const t = this.tempo.mul(this.vento.length().mul(0.55).add(2.2)).add(this.tempo.mul(9).mul(smoothstep(3, 12, via.length()))).add(asta.x);
       const x = p.x;
       const onda = x.mul(4.2).sub(t.mul(1.6)).add(p.y.mul(0.8)).sin().mul(0.13).add(x.mul(7.7).sub(t.mul(2.3)).sin().mul(0.045)).mul(x.div(1.5));
       // con poco vento il drappo cade lungo l'asta

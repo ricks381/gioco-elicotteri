@@ -1,8 +1,10 @@
 import * as THREE from 'three/webgpu';
 import {
-  attribute, cameraPosition, distance, float, Fn, max, mix, normalize, positionLocal, positionWorld, property, select, smoothstep, texture, transformNormalToView, uniform, uniformArray, varying, vec2, vec3,
+  attribute, cameraPosition, distance, float, Fn, If, max, mix, normalize, positionLocal, positionWorld, property, select, smoothstep, texture, transformNormalToView, uniform, uniformArray, varying, vec2, vec3,
 } from 'three/tsl';
 import { CONFIG } from '../config';
+import { leggiImpronta } from '../fx/nuvola';
+import { dalCentro, raso as soffiaRaso, scia } from '../fx/scia';
 import { CRESTA, Onde, ONDE } from '../physics/onde';
 import type { MondoAperto } from './genera';
 import { luceFaro } from './faro';
@@ -228,7 +230,38 @@ export class Mare {
       const liscia = smoothstep(0, 1.2, acqua).mul(0.75).add(0.25);
       // guardando raso l'acqua le facce ripide si nascondono a vicenda: restano quelle dolci
       const raso = vista.y.mul(3.2).add(0.22).clamp();
-      const inclina = pende.add(somma.mul(vento).mul(liscia)).mul(raso).toVar();
+      const inclina = pende.add(somma.mul(vento).mul(liscia)).toVar();
+      // sotto il rotore: il centro si schiaccia, attorno corrono cerchi fitti, e il soffio strappa schiuma a strisce
+      const bianco = float(0).toVar();
+      const soffio = soffiaRaso(p.xz as Coppia).length().toVar();
+      const orma = leggiImpronta(p.xz as Coppia).y.toVar();
+      // proprio al centro l'aria è ferma, ma l'acqua è schiacciata lo stesso
+      const sotto = dalCentro(p.xz as Coppia).length().lessThan(scia.misure.x.mul(1.2)).and(scia.misure.y.greaterThan(4));
+      If(soffio.greaterThan(1.5).or(orma.greaterThan(0.3)).or(sotto), () => {
+        const { cerchi, centro, corona } = CONFIG.mare.rotore;
+        const via = dalCentro(p.xz as Coppia).toVar();
+        const lungo = via.length().max(0.01).toVar();
+        const s = lungo.div(scia.misure.x).toVar();
+        const verso2 = via.div(lungo).toVar();
+        const forte = smoothstep(2, 20, soffio).toVar();
+        const dentro = smoothstep(1.15, 0.35, s).mul(smoothstep(4, 14, scia.misure.y)).toVar();
+        inclina.mulAssign(max(forte, dentro).mul(-0.65).add(1));
+        // anelli di due misure, mai perfetti: la fase la sposta il disegno delle increspature
+        const storto = texture(increspa, p.xz.div(37)).b.mul(2.6).add(texture(increspa, p.zx.div(13)).b.mul(1.4)).toVar();
+        const anello = (metri: number, veloce: number) => lungo.mul(6.283 / metri).sub(scia.tempo.mul((veloce * 6.283) / metri)).add(storto).cos();
+        const onde2 = anello(2.7, 5.5).mul(0.6).add(anello(1.15, 4).mul(0.55)).mul(smoothstep(0.3, 0.9, s)).toVar();
+        inclina.addAssign(verso2.mul(onde2.mul(forte).mul(cerchi)));
+        // strisce di schiuma nel verso del vento, che corrono verso l'esterno
+        const giro = via.y.atan(via.x).div(Math.PI * 2).toVar();
+        const striscia = (n: number, passo: number, corre: number) => texture(increspa, vec2(lungo.div(passo).sub(scia.tempo.mul(corre / passo)), giro.mul(n))).level(float(1)).b;
+        const filo = striscia(4, 26, 9).mul(0.6).add(striscia(9, 11, 13).mul(0.55)).toVar();
+        bianco.assign(dentro.mul(centro).mul(filo.mul(0.7).add(0.5)));
+        const anelloLargo = smoothstep(0.7, 1.15, s).mul(smoothstep(2.3, 1.15, s)).mul(forte);
+        bianco.assign(max(bianco, anelloLargo.mul(corona).mul(smoothstep(0.42, 0.8, filo.add(onde2.mul(0.2))))));
+        // dopo il passaggio resta un po' di schiuma che si dirada
+        bianco.assign(max(bianco, smoothstep(0.5, 1, orma).mul(0.3).mul(smoothstep(0.4, 0.8, storto.mul(0.25)))));
+      });
+      inclina.mulAssign(raso);
       // guardata di sbieco, la faccia dell'onda che si vede è quella rivolta verso chi guarda
       const n = normalize(vec3(inclina.x.negate(), 1, inclina.y.negate())).toVar();
       n.assign(normalize(n.add(vista.mul(max(n.dot(vista).negate().add(0.04), 0)))));
@@ -247,6 +280,7 @@ export class Mare {
       const buchi = mix(float(1.3), float(0.85), smoothstep(50, 320, d));
       const piena = max(frange.mul(1.45).sub(bolle.oneMinus().mul(buchi)), creste.mul(1.45).sub(bolle.oneMinus().mul(0.85)));
       const schiuma = smoothstep(0, 0.55, piena).mul(max(frange, creste).mul(1.6).min(1)).toVar();
+      schiuma.assign(max(schiuma, bianco.mul(bolle.mul(0.55).add(0.55)).clamp()));
 
       // quanto fondo si vede: dipende da quanta acqua attraversa lo sguardo
       const attraversa = acqua.max(0).div(vista.y.max(0.32)).toVar();

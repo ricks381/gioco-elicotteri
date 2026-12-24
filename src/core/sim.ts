@@ -1,4 +1,6 @@
 import * as THREE from 'three/webgpu';
+import { CONFIG } from '../config';
+import type { IdMeteo } from '../world/meteo';
 import type { IdCarico } from '../loads/dati';
 import type { IdElicottero } from '../vehicles/dati';
 import { ELICOTTERI } from '../vehicles/dati';
@@ -55,6 +57,8 @@ export function creaSim(gioco: Gioco) {
   return {
     versione: __VERSIONE__,
     gioco,
+    /** Tutti i valori regolabili: gli script di prova li cambiano al volo. */
+    config: CONFIG,
     stato: () => {
       return {
         vista: gioco.vista,
@@ -68,14 +72,14 @@ export function creaSim(gioco: Gioco) {
         volo: statoVolo(gioco),
       };
     },
-    imposta: (s: { vista?: Vista; ora?: number; parti?: boolean; gira?: boolean; risoluzione?: number; nuvole?: number }) => {
+    imposta: (s: { vista?: Vista; ora?: number; parti?: boolean; gira?: boolean; risoluzione?: number; meteo?: IdMeteo }) => {
       if (s.gira !== undefined) gioco.giraDaSola(s.gira);
       if (s.risoluzione !== undefined) {
         gioco.risoluzioneAutomatica = false;
         gioco.motore.risoluzione(s.risoluzione);
       }
       if (s.vista !== undefined) gioco.guarda(s.vista, true);
-      if (s.nuvole !== undefined) gioco.nuvole(s.nuvole);
+      if (s.meteo !== undefined) gioco.cambiaMeteo(s.meteo, true);
       if (s.ora !== undefined) gioco.ora(s.ora);
       if (s.parti !== undefined) gioco.mostraParti(s.parti);
     },

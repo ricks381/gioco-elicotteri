@@ -3,6 +3,8 @@ import { attribute, cameraPosition, cross, float, Fn, fwidth, hash, max, mix, no
 import { CONFIG } from '../config';
 import { scarica } from '../core/errori';
 import { leggiKtx2 } from '../core/glb';
+import { soffio } from '../fx/scia';
+import type { Terna } from '../fx/tipi';
 import type { MondoFisico, Ostacolo } from '../physics/mondo';
 import { luceFaro } from './faro';
 import { MaterialeOpaco } from './opaco';
@@ -249,6 +251,11 @@ export class Vegetazione {
       const onda = t.sin().mul(0.5).add(t.mul(2.3).add(p.x).sin().mul(0.3)).add(0.6);
       const trema = this.tempo.mul(6.5).add(p.x.mul(2.1)).add(p.y.mul(1.7)).add(p.z.mul(2.6)).sin().mul(0.035);
       const alto = p.y.div(posto.w).max(0);
+      // sotto il rotore: chioma spinta via e rami che frustano
+      const via = soffio(posto.xyz.add(vec3(0, p.y, 0)) as Terna).toVar();
+      const sbatte = via.length().toVar();
+      p.addAssign(vec3(via.x, 0, via.y).mul(onda.mul(0.35).add(0.75)).mul(alto.mul(alto)).mul(posto.w).mul(0.0034).mul(luce.y.mul(0.6).add(0.4)));
+      p.addAssign(vec3(this.tempo.mul(17).add(p.x.mul(3.1)).add(p.y.mul(2.3)).sin(), this.tempo.mul(21).add(p.z.mul(2.7)).sin().mul(0.7), this.tempo.mul(19).add(p.y.mul(3.7)).sin()).mul(sbatte.mul(0.0062)).mul(luce.y));
       p.addAssign(vec3(this.vento.x, 0, this.vento.z).mul(onda.mul(alto.mul(alto)).mul(posto.w).mul(0.0022).mul(luce.y.mul(0.5).add(0.5))));
       p.addAssign(vec3(trema, trema.mul(0.6), trema.negate()).mul(luce.y).mul(forza.mul(0.12).min(1.4)));
       normalLocal.assign(gira(normalLocal).normalize());

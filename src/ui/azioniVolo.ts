@@ -7,7 +7,9 @@ import type { Pilota } from '../input/pilota';
 import type { Telecamera } from '../core/telecamere';
 import { ELICOTTERI, type IdElicottero } from '../vehicles/dati';
 import type { ComandiGancio } from './gancio';
+import { testoOra } from './oraMeteo';
 import { suona } from './suoni';
+import { NOMI_METEO } from '../world/meteo';
 
 interface Voce {
   fai: (s: Sessione) => void;
@@ -32,6 +34,7 @@ export interface Interfaccia {
   /** L'elicottero ai comandi è cambiato o è ripartito. */
   ricollega(): void;
   orientaFaro(): void;
+  oraMeteo(): void;
 }
 
 const altro = (s: Sessione): IdElicottero => (s.attivo === 'ch47' ? 'seahawk' : 'ch47');
@@ -204,6 +207,7 @@ export class AzioniVolo {
     comandi: { fai: () => this.ui.comandi() },
     pausa: { fai: () => this.ui.pausa() },
     mappa: { fai: () => this.ui.mappa() },
+    oraMeteo: { stato: () => `${testoOra(this.gioco.oraGiorno)}, ${NOMI_METEO[this.gioco.meteo.quale].toLowerCase()}`, fai: () => this.ui.oraMeteo() },
   };
 
   private troppoVeloce(): string {

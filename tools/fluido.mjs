@@ -7,7 +7,7 @@ import { apri } from './browser.mjs';
 const LIMITI = { programmi: 0, texture: 0, megabyte: 2 };
 const FOTOGRAMMI = 12;
 
-async function volo(parametri, scene, rifai = false) {
+async function volo(parametri, scene, { rifai = false, tempi = false } = {}) {
   const b = await apri({ schermo: { width: 590, height: 410 } });
   try {
     await b.pagina.addInitScript(() => {
@@ -68,6 +68,29 @@ async function volo(parametri, scene, rifai = false) {
         console.log(`${ok ? 'ok ' : 'NO '} ${testo}`);
       }
     }
+    if (tempi) {
+      const r = await b.pagina.evaluate(async () => {
+        const s = window.__sim;
+        const c = window.__conta;
+        let piove = false;
+        const giro = async () => {
+          const conti = {};
+          for (const meteo of ['nuvoloso', 'pioggia', 'vento', 'nebbia', 'sabbia', 'sereno']) {
+            Object.assign(c, { programmi: 0, texture: 0 });
+            s.imposta({ meteo });
+            for (let i = 0; i < 3; i++) { s.gioco.avanza(1000 / 60); await new Promise((q) => setTimeout(q, 0)); }
+            conti[meteo] = [c.programmi, c.texture];
+            if (meteo === 'pioggia') piove = s.gioco.motore.scena.getObjectByName('pioggia').visible;
+          }
+          return conti;
+        };
+        return { primo: await giro(), dopo: await giro(), piove, polvere: s.gioco.effetti.polvere.totale };
+      });
+      const scrivi = (g) => Object.entries(g).map(([k, [p, t]]) => `${k} ${p}/${t}`).join(', ');
+      const ok = r.polvere > 1 && r.piove && Object.values(r.dopo).flat().every((n) => n === 0);
+      if (!ok) process.exitCode = 1;
+      console.log(`${ok ? 'ok ' : 'NO '} cambiando il tempo non si rifà nulla (programmi/immagini: ${scrivi(r.dopo)}; la prima volta: ${scrivi(r.primo)}; polvere ${r.polvere.toFixed(0)}, pioggia ${r.piove ? 'visibile' : 'ASSENTE'})`);
+    }
     if (b.errori.length) throw new Error(b.errori.join('\n'));
   } finally {
     await b.chiudi();
@@ -81,5 +104,6 @@ await Promise.all([
     ['Seahawk, corda calata, riquadro spento', 's.gioco.impostazioni.riquadro = false'],
     ['Seahawk, vista dal gancio', "s.gioco.sessione.telecamere.tipo = 'gancio'"],
   ]),
-  volo('heli=ch47&carico=camion&corda=15', [['Chinook con il camion', '']], true),
+  volo('heli=ch47&carico=camion&corda=15', [['Chinook con il camion', '']], { rifai: true }),
+  volo('heli=ch47&pos=3360,3120&alt=5&hdg=285', [['Chinook nella nuvola di sabbia', 's.comandi({ hovering: true })']], { tempi: true }),
 ]);

@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { CONFIG } from '../config';
+import { type Corpo, STRATI, strato } from '../fx/ombre';
 import { Carico, SOPRA, type Agganciabile, type PosaCarico } from '../physics/carico';
 import { Corda } from '../physics/corda';
 import type { MondoFisico } from '../physics/mondo';
@@ -54,7 +55,10 @@ export class Operazioni {
       return { pezzo, carico };
     });
     this.attrezzi = new Map([...voli].map(([id, v]) => [id, new Attrezzo(new Corda(mondo, v, 'gancio'), cortile.modelli)]));
-    for (const a of this.attrezzi.values()) this.gruppo.add(a.gruppo);
+    for (const a of this.attrezzi.values()) {
+      this.gruppo.add(a.gruppo);
+      strato(a.gruppo, STRATI.elicottero);
+    }
     const seahawk = voli.get('seahawk')!;
     const { punti, apice } = CONFIG.trasporto;
     // la testa del rotore è una scatola in più, su cui le cinghie si appoggiano
@@ -352,9 +356,28 @@ export class Operazioni {
       this.cinghie.posto = { posizione: new THREE.Vector3().lerpVectors(prima.posizione, adesso.posizione, k), rotazione: new THREE.Quaternion().slerpQuaternions(prima.rotazione, adesso.rotazione, k) };
       vivi.push({ pezzo: this.cinghie, appeso: portato.corda !== null });
     }
+    // chi è appeso va nella mappa delle ombre dell'elicottero, chi cade o rotola in quella del mondo
+    for (const o of this.oggetti) if (o.pezzo.vivo) o.pezzo.inStrato(o === appeso ? STRATI.elicottero : STRATI.mondo);
     const suo = this.attrezzi.get(this.attivo);
     for (const a of this.attrezzi.values()) a.anima(k, dt, a === suo ? vivi : []);
     this.squadra?.anima(k, dt);
+  }
+
+  /** Vero se quell'elicottero pende da questo. */
+  porta(id: IdElicottero): boolean {
+    return id !== this.attivo && this.trasportato?.corda != null;
+  }
+
+  /** Ciò che pende dalla corda in uso, per la mappa delle ombre: il carico, la persona o il gancio vuoto. */
+  corpo(): Corpo | null {
+    const c = this.corda;
+    if (c.riposto) return null;
+    const appeso = this.appeso;
+    if (this.trasportato?.corda) return { centro: this.cinghie.posto.posizione.clone(), raggio: 9.5 };
+    if (!appeso) return { centro: this.attrezzo.vista.clone(), raggio: this.soccorso?.attivo ? 1.6 : 0.8 };
+    const { center, radius } = this.cortile.modelli.geometria(appeso.pezzo.cosa).boundingSphere!;
+    const { posizione, rotazione } = appeso.pezzo.posto;
+    return { centro: center.clone().applyQuaternion(rotazione).add(posizione), raggio: radius };
   }
 
   /** Fine del volo: corde raccolte, oggetti fermi dove sono. */

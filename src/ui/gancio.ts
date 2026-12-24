@@ -5,9 +5,9 @@ import { salvaImpostazioni } from '../core/impostazioni';
 import { PartenzaLenta } from '../input/curve';
 import type { Ingressi } from '../input/ingressi';
 import { el, numero } from './dom';
-import { glifo } from './glifi';
 import { icona } from './icone';
 import { posto } from './leve';
+import { componi } from './scritte';
 import { suona } from './suoni';
 
 /** Pulsante che conta finché il dito resta giù, anche mentre altre dita tengono le leve. */
@@ -46,7 +46,10 @@ export class ComandiGancio {
     tenuto(icona('giu'), 'Cala la corda', 'freccia-corda cala', (giu) => (this.dito.cala = giu)),
     this.gancio,
   );
-  private readonly nome = el('div', 'etichetta', el('strong'), el('span'), el('em', '', glifo('A'), 'Aggancia'));
+  /** Il tasto che aggancia, scritto accanto al nome quando si usa il controller. */
+  private readonly invitoNome = el('em');
+  private schemaScritto: Ingressi['schema'] | null = null;
+  private readonly nome = el('div', 'etichetta', el('strong'), el('span'), this.invitoNome);
   private readonly altezza = el('b');
   private readonly riquadro: HTMLElement;
   private readonly dito = { gancio: false, cala: false, recupera: false };
@@ -213,6 +216,11 @@ export class ComandiGancio {
       if (n.textContent !== a.chi.nome) n.textContent = a.chi.nome;
       if (kg.textContent !== peso) kg.textContent = peso;
       this.nome.dataset.tono = troppo ? 'grave' : '';
+      this.invitoNome.hidden = troppo;
+      if (this.ingressi.fonte === 'controller' && this.schemaScritto !== this.ingressi.schema) {
+        this.schemaScritto = this.ingressi.schema;
+        this.invitoNome.replaceChildren(...componi('{gancio||@ Aggancia}', this.ingressi));
+      }
       // sotto l'oggetto, così non copre né lui né il gancio
       const x = ((p.x + 1) / 2) * innerWidth;
       const y = ((1 - p.y) / 2) * innerHeight;
@@ -244,6 +252,7 @@ export class ComandiGancio {
     if (n.textContent !== 'Persona da soccorrere') n.textContent = 'Persona da soccorrere';
     if (kg.textContent !== testo) kg.textContent = testo;
     this.nome.dataset.tono = '';
+    this.invitoNome.hidden = true;
     this.nome.hidden = false;
     this.nome.style.transform = `translate(${(((x + 1) / 2) * innerWidth).toFixed(1)}px, ${(((1 - y) / 2) * innerHeight).toFixed(1)}px) translate(-50%, -100%)`;
     return true;

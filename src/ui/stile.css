@@ -376,7 +376,7 @@ a { color: inherit; }
 
 /* nome e peso accanto all'oggetto che il gancio può prendere */
 .etichetta { position: absolute; left: 0; top: 0; padding: 6px 14px 8px; border-radius: 12px; background: var(--segnale); color: #1c1503; font-weight: 650; font-size: 17px; line-height: 1.2; white-space: nowrap; pointer-events: none; text-align: center; }
-.etichetta span { display: block; font-weight: 500; font-size: 15px; }
+.etichetta > span { display: block; font-weight: 500; font-size: 15px; }
 .etichetta[data-tono='grave'] { background: #b3271a; color: #fff; }
 
 /* vista dal gancio: il disegno sta sotto, qui ci sono cornice, mirino e comandi */
@@ -451,8 +451,7 @@ a.scelto { border-radius: 6px; }
 .volo .fine-faro.tasto { background: var(--segnale); border-color: var(--segnale); color: #1c1503; padding: 0 36px; }
 
 .etichetta em { display: none; margin-top: 6px; font-style: normal; font-size: 17px; }
-.con-controller .etichetta em { display: block; }
-.con-controller .etichetta[data-tono='grave'] em { display: none; }
+.con-controller .etichetta em:not([hidden]) { display: block; }
 
 /* --- ruota delle azioni --- */
 .ruota-azioni { position: absolute; inset: 0; background: rgb(18 24 29 / 0.55); --rx: min(390px, 36vw); --ry: min(280px, 36vh); pointer-events: none; }

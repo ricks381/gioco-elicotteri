@@ -98,3 +98,53 @@ Alla fine portalo online, mandami il link e una lista di 8 prove da fare con il 
 
 ---
 
+# Come è stato realizzato
+
+Fatto il 24 dicembre 2026, tra la Fase 4 e la Fase 5.
+
+## Dove sta cosa
+
+| File | Cosa fa |
+|---|---|
+| `src/input/azioni.ts` | `AZIONI`, l'elenco unico, e `TOCCO`, il comando con le dita di ognuna |
+| `src/input/schemi.ts` | quale tasto fa cosa: Classico, Simulatore, menu, foto, mappa, contenuto della ruota; riassegnazione con scambio |
+| `src/input/lettore.ts` | legge `navigator.getGamepads()` e ignora ciò che era già premuto finché non viene rilasciato |
+| `src/input/curve.ts` | zona morta, curva progressiva, rampe di rotazione e corda |
+| `src/input/pressioni.ts` | tocco breve e "tieni premuto" sullo stesso tasto |
+| `src/input/tastiera.ts` | la tastiera, che produce le stesse azioni |
+| `src/input/ingressi.ts` | mette insieme le sorgenti e dice agli altri solo le azioni |
+| `src/input/pilota.ts` | dalle azioni ai `Comandi` di `src/physics/controllo.ts` |
+| `src/input/guidata.ts` | impara i controller che non sono "standard" |
+| `src/input/scelte.ts` | preferenze, salvate in `elicotteri.controller` |
+| `src/ui/regia.ts` | collega gli ingressi a menu, volo e foto; passaggio tra dita e controller, scollegamento, audio |
+| `src/ui/navigazione.ts` | selezione nei menu e legenda in basso |
+| `src/ui/ruota.ts`, `segnali.ts`, `azioniVolo.ts` | ruota delle azioni; cerchio, stati e lampi in volo; cosa fa ogni azione e perché a volte non si può |
+| `src/ui/scritte.ts`, `glifi.ts` | suggerimenti che cambiano con il mezzo in uso; icone dei tasti |
+
+## Aggiungere una funzione nuova
+
+1. Una riga in `AZIONI`. Se l'azione era già prenotata (mappa, ora e meteo) basta togliere `futura`.
+2. Il suo comando sul controller in `schemi.ts`: un tasto, oppure una voce di `RUOTA`.
+3. Il suo comando con le dita in `TOCCO`. Se è un pulsante deve avere `data-azione` con il nome dell'azione.
+4. Cosa fa, in `src/ui/azioniVolo.ts`; se a volte non si può, anche il perché.
+5. Nei suggerimenti non si scrive mai "tocca" e basta: si usa `{azione|con le dita|col controller}` (vedi `componi`).
+6. Una schermata nuova è navigabile da sola. Le servono solo `data-indietro` sul pulsante che B deve premere e, se vuole, `data-primo` e `data-schede`.
+
+`npm test` fallisce se manca un comando; `node tools/controller.mjs` gioca davvero con un controller finto.
+
+## Scelte fatte dove il testo lasciava spazio
+
+- **View, tocco breve**: la mappa arriva nella Fase 7. Fino ad allora il tasto spiega come aprire la ruota.
+- **A sgancia subito** anche in volo, come richiesto. Con le dita resta "tieni premuto mezzo secondo", perché un dito può sfiorare lo schermo per sbaglio.
+- **X tenuto, cambia elicottero**: funziona fermo a terra, come il pulsante che c'era già. Se non si può, dice perché.
+- **Croce destra tenuta** funziona anche per riaprire pale e coda.
+- **Zoom nel Classico**: tenendo R3 la levetta destra fa solo lo zoom. Rilasciandola non cambia telecamera.
+- **Tasti fissi**: i tasti dei menu non si cambiano, così non si può mai restare bloccati. In volo Pausa deve sempre avere un tasto, e la ruota pure.
+- **Foto**: col controller vanno in "Le mie foto", nel menu e nella pausa. Si condividono poi con un tocco, perché Safari lo pretende. Con le dita resta tutto come prima.
+- **Controller a riposo male**: se una levetta sta ferma fuori posto oltre la zona morta, si alza la zona morta nelle Impostazioni. La pagina di prova mostra di quanto.
+- **"Indietro" di Safari**: una pagina di guardia nella cronologia assorbe il comando, se B dovesse provocarlo.
+- **Link nei crediti**: Safari può rifiutare di aprirli dal controller. In quel caso il gioco scrive l'indirizzo e chiede un tocco.
+
+## Cosa si può sapere solo sull'iPad vero
+
+Nel cloud non c'è Safari né un controller. Sono da confermare: nome e disposizione del controller Xbox, audio senza toccare lo schermo, schermo che resta acceso, B e croce senza effetti di Safari, sensazione delle curve.

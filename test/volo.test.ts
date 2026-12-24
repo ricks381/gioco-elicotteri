@@ -1,6 +1,9 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/config';
 import { CicloFisso } from '../src/core/ciclo';
+import { PREDEFINITE } from '../src/core/impostazioni';
+import { Ingressi } from '../src/input/ingressi';
+import { Pilota } from '../src/input/pilota';
 import { MondoFisico } from '../src/physics/mondo';
 import { Volo, type Evento, type Partenza } from '../src/physics/volo';
 import type { IdElicottero } from '../src/vehicles/dati';
@@ -53,6 +56,48 @@ describe.each(DUE)('%s', (id) => {
       expect(massimo, `vento ${vento} m/s`).toBeLessThan(0.5);
       expect(v.distrutto).toBe(false);
     }
+  });
+
+  it('levette e grilletti appena fuori posto non lo muovono, e un tocco di levetta lo sposta poco e senza rimbalzi', () => {
+    // com'è senza toccare nulla: il vento sposta un po' anche così
+    const libero = prova(id);
+    libero.fai(20);
+    const atteso = libero.v.adesso.posizione.clone();
+
+    const { v, fai } = prova(id);
+    let assi = [0.07, -0.06, 0.05, 0.08];
+    const grilletti = [0.02, 0.025];
+    Object.defineProperty(navigator, 'getGamepads', {
+      configurable: true,
+      value: () => [{ index: 0, id: 'Xbox', mapping: 'standard', connected: true, axes: assi, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: false, value: grilletti[i - 6] ?? 0 })) }],
+    });
+    const ingressi = new Ingressi();
+    ingressi.doveSono = () => 'volo';
+    const pilota = new Pilota({ ...PREDEFINITE, posti: {} }, ingressi);
+    let n = 0;
+    const guida = (secondi: number) =>
+      fai(secondi, () => {
+        if (n++ % 2) return;
+        ingressi.passo(1 / 60);
+        pilota.aggiorna(1 / 60, v);
+      });
+    ingressi.usa('controller');
+    guida(20);
+    expect(v.comandi).toMatchObject({ su: 0, gira: 0, avanti: 0, destra: 0 });
+    expect(v.adesso.posizione.distanceTo(atteso)).toBeLessThan(0.001);
+
+    v.comandi.hovering = true;
+    guida(2);
+    const h = v.adesso.posizione.clone();
+    assi = [0, -0.45, 0, 0];
+    guida(0.5);
+    assi = [0, 0, 0, 0];
+    guida(4);
+    const mosso = h.z - v.adesso.posizione.z;
+    expect(mosso).toBeGreaterThan(0.1);
+    expect(mosso).toBeLessThan(1);
+    expect(v.letture.velocita.length()).toBeLessThan(0.1);
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [] });
   });
 
   it('test 2: la stessa manovra a 30, 60 e 144 fotogrammi al secondo finisce nello stesso punto', () => {

@@ -214,7 +214,7 @@ I comandi con le dita sono la parte che decide se il gioco è bello o frustrante
 - Se una notifica o un cambio di app interrompe il gioco, vai in pausa e azzera i comandi.
 - In verticale mostra solo l'invito a ruotare l'iPad.
 - Impostazioni: posizione e dimensione dei comandi trascinabili, trasparenza, sensibilità, inversione assi, scambio destra / sinistra per mancini.
-- **Facoltativi ma supportati**: gamepad Bluetooth e tastiera, con schema mostrato nel menu. Quando ne uso uno, i comandi touch spariscono. Il gioco deve essere completo anche senza.
+- **Controller Xbox Bluetooth**: tutto il gioco si deve poter fare anche da lì, nessuna azione esclusa (§8.4). La tastiera è facoltativa. Quando uso uno dei due i comandi touch svaniscono; se tocco lo schermo tornano. Il gioco resta completo anche solo con le dita.
 - Conferma tattile e sonora: su iPad non c'è vibrazione affidabile, quindi usa piccoli suoni e animazioni dei pulsanti.
 
 ### 8.3 Telecamere
@@ -226,6 +226,17 @@ I comandi con le dita sono la parte che decide se il gioco è bello o frustrante
 6. **Foto**: libera, gioco in pausa, nasconde l'interfaccia e condivide l'immagine con il menu di iPadOS.
 
 Quando la corda è calata, mostra in un angolo libero un riquadro con la vista del gancio, aggiornato a metà frequenza per non pesare. Disattivabile e ingrandibile con un tocco.
+
+### 8.4 Controller Xbox
+
+Le istruzioni complete sono in `docs/controller.md` e valgono per tutte le fasi. In breve:
+- **Ogni nuova funzione nasce già con il suo comando su controller e touch.** Una fase non è finita se manca uno dei due: lo controlla un test.
+- Dita, controller e tastiera producono le stesse azioni (`src/input/azioni.ts`). Fisica, corda, telecamere e menu leggono solo le azioni, mai i pulsanti.
+- Schema Classico (predefinito): levetta sinistra inclina, RT / LT sali e scendi, LB / RB ruotano, levetta destra guarda, A aggancia, B vista dal gancio, X portellone, Y hovering, croce per corda, luci e verricello, Menu pausa. Schema Simulatore e tasti personalizzati nelle impostazioni.
+- Ciò che non ha un tasto suo sta nella ruota delle azioni (tenendo View).
+- Dentro la zona morta si restituisce 0 esatto, altrimenti il pilota automatico non ferma l'elicottero.
+- Ogni schermata nuova (mappa, missioni, risultati) si deve poter usare con croce, A e B.
+- Tasti già prenotati: View breve = mappa (Fase 7); "Ora e meteo" nella ruota (Fase 6).
 
 ## 9. Corda, gancio e carichi (la funzione più importante)
 

@@ -998,7 +998,7 @@ async function provaPannelli() {
 
 /** La prova di 60 secondi, lanciata e chiusa col controller: è l'unica schermata che dura davvero. */
 async function provaProva() {
-  const k = await banco('prova', { schermo: { width: 700, height: 480 } });
+  const k = await banco('prova', { schermo: { width: 590, height: 410 } });
   try {
     await k.b.vai('');
     await k.vivi(0.1);
@@ -1006,7 +1006,9 @@ async function provaProva() {
     await k.scegli('Altro');
     await k.scegli('Prova 60 s');
     await k.p.evaluate(() => window.__sim.pausa(false));
-    await k.p.waitForSelector('.risultati', { timeout: 110_000 });
+    await k.p.waitForSelector('.risultati', { timeout: 110_000 }).catch(async () => {
+      throw new Error(`prova: ferma a "${await k.p.$eval('.stato-prova', (x) => x.textContent).catch(() => 'nessuna prova in corso')}"`);
+    });
     await k.p.evaluate(() => window.__sim.pausa(true));
     await k.vivi(0.1);
     const s = await k.scelto();

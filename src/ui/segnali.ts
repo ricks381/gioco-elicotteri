@@ -6,6 +6,7 @@ import type { Sessione } from '../core/sessione';
 import { limita } from '../physics/numeri';
 import { el, numero } from './dom';
 import { glifo } from './glifi';
+import { componi } from './scritte';
 
 const GIRO = 2 * Math.PI * 34;
 
@@ -69,7 +70,7 @@ export class Segnali {
       this.disegnato = descritto;
       this.stati.replaceChildren(
         ...voci.map(([testo, a, tipo]) => {
-          if (inFaro && !a && col) return el('span', tipo, glifo('RS'), 'Orienta il faro', glifo('A'), 'Fatto');
+          if (inFaro && !a && col) return el('span', tipo, ...componi('{guarda||@} Orienta il faro', this.ingressi), glifo('A'), 'Fatto');
           const g = col && a ? gestiOvunque(this.ingressi.schema, a)[0] : undefined;
           return el('span', tipo, ...(g ? [glifo(g.pezzo)] : []), testo);
         }),

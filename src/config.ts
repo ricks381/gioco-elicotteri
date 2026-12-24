@@ -228,6 +228,31 @@ export const CONFIG = {
       'barile-rifugio': ['barile', 2722, -2603, 0],
     },
   },
+  /** Missioni e addestramento: i valori normali dei passi (`src/missioni/dati.ts` può cambiarli uno per uno) e il voto. */
+  missioni: {
+    /** Raggio del cerchio, e di quello attorno a un oggetto o a una persona da raggiungere, in metri. */
+    raggio: 12,
+    raggioOggetto: 4,
+    raggioPersona: 3,
+    /** "Resta fermo": secondi, velocità massima in m/s e altezza massima dal suolo. */
+    secondi: 3,
+    fermo: 1.3,
+    altezza: 40,
+    /** Gradi entro cui il muso guarda il segnale. */
+    prua: 12,
+    /** Si consiglia di frenare quando mancano questi secondi al cerchio. */
+    frenata: 5,
+    /** Voto per la precisione: errore medio, come parte del raggio, per tre stelle e per due. */
+    precisione: { bene: 0.4, medio: 0.7 },
+    /** Gradi di inclinazione del cavo, con una persona appesa, che valgono l'errore massimo. */
+    cavoStorto: 34,
+    /** Danni al carico che costano una sola stella. */
+    danniLievi: 0.25,
+    /** Ripartenza dal punto di controllo: altezza minima dal suolo se si era in volo, e metri d'aria sotto il carico appeso. */
+    ripartenza: { altezza: 12, sottoCarico: 6, corda: 12 },
+    /** Segnale nel mondo: altezza della colonna di luce, larghezza (metri) e quanti punti dello schermo resta larga da lontano. */
+    segnale: { alto: 260, largo: 0.9, punti: 3, parete: 2.6, forza: 1 },
+  },
   /** Mappa a schermo intero. Le grandezze sono in punti dello schermo per metro di terreno. */
   mappa: {
     /** Appena aperta, attorno all'elicottero; e il massimo ingrandimento. */

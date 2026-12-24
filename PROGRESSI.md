@@ -142,7 +142,7 @@
 - **Ora e meteo**: pannello dal menu, dalla pausa e dalla ruota del controller. Ora da 0 a 24, ferma o che scorre, e sei tempi: sereno, nuvoloso, pioggia, vento forte, nebbia, tempesta di sabbia (solo nel deserto). Notte con luna e stelle, abbastanza chiara da volare.
 - **Elicottero**: si impolvera e si bagna, gocce sui vetri, aria calda e fumo agli scarichi, tremito leggero.
 - Indirizzo: `?ora=20&meteo=pioggia`. `seed` cambia le raffiche del vento.
-- Test 252 superati; prove con le dita 104 su 104, con il controller 163 su 163; WebGPU e WebGL2 uguali anche nella sabbia e sotto la pioggia.
+- Test 252 superati; prove con le dita 104 su 104, con il controller 163 (162 nel giro completo, l'ultima dopo aver corretto la prova, che premeva il tasto per meno di un fotogramma); WebGPU e WebGL2 uguali anche nella sabbia e sotto la pioggia.
 
 ### Difetti trovati e corretti prima di pubblicare
 

@@ -18,6 +18,8 @@ export const CONFIG = {
     traslazione: 0.2,
     /** Sotto questi giri (1 = regime) parte l'avviso. */
     giriBassi: 0.93,
+    /** Secondi sotto quel limite prima di avvisare: decollando a tutta leva i giri calano per mezzo secondo, ed è normale. */
+    giriBassiPer: 0.8,
     /** In acqua: velocità di discesa e in avanti che la pancia regge (m/s), secondi prima di affondare, e quanti se è già rotto. */
     acqua: { regge: 4, reggeAvanti: 14, affonda: 90, affondaRotto: 9 },
     /** Limiti di velocità verticale all'atterraggio, in m/s: perfetto, duro, con danni; oltre è un incidente. */

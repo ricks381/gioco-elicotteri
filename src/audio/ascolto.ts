@@ -72,6 +72,8 @@ export class Ascolto {
   private lavorava = 0;
   private readonly luogo = { riva: 0, largo: 0, bosco: 0, torrente: 0 };
   private readonly bagnati = new WeakSet<Carico>();
+  /** Quando ogni oggetto ha suonato l'ultima volta: rimbalzando non deve fare una mitraglia. */
+  private readonly battuti = new WeakMap<Carico, number>();
   private readonly qui = new THREE.Vector3();
   private readonly destra = new THREE.Vector3();
 
@@ -93,6 +95,14 @@ export class Ascolto {
   colpo(nome: Suono, quanto: number, p: { x: number; y: number; z: number }): void {
     const { quanto: q, lato } = this.da(p);
     suona(nome, quanto * q, lato);
+  }
+
+  /** Un oggetto che tocca qualcosa: la voce dipende dal materiale, la forza dalla velocità. */
+  urto(c: Carico, velocita: number): void {
+    const ora = this.gioco.sessione?.volo.tempo ?? 0;
+    if (Math.abs(ora - (this.battuti.get(c) ?? -1)) < 0.3) return;
+    this.battuti.set(c, ora);
+    this.colpo(c.dati.suono, limita(velocita / 5, 0.12, 1.3), c.adesso.posizione);
   }
 
   aggiorna(dt: number): void {
@@ -156,7 +166,7 @@ export class Ascolto {
       starter: this.turbina.starter,
       sforzo: l.potenza,
       spinta: limita(l.carico * (1 + 0.6 * ((v.traino?.massa ?? 0) / 10_000)) * (1 - 0.7 * l.appoggio), 0, 1.7),
-      schiocco: v.controllo.posato ? 0 : schiocco(l.aria, -l.verticale, l.carico),
+      schiocco: l.appoggio > 0.2 ? 0 : schiocco(l.aria, -l.verticale, l.carico),
       aria: l.aria,
       pedali: limita(0.35 * l.potenza + 0.6 * Math.abs(v.comandi.gira) + Math.abs(l.omega.y) * 0.3, 0, 1),
       vortice: l.vortice,
@@ -212,6 +222,8 @@ export class Ascolto {
     });
     for (const o of s.operazioni.oggetti) {
       const c = o.carico;
+      // anche posato piano si deve sentire; non però mentre si assesta all'inizio del volo
+      if (c.urto > 0.35 && c.messoDa > 0.5 && !this.gioco.congelato) this.urto(c, c.urto);
       const dentro = c.immersione > 0.04;
       if (dentro && !this.bagnati.has(c)) {
         this.bagnati.add(c);

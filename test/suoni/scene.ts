@@ -105,3 +105,29 @@ export function registra({ secondi, valori, nel, strati, volumi, colpi = [] }: S
   }
   return { sinistra, destra, frena, tempo: (performance.now() - inizio) / 1000 / secondi };
 }
+
+/** Ciò che il gioco ha mandato davvero ai suoni, con il fotogramma in cui l'ha mandato (60 al secondo). */
+export type Mandato = [number, number[] | { suona: Suono; quanto: number; lato: number } | { volumi: Partial<Record<Volume, number>> } | { strati: Partial<Record<Strato, number>> }];
+
+/** Rifà fuori dal tempo reale il suono di un volo registrato. */
+export function riproduci(mandati: readonly Mandato[], fs = FS): { sinistra: Float32Array; destra: Float32Array; frena: number } {
+  const b = new Banco(fs, 7);
+  const n = Math.floor(((mandati.at(-1)![0] / 60) * fs) / 128) * 128;
+  const [sinistra, destra] = [new Float32Array(n), new Float32Array(n)];
+  const [bs, bd] = [new Float32Array(128), new Float32Array(128)];
+  let [k, frena] = [0, 1];
+  for (let i = 0; i < n; i += 128) {
+    for (; k < mandati.length && (mandati[k]![0] / 60) * fs <= i; k++) {
+      const m = mandati[k]![1];
+      if (Array.isArray(m)) b.imposta(m);
+      else if ('suona' in m) b.suona(m.suona, m.quanto, m.lato);
+      else if ('volumi' in m) for (const [v, q] of Object.entries(m.volumi)) b.volume(v as Volume, q);
+      else b.strati(m.strati);
+    }
+    b.rendi(bs, bd, 128);
+    frena = Math.min(frena, b.limitatore.guadagno);
+    sinistra.set(bs, i);
+    destra.set(bd, i);
+  }
+  return { sinistra, destra, frena };
+}

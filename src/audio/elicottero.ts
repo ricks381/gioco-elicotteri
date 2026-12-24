@@ -177,7 +177,7 @@ export class SuonoElicottero {
     // --- quanto arriva: vicino cresce poco, lontano cala con la distanza; gli acuti si perdono per strada
     const vicino = c.vicino / (c.vicino * 0.42 + distanza * 0.58);
     const fuori = 1 - dentro;
-    const g = vicino * fuori + dentro * (0.5 + 0.5 * aperto);
+    const g = vicino * fuori + dentro * (0.5 + 0.34 * aperto);
     const acuti = 19_000 / (1 + (distanza / c.acutiMetri) ** 1.25);
     const muro = c.cabina.chiusa + (c.cabina.aperta - c.cabina.chiusa) * aperto * aperto;
     const taglio = Math.exp(Math.log(acuti) * fuori + Math.log(Math.min(muro, acuti)) * dentro);

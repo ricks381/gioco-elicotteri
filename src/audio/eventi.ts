@@ -42,7 +42,9 @@ export function suonaEvento(ascolto: Ascolto, s: Sessione, e: Evento | EventoCar
       mio('tesa');
       break;
     case 'botta':
-      ascolto.colpo((e.chi as Partial<Carico>).dati?.suono ?? 'metallo', limita(e.velocita / 5, 0.15, 1.3), e.chi.corpo.translation());
+      // ciò che non è un oggetto è l'altro elicottero
+      if ((e.chi as Partial<Carico>).dati) ascolto.urto(e.chi as Carico, e.velocita);
+      else ascolto.colpo('metallo', limita(e.velocita / 5, 0.15, 1.3), e.chi.corpo.translation());
       break;
   }
 }

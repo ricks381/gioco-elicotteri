@@ -164,3 +164,4 @@ Segnalato dall'utente il 24 dicembre 2026, prima con RT e LT, poi (con uno scree
 ## Cosa si può sapere solo sull'iPad vero
 
 Nel cloud non c'è Safari né un controller. L'utente ha provato il suo controller Xbox e ha approvato: il gioco si comanda e non va più in pausa da solo. Non ha detto nulla di preciso su audio senza toccare lo schermo e schermo che resta acceso.
+- **Suoni (Fase 7A)**: nessun tasto nuovo. Volumi in Impostazioni → Suoni (LB e RB cambiano scheda, la croce muove i cursori) e pagina "Ascolta i suoni" nel menu Altro: B chiude.

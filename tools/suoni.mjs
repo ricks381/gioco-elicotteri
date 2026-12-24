@@ -2,6 +2,8 @@
  * Registra ogni suono del gioco fuori dal tempo reale e lo misura, perché nel cloud nessuno può ascoltarlo.
  *   node tools/suoni.mjs cartella [parole…] [--wav] [--immagini]
  * Per ogni scena di `test/suoni/scene.ts`: volume, picco, quanto resta sull'iPad, bande di frequenza, ritmo delle pale, scatti.
+ *   node tools/suoni.mjs cartella --volo [seahawk|ch47]   (prima npm run build)
+ * Gioca un volo vero, dall'accensione allo spegnimento, prende ciò che il gioco manda ai suoni e lo registra: volume e scatti secondo per secondo.
  * Le parole filtrano le scene per nome. Con --wav salva i file da ascoltare, con --immagini gli spettrogrammi.
  */
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -20,7 +22,7 @@ const uno = async (nome) => {
   await build({ configFile: false, logLevel: 'error', build: { ssr: `test/suoni/${nome}.ts`, outDir: join(pronti, nome), minify: false } });
   return import(pathToFileURL(join(pronti, nome, `${nome}.js`)).href);
 };
-const [{ SCENE, registra, FS }, A] = [await uno('scene'), await uno('analisi')];
+const [{ SCENE, registra, riproduci, FS }, A] = [await uno('scene'), await uno('analisi')];
 rmSync(pronti, { recursive: true });
 
 function wav({ sinistra, destra }) {
@@ -65,6 +67,69 @@ async function immagine(x, file, largo = 900, alto = 300) {
     }
   }
   await sharp(dati, { raw: { width: largo, height: alto, channels: 3 } }).png().toFile(file);
+}
+
+/** Un volo intero con i passaggi che possono far scattare il suono: cambi di telecamera, porte, corda, pausa. */
+async function volo(id) {
+  const { apri } = await import('./browser.mjs');
+  const b = await apri({ webgpu: false });
+  const p = b.pagina;
+  try {
+    await p.addInitScript(() => {
+      window.__mandati = [];
+      window.__quadro = 0;
+      const vero = MessagePort.prototype.postMessage;
+      MessagePort.prototype.postMessage = function (m, ...a) {
+        if (m instanceof Float32Array) window.__mandati.push([window.__quadro++, [...m]]);
+        else if (m && ['suona', 'volumi', 'strati'].some((k) => k in m)) window.__mandati.push([window.__quadro, m]);
+        return vero.call(this, m, ...a);
+      };
+    });
+    await b.vai(`heli=${id}`);
+    await p.evaluate(() => window.__sim.imposta({ risoluzione: 0.5 }));
+    await p.getByRole('button', { name: /^Vola col/ }).first().tap();
+    await p.waitForFunction(() => window.__sim.stato().volo && !document.body.classList.contains('in-partenza') && window.__sim.audio().pronto, null, { timeout: 60_000 });
+    await p.evaluate(() => { window.__mandati.length = 0; window.__quadro = 0; });
+    const capitoli = [];
+    const fai = async (nome, secondi, prima) => {
+      capitoli.push([nome, await p.evaluate(() => window.__quadro / 60)]);
+      await p.evaluate(async ([codice, s]) => { await new Function('s', `return (async () => { ${codice} })()`)(window.__sim); window.__sim.vivi(s, { fps: 60, disegna: false }); }, [prima ?? '', secondi]);
+    };
+    const c = (su, gira, avanti, destra) => `s.comandi({ su: ${su}, gira: ${gira}, avanti: ${avanti}, destra: ${destra} });`;
+    await fai('accensione', 8);
+    await fai('decollo', 6, c(1, 0, 0, 0));
+    await fai('corsa', 10, c(0.2, 0, 1, 0));
+    await fai('virata', 6, c(0, 0, 0.7, 1));
+    await fai('abitacolo', 4, `s.inquadra('abitacolo');${c(0, 0, 0.5, 0)}`);
+    await fai('portellone aperto', 6, `s.gioco.sessione.elicottero.impianti.portellone.meta = 1;`);
+    await fai('cinematica', 5, `s.inquadra('cinematica');`);
+    await fai('hovering', 5, `s.inquadra('esterna');${c(0, 0, 0, 0)}`);
+    // la cassa si appende da fermi: agganciata in corsa farebbe un volo impossibile
+    await fai('gancio e cassa', 6, `await s.vola('${id}', { x: 0, z: 0, altezza: 45 }); s.corda({ appendi: 'cassa', cala: 20 }); s.corda({ muovi: -1 });`);
+    await fai('sgancio', 4, `s.corda({ muovi: 0 }); s.corda({ sgancia: true });`);
+    await fai('a terra', 5, `await s.gioco.vola('${id}'); s.gioco.sessione.volo.motore.pronto();`);
+    await fai('spegnimento', 14, `s.gioco.sessione.volo.motore.spegni();`);
+    return { capitoli, mandati: await p.evaluate(() => window.__mandati), errori: b.errori };
+  } finally {
+    await b.chiudi();
+  }
+}
+
+if (opzioni.includes('--volo')) {
+  const id = parole[0] ?? 'seahawk';
+  const { capitoli, mandati, errori } = await volo(id);
+  const r = riproduci(mandati);
+  const mono = r.sinistra.map((v, i) => (v + r.destra[i]) / 2);
+  const fine = mono.length / FS;
+  console.table(Object.fromEntries(capitoli.map(([nome, da], i) => {
+    const pezzo = (x) => x.subarray(Math.floor(da * FS), Math.floor((capitoli[i + 1]?.[1] ?? fine) * FS));
+    const m = pezzo(mono);
+    return [nome, { da: da.toFixed(1), volume: A.volume([pezzo(r.sinistra), pezzo(r.destra)], FS).toFixed(1), iPad: A.volume([A.daIPad(pezzo(r.sinistra), FS), A.daIPad(pezzo(r.destra), FS)], FS).toFixed(1), picco: A.picco(m).toFixed(2), colpi: A.ritmo(m, FS).colpi.toFixed(1), scatti: A.scatti(m), suoni: mandati.filter(([q, x]) => x.suona && q / 60 >= da && q / 60 < (capitoli[i + 1]?.[1] ?? fine)).map(([, x]) => x.suona).join(' ') }];
+  })));
+  console.log(`limitatore ${r.frena.toFixed(2)}, errori: ${errori.join(' | ') || 'nessuno'}`);
+  if (opzioni.includes('--wav')) writeFileSync(join(cartella, `volo-${id}.wav`), wav(r));
+  await immagine(mono, join(cartella, `volo-${id}.png`), 1400, 360);
+  process.exit();
 }
 
 const righe = [];

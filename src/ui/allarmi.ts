@@ -11,6 +11,8 @@ export interface Allarme {
   /** Ognuno ha il suo suono, che torna ogni tanti secondi finché dura. */
   suono?: Suono;
   ogni?: number;
+  /** Secondi che deve durare prima di dirlo: sotto, è solo un attimo. */
+  aspetta?: number;
 }
 
 /** Il pericolo più grave in questo momento, o null. L'ordine è quello d'importanza. */
@@ -18,11 +20,12 @@ export function cercaAllarme(s: Sessione): Allarme | null {
   const v = s.volo;
   const l = v.letture;
   const { corda } = s.operazioni;
-  const inVolo = !v.controllo.posato;
+  // non basta `posato`: a motori spenti l'assistenza molla i comandi anche per aria, e proprio lì serve l'avviso
+  const inVolo = l.appoggio < 0.1 && l.altezza > 1;
   if (v.distrutto) return null;
   if (l.vortice > 0.25) return { testo: 'Cadi nella tua stessa aria: {inclina|spingi avanti la leva destra|spingi avanti @}', tono: 'grave', suono: 'vortice', ogni: 1.6 };
-  if (inVolo && l.altezza > 1 && v.motore.stato !== 'acceso') return { testo: 'Motori spenti: {scendi|abbassa la leva sinistra|tieni @} e plana', tono: 'grave', suono: 'giriBassi', ogni: 1.8 };
-  if (inVolo && v.giri < CONFIG.volo.giriBassi && l.altezza > 0.5) return { testo: 'Giri bassi: chiedi meno potenza', tono: 'grave', suono: 'giriBassi', ogni: 1.3 };
+  if (inVolo && v.motore.stato !== 'acceso') return { testo: 'Motori spenti: {scendi|abbassa la leva sinistra|tieni @} e plana', tono: 'grave', suono: 'giriBassi', ogni: 1.8 };
+  if (inVolo && v.giri < CONFIG.volo.giriBassi) return { testo: 'Giri bassi: chiedi meno potenza', tono: 'grave', suono: 'giriBassi', ogni: 1.3, aspetta: CONFIG.volo.giriBassiPer };
   const p = v.adesso.posizione;
   const pericolo = inVolo && terrenoVicino({ x: p.x, z: p.z, quota: l.quota, altezza: l.altezza, vx: l.velocita.x, vy: l.velocita.y, vz: l.velocita.z }, (x, z) => s.rilievo.altezza(x, z));
   if (pericolo) return { testo: pericolo === 'giu' ? 'Scendi troppo in fretta: {sali|leva sinistra in su|tieni @}' : 'Terreno davanti: {sali|leva sinistra in su|tieni @}', tono: 'grave', suono: 'terreno', ogni: 1.4 };
@@ -39,10 +42,13 @@ export class Allarmi {
   private volte = 0;
   private resta = 0;
   private sforzo = 0;
+  private durato = 0;
 
   /** Dice se il testo da mostrare è cambiato. */
   passo(dt: number, s: Sessione): boolean {
-    const nuovo = cercaAllarme(s);
+    let nuovo = cercaAllarme(s);
+    this.durato = nuovo?.aspetta ? this.durato + dt : 0;
+    if (nuovo?.aspetta && this.durato < nuovo.aspetta && nuovo.testo !== this.adesso?.testo) nuovo = null;
     this.resta -= dt;
     this.prossimo -= dt;
     // un pericolo che va e viene non deve far lampeggiare la scritta
@@ -80,6 +86,6 @@ export class Allarmi {
 
   azzera(): void {
     this.adesso = null;
-    this.prossimo = this.volte = this.resta = this.sforzo = 0;
+    this.prossimo = this.volte = this.resta = this.sforzo = this.durato = 0;
   }
 }

@@ -824,7 +824,7 @@ async function provaSuoni() {
 
 /** In volo: ciò che succede davvero arriva ai suoni, agli avvisi e alla radio. Senza disegnare nulla. */
 async function provaAscolto() {
-  const { b, p, verifica } = await banco('ascolto');
+  const { b, p, verifica, foto } = await banco('ascolto');
   const o = orecchio(p);
   const vivi = (s, fps = 30) => p.evaluate(([t, f]) => window.__sim.vivi(t, { fps: f, disegna: false }), [s, fps]);
   const sim = (f, x) => p.evaluate(f, x);
@@ -841,7 +841,11 @@ async function provaAscolto() {
   const testi = () => p.evaluate(() => [...document.querySelectorAll('.messaggi > *')].filter((e) => !e.hidden).map((e) => e.textContent).join(' | '));
   try {
     await b.vai('heli=seahawk');
-    await sim(() => { window.__sim.imposta({ risoluzione: 0.5 }); return window.__sim.vola('seahawk').then(() => window.__sim.gioco.arruolata); });
+    await sim(() => window.__sim.imposta({ risoluzione: 0.5 }));
+    // dal pulsante, così ci sono anche avvisi e radio
+    await p.getByRole('button', { name: 'Vola col Seahawk', exact: true }).tap();
+    await p.waitForFunction(() => window.__sim.stato().volo && !document.body.classList.contains('in-partenza'), null, { timeout: 60_000 });
+    await sim(() => window.__sim.gioco.arruolata.then(() => {}));
     await vivi(1.2);
     let s = await o.stato();
     verifica('accensione: starter, turbina in salita, prime pale lente', s.starter > 0.8 && s.turbina > s.giri && s.giri < 0.5 && s.segui === 1, numeri(s, 'starter', 'turbina', 'giri', 'segui'));
@@ -863,7 +867,7 @@ async function provaAscolto() {
     await vivi(1.5);
     s = await o.stato();
     verifica('in abitacolo è ovattato', s.dentro === 1 && s.aperto < 0.1 && s.distanza < 6, numeri(s, 'dentro', 'aperto', 'distanza'));
-    await sim(() => window.__sim.impianti({ portellone: 1 }, 'seahawk'));
+    await sim(() => (window.__sim.gioco.elicotteri.get('seahawk').impianti.portellone.meta = 1));
     const porta = await massimi(6);
     s = await o.stato();
     verifica('col portellone aperto torna il rumore, e il motorino si sente', s.aperto > 0.9 && porta.motorino > 60 && s.motorino === 0 && s.suonati.includes('fineCorsa'), numeri({ ...s, m: porta.motorino }, 'aperto', 'motorino', 'm'));
@@ -881,12 +885,16 @@ async function provaAscolto() {
     verifica('sgancio e urto a terra', s.suonati.includes('sgancio') && ['legno', 'metallo', 'sordo'].some((x) => s.suonati.includes(x)), s.suonati.join(' '));
 
     // --- luoghi
-    const luoghi = await sim(() => window.__sim.luoghi);
+    const posti = await sim(() => window.__sim.luoghi);
+    const luoghi = Object.fromEntries(['faro', 'Paese', 'Rifugio'].map((n) => [n.toLowerCase(), posti.find((l) => l.nome.includes(n))]));
     const vai = async (l, dy = 30) => { await sim(([q, h]) => window.__sim.vola('seahawk', { x: q.x + 40, z: q.z + 40, altezza: h, prua: 0, mappa: true }), [l, dy]); await vivi(4); return o.stato(); };
     s = await vai(luoghi.faro);
     verifica('al faro: onde, gabbiani, vento', s.riva > 0.3 && s.gabbiani > 0.2 && s.fischia > 0.2, numeri(s, 'riva', 'gabbiani', 'fischia', 'paese'));
-    await vivi(4);
-    verifica('il faro chiama alla radio', /Faro/.test(await testi()) || s.suonati.includes('radioApre'), await testi());
+    // la frase aspetta il suo turno se c'è un avviso o un suggerimento
+    let frase = '';
+    for (let t = 0; t < 12 && !/Faro/.test(frase); t += 0.5) { await vivi(0.5); frase = await testi(); }
+    verifica('il faro chiama alla radio', /Faro/.test(frase), frase);
+    await foto('radio');
     s = await vai(luoghi.paese);
     verifica('al paese: gente, niente onde forti', s.paese > 0.4 && s.riva < 0.6, numeri(s, 'paese', 'riva', 'bosco'));
     s = await vai(luoghi.rifugio);
@@ -901,11 +909,21 @@ async function provaAscolto() {
     verifica('di notte si sentono i grilli, non i gabbiani', s.notte > 0.1 && s.gabbiani < 0.02, numeri(s, 'notte', 'gabbiani'));
 
     // --- avvisi
-    await sim((l) => { window.__sim.imposta({ ora: 12 }); window.__sim.vola('seahawk', { x: l.x, z: l.z, altezza: 60, prua: 0, mappa: true }); const v = window.__sim.gioco.sessione.volo; v.corpo.setLinvel({ x: 0, y: -11, z: 0 }, true); window.__sim.comandi({ su: -1, gira: 0, avanti: 0.3, destra: 0 }); }, luoghi.paese);
+    // contro la parete più ripida che c'è tra ovest e la cima, a 40 m dal suolo e a tutta velocità
+    await sim(async (l) => {
+      const x = window.__sim;
+      const h = (q) => x.gioco.rilievo.altezza(q, l.z);
+      let da = l.x - 1500;
+      for (let q = da; q < l.x; q += 20) if (h(q + 180) - h(q) > h(da + 180) - h(da)) da = q;
+      x.imposta({ ora: 12 });
+      await x.vola('seahawk', { x: da, z: l.z, altezza: 40, prua: 90, mappa: true });
+      x.gioco.sessione.volo.corpo.setLinvel({ x: 52, y: 0, z: 0 }, true);
+      x.comandi({ su: 0, gira: 0, avanti: 1, destra: 0 });
+    }, posti.find((l) => l.nome === 'Cima'));
     let detto = '';
-    for (let t = 0; t < 8 && !/Scendi troppo|Terreno|stessa aria/.test(detto); t += 0.3) { await vivi(0.3); detto = await testi(); }
-    verifica('scendendo in fretta verso terra avvisa', /Scendi troppo|Terreno|stessa aria/.test(detto) && (await o.stato()).suonati.some((x) => x === 'terreno' || x === 'vortice'), detto);
-    await sim(() => { const x = window.__sim; x.vola('ch47', { x: 0, z: -100, altezza: 40, prua: 0 }); });
+    for (let t = 0; t < 4 && !/Terreno/.test(detto); t += 0.2) { await vivi(0.2); detto = await testi(); }
+    verifica('andando contro il monte avvisa in tempo', /Terreno davanti/.test(detto) && (await o.stato()).suonati.slice(-3).includes('terreno') && !(await sim(() => window.__sim.stato().volo.distrutto)), detto);
+    await sim(async () => { const x = window.__sim; await x.vola('ch47', { x: 0, z: -100, altezza: 80, prua: 0 }); x.comandi({ su: 0, gira: 0, avanti: 0, destra: 0 }); });
     await vivi(1.5);
     s = await o.stato();
     verifica('il Chinook ha la sua voce e due rotori a distanze diverse', s.tipo === 1 && Math.abs(s.dietro) > 1, numeri(s, 'tipo', 'dietro'));

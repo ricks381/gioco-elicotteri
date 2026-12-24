@@ -20,9 +20,7 @@ async function prova(webgpu) {
     await b.pagina.screenshot({ path: `${cartella}/prova_${nome}.jpg`, type: 'jpeg', quality: 85 });
     const righe = await b.pagina.$$eval('.risultati tbody tr', (r) => r.map((x) => [...x.children].map((c) => c.textContent)));
     if (righe.length !== 6) throw new Error(`${nome}: attese 6 scene, trovate ${righe.length}`);
-    const vuote = righe.filter((r) => r[1] === 'serve WebGPU').length;
-    if (righe.some((r) => r[1] !== 'serve WebGPU' && !(Number(r[5].replaceAll('.', '')) > 40_000))) throw new Error(`${nome}: triangoli sbagliati: ${righe.map((r) => r[5])}`);
-    if (vuote !== (webgpu ? 0 : 1)) throw new Error(`${nome}: ${vuote} scene saltate`);
+    if (righe.some((r) => !(Number(r[5].replaceAll('.', '')) > 40_000))) throw new Error(`${nome}: triangoli sbagliati: ${righe.map((r) => r[5])}`);
     const largo = await b.pagina.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('.risultati').scrollWidth <= innerWidth);
     if (!largo) throw new Error(`${nome}: la tabella esce dallo schermo`);
     if (b.errori.length) throw new Error(`${nome}: errori in console\n${b.errori.join('\n')}`);

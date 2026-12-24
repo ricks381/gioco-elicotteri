@@ -4,6 +4,7 @@ import {
 } from 'three/tsl';
 import { CONFIG } from '../config';
 import { scarica } from '../core/errori';
+import { gradino } from '../physics/numeri';
 import { luce } from '../world/luce';
 import type { Fondo as Profondita } from './composizione';
 import { CAMPO, GRIGLIA, IMPRONTA, presenza, type Polvere } from './polvere';
@@ -16,6 +17,12 @@ const PIENA = 0.7;
 /** Larghezza in metri del cubo di grumi, e metri che percorrono prima di ricominciare. */
 const LARGO_GRUMI = 15;
 const CORRE = 6.5;
+/** Uno sbuffo che copre meno di così non si distingue: non si disegna. Sono spesso i più grandi, e quindi i più cari. */
+const INVISIBILE = 0.012;
+/** Vicino all'occhio lo sbuffo svanisce: distanza divisa per raggio a cui sparisce, e a cui è pieno. */
+const SVANISCE = [0.25, 1.1] as const;
+/** Il disegno è più largo della nuvoletta: dentro, lo sbuffo non arriva ai bordi. */
+const LARGO = 1.35;
 
 /** Faro di atterraggio che illumina la polvere: posizione, direzione, colore già con la sua forza. */
 export interface FaroAcceso {
@@ -76,7 +83,7 @@ export class Nuvola {
   private readonly attributi: Record<'posto' | 'modo' | 'colore' | 'spinta', THREE.InstancedBufferAttribute>;
   private readonly sprite: THREE.Mesh;
   private readonly foschia: THREE.Mesh;
-  private readonly ordine: { k: number; d: number }[] = [];
+  private readonly ordine: { k: number; d: number; massa: number }[] = [];
 
   constructor(immagini: readonly [THREE.Texture, THREE.Texture], private readonly fondo: Profondita) {
     this.gruppo.name = 'polvere';
@@ -332,7 +339,7 @@ export class Nuvola {
       // non taglia terreno e fusoliera, e sparisce prima di toccare l'occhio
       const z = this.fondo(screenUV as unknown as Coppia);
       const morbido = z.sub(vZ).add(vR.mul(0.45)).div(vR.mul(0.9)).clamp();
-      const vicino = smoothstep(0.25, 1.1, vZ.div(vR));
+      const vicino = smoothstep(...SVANISCE, vZ.div(vR));
       const alfa = copre.mul(dentro).mul(morbido.mul(morbido).mul(float(3).sub(morbido.mul(2)))).mul(vicino).mul(vPassa).toVar();
       const s = vSole.mul(vSole).toVar();
       const diLato = mix(lati.g, lati.r, vSole.x.greaterThan(0).toFloat()).mul(s.x).add(mix(forma.r, lati.b, vSole.y.greaterThan(0).toFloat()).mul(s.y));
@@ -347,8 +354,10 @@ export class Nuvola {
     })() as never;
 
     const g = new THREE.InstancedBufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
-    g.setIndex([0, 1, 2, 0, 2, 3]);
+    // ottagono attorno al cerchio dello sbuffo: gli angoli di un quadrato sono vuoti, ma si pagano lo stesso
+    const k = Math.tan(Math.PI / 8);
+    g.setAttribute('position', new THREE.Float32BufferAttribute([[-1, -k], [-k, -1], [k, -1], [1, -k], [1, k], [k, 1], [-k, 1], [-1, k]].flatMap(([x, y]) => [x!, y!, 0]), 3));
+    g.setIndex([1, 2, 3, 4, 5, 6].flatMap((i) => [0, i, i + 1]));
     for (const [n, a] of Object.entries(this.attributi)) g.setAttribute(n, a);
     g.instanceCount = 1;
     const o = new THREE.Mesh(g, m);
@@ -410,25 +419,28 @@ export class Nuvola {
     const C = CAMPO;
     const d = p.dati;
     const e = camera.matrixWorldInverse.elements;
+    const { grumi } = CONFIG.polvere;
+    const [via, pieno] = SVANISCE;
     this.ordine.length = 0;
     for (let i = 0; i < p.quante; i++) {
       const k = i * C.quanti;
       const z = -(e[2]! * d[k]! + e[6]! * d[k + 1]! + e[10]! * d[k + 2]! + e[14]!);
-      if (z > -d[k + C.R]!) this.ordine.push({ k, d: z });
+      const r = d[k + C.R]!;
+      const eta = d[k + C.ETA]! + avanti;
+      // spessore ottico al centro: la massa si spande sulla superficie che copre
+      const massa = (d[k + C.MASSA]! * presenza(eta, d[k + C.VITA]!) * grumi) / (4 * r * r + 14);
+      if ((1 - Math.exp(-massa)) * gradino(z / (r * LARGO), via, pieno) > INVISIBILE) this.ordine.push({ k, d: z, massa });
     }
     this.ordine.sort((a, b) => b.d - a.d);
     const [posto, modo, colore, spinta] = [this.attributi.posto.array, this.attributi.modo.array, this.attributi.colore.array, this.attributi.spinta.array] as Float32Array[] as [Float32Array, Float32Array, Float32Array, Float32Array];
-    const { grumi } = CONFIG.polvere;
-    this.ordine.forEach(({ k }, i) => {
+    this.ordine.forEach(({ k, massa }, i) => {
       const j = i * 4;
       const [vx, vy, vz] = [d[k + C.VX]!, d[k + C.VY]!, d[k + C.VZ]!];
       const r = d[k + C.R]!;
       const velo = d[k + C.VELO]!;
       const eta = d[k + C.ETA]! + avanti;
-      posto.set([d[k]! + vx * avanti, d[k + 1]! + vy * avanti, d[k + 2]! + vz * avanti, r * 1.35], j);
+      posto.set([d[k]! + vx * avanti, d[k + 1]! + vy * avanti, d[k + 2]! + vz * avanti, r * LARGO], j);
       modo.set([d[k + C.GIRO]!, d[k + C.TESSERA]!, velo, eta / d[k + C.VITA]!], j);
-      // spessore ottico al centro: la massa si spande sulla superficie che copre
-      const massa = (d[k + C.MASSA]! * presenza(eta, d[k + C.VITA]!) * grumi) / (4 * r * r + 14);
       colore.set([d[k + C.TR]!, d[k + C.TG]!, d[k + C.TB]!, massa], j);
       spinta.set([vx, vy, vz, (d[k + C.GIRA]! + 0.45) / 0.9], j);
     });

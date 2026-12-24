@@ -2,7 +2,7 @@
 
 ## A che punto siamo
 
-**Fase 4 (Corda e carichi) completata, in attesa dell'ok dell'utente.** Dopo l'ok si passa alla Fase 5 (mondo).
+**Fase 4 (Corda e carichi) approvata dall'utente il 24 dicembre 2026.** La prossima è la Fase 5 (mondo): non è iniziata. L'utente la fa partire in una chat nuova. Prima di cominciare leggere "Per chi comincia la Fase 5" qui sotto.
 
 | Fase | Stato |
 |---|---|
@@ -10,11 +10,24 @@
 | 1. Volo | fatta |
 | 2. Seahawk | fatta, fluida su iPad |
 | 3. Chinook | fatta, da misurare su iPad |
-| 4. Corda e carichi | fatta, da misurare su iPad |
-| 5. Mondo | da fare |
+| 4. Corda e carichi | fatta e approvata, fluida su iPad |
+| 5. Mondo | da fare, è la prossima |
 | 6. Effetti | da fare |
 | 7. Gioco | da fare |
 | 8. Rifinitura | da fare |
+
+## Per chi comincia la Fase 5
+
+- **Da leggere in `PROMPT.md`**: §6 (isolotto del faro), §10 (mappa), §17 (prestazioni), §18 (test 7 e scene di controllo), §19 (quando la fase è finita: "si vola ovunque sul mio iPad senza scatti e il test 7 passa").
+- **Oggi il terreno è di prova**: 5 × 5 km, tutto in `src/world` e in `CONFIG.terreno`. Quello vero è di 10 × 10 km.
+- **Il piazzale oggi è al centro (0, 0), l'aeroporto vero va a (1.300, 1.900).** Usano coordinate fisse, da spostare insieme: `CONFIG.vetrina` e `CONFIG.carichi.posti`, la persona da soccorrere, le scene di `tools/foto.mjs`, `interfaccia.mjs`, `confronto.mjs`, `fluido.mjs` e `src/core/provaAutomatica.ts`.
+- **Posti degli oggetti già salvati** sull'iPad (`elicotteri.carichi`, in `src/loads/posti.ts`): sono coordinate della mappa di prova. Con la mappa nuova serve una chiave nuova, altrimenti gli oggetti ricompaiono in punti sbagliati.
+- **Mare**: `Mondo.acqua(x, z)` in `src/physics/mondo.ts` è già usata dal galleggiamento, oggi vale `null`. Il mare vero deve riempirla con la stessa funzione delle onde che si vedono.
+- **Spazio per la grafica**: con tutto il piazzale inquadrato si è già a circa 230 disegni, oltre il limite di 200. Il mondo va fatto con istanze e oggetti uniti, non con tanti pezzi separati.
+- **Alberi** (`src/world/campo.ts`): ricaricano tutte le posizioni a ogni passata, per via di `DynamicDrawUsage`. Oggi pesa poco (0,3-0,5 MB per fotogramma), con molti più alberi no: da sistemare quando si rifà la vegetazione.
+- **A ogni modifica della grafica** lanciare `node tools/fluido.mjs`: è il difetto dei 2 fps, che nel cloud non si vede.
+- **Blender** non è nel repository e in una macchina nuova può mancare. Versioni usate finora: Python 3.13, `bpy` 5.3.1, `numpy` 2.5.5, `scipy` 1.18.1, `pillow` 13.0.0, `scikit-image` 0.26.0.
+- **Chiesto all'utente, non ancora arrivato**: la foto dei risultati di `?prova=1` con la versione attuale. Dice quanto si può riempire il mondo.
 
 ## Fase 0: cosa c'è
 
@@ -110,7 +123,7 @@ Memoria grafica 230-254 MB, WebGPU attivo, nessun errore. Per i 60 fps ogni foto
 - Chinook: guardando dritto in basso dall'abitacolo, le maniche del pilota sono tagliate.
 - Le misure sull'iPad qui sopra sono di prima del nuovo Chinook e dei carichi: vanno rifatte.
 - Terreno, alberi e hangar sono di prova: il mondo vero arriva nella Fase 5. Nuvole ancora semplici: il cielo definitivo arriva nella Fase 6.
-- Il volo è ancora muto, senza polvere sollevata dal rotore e senza vibrazioni: suoni ed effetti arrivano nella Fase 6.
+- Il volo è ancora muto, senza polvere sollevata dal rotore e senza vibrazioni: gli effetti arrivano nella Fase 6, i suoni nella Fase 7.
 - Se la scheda video si interrompe compare un messaggio con "Riprova". Il recupero automatico è rimandato alla Fase 8.
 
 ## Decisioni

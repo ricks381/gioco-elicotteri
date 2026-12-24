@@ -100,7 +100,9 @@ export class Terreno {
     quote.needsUpdate = true;
     const materiale = new MaterialeOpaco({ name: 'terreno' });
     this.forma(materiale, quote, n);
-    this.aspetto(materiale, () => this.pesi(immagine(mondo.pendenze, n, THREE.RGFormat), immagine(suolo.duri, n, THREE.RGBAFormat), immagine(suolo.verdi, suolo.mezzi, THREE.RGBAFormat), immagine(suolo.vie, n, THREE.RGFormat), immagine(suolo.colture, n, THREE.RedFormat, false), n));
+    // le immagini si creano qui, una volta sola: la funzione qui sotto riparte ogni volta che la scheda video prepara un programma nuovo
+    const mappe = [immagine(mondo.pendenze, n, THREE.RGFormat), immagine(suolo.duri, n, THREE.RGBAFormat), immagine(suolo.verdi, suolo.mezzi, THREE.RGBAFormat), immagine(suolo.vie, n, THREE.RGFormat), immagine(suolo.colture, n, THREE.RedFormat, false)] as const;
+    this.aspetto(materiale, () => this.pesi(...mappe, n));
 
     const { foglia, livelli, dettaglio } = CONFIG.terreno;
     this.scelti = new Riquadri({

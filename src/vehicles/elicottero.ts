@@ -29,7 +29,7 @@ function faOmbra(nome: string, materiale: string, daLontano: boolean): boolean {
   if (/^(pedale|cloche|collettivo|luce_)/.test(nome) || materiale === 'plancia') return false;
   if (materiale === 'fodera') return nome.startsWith('rampa_alette');
   if (nome.startsWith('porta_')) return materiale === 'vernice';
-  return !daLontano || !/^(testa|pilota|ammort|piatto|faro)/.test(nome);
+  return !daLontano || !/^(testa|pilota|ammort|piatto|faro|imbracatura|gancio|verricello|porta_)/.test(nome);
 }
 
 /** Un elicottero caricato, con le parti mobili raggiungibili per nome. */

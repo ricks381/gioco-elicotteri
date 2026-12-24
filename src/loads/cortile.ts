@@ -123,6 +123,7 @@ export class Cortile {
         livelli[0].mostra(i, insieme && cinghie);
         livelli[1].mostra(i, insieme && !cinghie && d < c.invisibili);
       });
+      for (const l of livelli) l.finisci();
     }
     if (this.daRifare) {
       this.daRifare = false;

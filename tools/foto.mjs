@@ -35,12 +35,19 @@ const SCENE = {
   volo_frenata: { volo: ['ch47', { x: 0, z: 200, altezza: 25, prua: 330 }], manovre: [[{ avanti: 1 }, 1200], [{ avanti: -1 }, 330]] },
   volo_abitacolo: { volo: ['seahawk', { x: 0, z: 300, altezza: 60, prua: 330 }], inquadra: 'abitacolo', manovre: [[{ avanti: 0.7 }, 900]] },
   volo_abitacolo_ch47: { volo: ['ch47', { x: 0, z: 300, altezza: 60, prua: 330 }], inquadra: 'abitacolo', manovre: [[{ avanti: 0.7 }, 900]] },
-  volo_gancio: { volo: ['ch47', { x: 978, z: 618, altezza: 14, prua: 10 }], inquadra: 'gancio', manovre: [[{}, 600]] },
-  volo_portellone: { volo: ['seahawk', { x: -640, z: -760, altezza: 16, prua: 10 }], inquadra: 'portellone', manovre: [[{}, 600]] },
+  volo_gancio: { volo: ['ch47', { x: -430, z: 960, altezza: 26, prua: 10, mappa: true }], inquadra: 'gancio', manovre: [[{}, 600]] },
+  volo_portellone: { volo: ['seahawk', { x: 330, z: -640, altezza: 24, prua: 200, mappa: true }], inquadra: 'portellone', manovre: [[{}, 600]] },
   volo_rampa: { volo: ['ch47', { x: -100, z: 330, altezza: 40, prua: 300 }], inquadra: 'portellone', manovre: [[{ avanti: 0.6 }, 700]] },
   volo_cinematica: { volo: ['seahawk', { x: -200, z: 330, altezza: 30, prua: 300 }], inquadra: 'cinematica', manovre: [[{ avanti: 0.8 }, 900]] },
-  volo_collina: { volo: ['seahawk', { x: -640, z: -700, altezza: 9, prua: 0 }], manovre: [[{}, 480]] },
+  volo_collina: { volo: ['seahawk', { x: 3300, z: 2950, altezza: 9, prua: 30, mappa: true }], manovre: [[{}, 480]] },
   volo_alto: { volo: ['seahawk', { x: 300, z: 700, altezza: 380, prua: 330 }], manovre: [[{ avanti: 0.5 }, 600]] },
+  // scene di controllo A-H di PROMPT.md (la E, le ombre sulle dune, è della Fase 6; la F sono volo_abitacolo e volo_abitacolo_ch47)
+  controllo_a: { ora: 18.5, volo: ['ch47', { x: 3360, z: 3120, altezza: 5, prua: 20, mappa: true }], hovering: true, manovre: [[{}, 480]], da: 'eli', vicino: [[-21, -1.5, -9], [0, 0.4, 0]] },
+  controllo_b: { volo: ['seahawk', { x: -2800, z: -400, prua: 90, mappa: true }], manovre: [[{}, 60]], da: 'eli', vicino: [[5.5, -0.4, 5.2], [0, -0.3, 0]] },
+  controllo_c: { volo: ['ch47', { x: -450, z: 880, altezza: 60, prua: 330, mappa: true }], hovering: true, corda: { appendi: 'container', cala: 14 }, manovre: [[{}, 360]], da: 'eli', vicino: [[24, 26, 24], [0, -8, 0]] },
+  controllo_d: { ora: 17.9, volo: ['seahawk', { x: -1500, z: 300, altezza: 4, prua: 350, mappa: true }], hovering: true, manovre: [[{}, 480]], da: 'eli', vicino: [[14, 0.8, -4], [0, 0.2, 0]] },
+  controllo_g: { ora: 9, volo: ['seahawk', { x: 2280, z: -1360, altezza: 70, prua: 45, mappa: true }], manovre: [[{ avanti: 0.3 }, 480]] },
+  controllo_h: { ora: 19.4, volo: ['ch47', { x: 60, z: 330, altezza: 40, prua: 20 }], hovering: true, manovre: [[{}, 480]] },
   // corda e carichi: `corda` come in __sim.corda, `vicino` = telecamera e punto guardato rispetto al gancio (o all'elicottero, con `da: 'eli'`)
   carichi: { camera: [[24, 9, 40], [46, 0.5, 10]] },
   corda_molle: { volo: ['seahawk', { x: 33, z: 15.5, altezza: 9, prua: 20 }], hovering: true, corda: { cala: 9 }, manovre: [[{ muovi: 1 }, 260], [{}, 120]], vicino: [[4.2, 1.6, -4.6], [0, 0.4, 0]], ogni: 24 },
@@ -72,10 +79,11 @@ const mira = ({ vicino: [da, verso], da: chi }) => {
 const b = await apri();
 try {
   await b.vai(`hud=0${parametri ? `&${parametri}` : ''}`);
+  await b.pagina.evaluate(() => (window.__ora = window.__sim.gioco.parametri.ora));
   for (const [nome, s] of Object.entries(scelte)) {
     await b.pagina.evaluate(async (s) => {
       if (s.volo) {
-        window.__sim.imposta({ risoluzione: 1 });
+        window.__sim.imposta({ risoluzione: 1, ora: s.ora ?? window.__ora });
         await window.__sim.vola(...s.volo);
         window.__sim.inquadra(s.inquadra ?? 'esterna');
         const sim = window.__sim;
@@ -119,6 +127,7 @@ try {
       }
       window.passa = undefined;
       window.__sim.finisci();
+      window.__sim.imposta({ ora: window.__ora });
       window.__sim.imposta(s.imposta || s.camera ? { parti: false, risoluzione: 1, ...s.imposta } : { risoluzione: 1 });
       if (s.camera) window.__sim.camera(...s.camera);
       if (s.parte) window.__sim.provaParte(...s.parte);

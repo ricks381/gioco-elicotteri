@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { attribute, cameraPosition, cross, float, Fn, int, normalLocal, normalMap, normalWorldGeometry, positionGeometry, positionLocal, positionWorld, property, select, smoothstep, texture, uniform, uniformArray, uv, vec2, vec3 } from 'three/tsl';
+import { attribute, cameraPosition, cross, float, Fn, int, mix, normalLocal, normalMap, normalWorldGeometry, positionGeometry, positionLocal, positionWorld, property, select, smoothstep, texture, uniform, uniformArray, uv, vec2, vec3 } from 'three/tsl';
 import { CONFIG } from '../config';
 import { LISCE } from './cantiere';
 import { luceFaro } from './faro';
@@ -80,7 +80,10 @@ export class Muratura {
       const fuoco = vec3(1, 0.62, 0.28).mul(t.r.mul(t.r)).mul(this.notte).mul(26);
       accesa.assign(select(e('luce'), tinta.mul(this.notte.mul(60).add(4)), select(e('finestra'), fuoco, vec3(0))));
       const vetro = e('vetro').or(e('finestra'));
-      const pieno = select(immagine, c.mul(tinta).mul(2), tinta).mul(sporco.oneMinus()).mul(CONFIG.edifici.chiarezza);
+      // vernice a terra: consumata dalle ruote, con il fondo che affiora
+      const usura = texture(this.grana, positionWorld.xz.div(7)).g.mul(0.55).add(texture(this.grana, positionWorld.xz.div(1.7)).g.mul(0.45));
+      const segnata = tinta.mul(mix(float(0.3), float(0.74), smoothstep(0.26, 0.52, usura))).mul(usura.mul(0.3).add(0.85));
+      const pieno = select(immagine, c.mul(tinta).mul(2), select(e('segno'), segnata, tinta)).mul(sporco.oneMinus()).mul(CONFIG.edifici.chiarezza);
       accesa.addAssign(select(vetro, vec3(0), pieno).mul(luceFaro(positionWorld)));
       return select(vetro, vec3(0.012, 0.016, 0.018), pieno);
     })();

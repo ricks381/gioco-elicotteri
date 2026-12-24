@@ -177,17 +177,19 @@ function contorno(bagliore: THREE.UniformNode<'float', number>): THREE.MeshBasic
 /** Tanti oggetti fermi dello stesso materiale in un solo disegno: ognuno ha il suo posto fisso, e si può nascondere o spostare senza rifare gli altri. */
 export class Insieme {
   readonly mesh: THREE.Mesh;
-  private readonly posti: { v: number; nv: number; i: number; ni: number; g: THREE.BufferGeometry; visibile: boolean }[] = [];
+  private readonly posti: { v: number; nv: number; g: THREE.BufferGeometry; visibile: boolean; sfera: THREE.Sphere }[] = [];
   private readonly geometria = new THREE.BufferGeometry();
+  private daRifare = false;
 
   constructor(modelli: Modelli, nomi: readonly string[], livello: number) {
     let [nv, ni] = [0, 0];
     for (const n of nomi) {
       const g = modelli.geometria(n, livello);
-      const p = { v: nv, nv: g.getAttribute('position').count, i: ni, ni: g.index!.count, g, visibile: false };
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      const p = { v: nv, nv: g.getAttribute('position').count, g, visibile: false, sfera: new THREE.Sphere() };
       this.posti.push(p);
       nv += p.nv;
-      ni += p.ni;
+      ni += g.index!.count;
     }
     const [uvs, tinta, daTerra] = [new Float32Array(nv * 2), new Uint8Array(nv * 4), new Float32Array(nv)];
     const murati = !!this.posti[0]!.g.getAttribute('daTerra');
@@ -202,10 +204,12 @@ export class Insieme {
     this.geometria.setAttribute('tinta', new THREE.BufferAttribute(tinta, 4, true));
     if (murati) this.geometria.setAttribute('daTerra', new THREE.BufferAttribute(daTerra, 1));
     this.geometria.setIndex(new THREE.BufferAttribute(new Uint32Array(ni), 1));
-    this.geometria.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
+    this.geometria.setDrawRange(0, 0);
+    this.geometria.boundingSphere = new THREE.Sphere();
     this.mesh = new THREE.Mesh(this.geometria, modelli.materialeDi(nomi[0]!));
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.mesh.name = `carichi_${livello}`;
+    this.mesh.visible = false;
   }
 
   poni(quale: number, m: THREE.Matrix4): void {
@@ -228,17 +232,35 @@ export class Insieme {
       a.addUpdateRange(p.v * 3, p.nv * 3);
       a.needsUpdate = true;
     }
+    p.sfera.copy(p.g.boundingSphere!).applyMatrix4(m);
+    this.daRifare ||= p.visibile;
   }
 
   mostra(quale: number, visibile: boolean): void {
     const p = this.posti[quale]!;
     if (p.visibile === visibile) return;
     p.visibile = visibile;
+    this.daRifare = true;
+  }
+
+  /** Da chiamare dopo i `mostra` di un fotogramma: si disegnano solo gli oggetti accesi, e solo se sono dentro lo sguardo. */
+  finisci(): void {
+    if (!this.daRifare) return;
+    this.daRifare = false;
     const a = this.geometria.index!;
-    const da = p.g.index!.array;
-    for (let i = 0; i < p.ni; i++) a.array[p.i + i] = visibile ? da[i]! + p.v : 0;
-    a.addUpdateRange(p.i, p.ni);
+    const sfera = this.geometria.boundingSphere!.makeEmpty();
+    let n = 0;
+    for (const p of this.posti) {
+      if (!p.visibile) continue;
+      const da = p.g.index!.array;
+      for (let i = 0; i < da.length; i++) a.array[n++] = da[i]! + p.v;
+      sfera.union(p.sfera);
+    }
+    this.geometria.setDrawRange(0, n);
+    this.mesh.visible = n > 0;
+    a.clearUpdateRanges();
+    if (!n) return;
+    a.addUpdateRange(0, n);
     a.needsUpdate = true;
-    this.mesh.visible = this.posti.some((q) => q.visibile);
   }
 }

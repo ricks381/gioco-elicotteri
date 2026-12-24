@@ -108,6 +108,8 @@ export class Cielo {
     this.scena.environment = this.riflessi.texture;
     this.scena.environmentIntensity = c.forzaCielo;
 
+    // la foschia legge i riflessi, che cambiano da soli: rifarla obbligherebbe la scheda video a preparare di nuovo tutti i programmi
+    if (this.scena.fogNode) return;
     // foschia del colore del cielo in quella direzione, così l'orizzonte non ha un bordo netto
     const v = positionWorld.sub(cameraPosition);
     const versoOrizzonte = normalize(vec3(v.x, max(v.y, v.length().mul(0.015)), v.z));

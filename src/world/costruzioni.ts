@@ -89,8 +89,9 @@ export class Costruzioni {
     this.zona('vetta', vetta(luci, rilievo), 2500);
     this.zona('segheria', segheria(luci, rilievo), 3000);
     this.zona('deserto', deserto(luci, rilievo), 3500);
-    for (const s of strade(rilievo)) this.zona('strada', s, 1300, true);
-    for (const m of [...a.maniche, ...i.maniche]) campo.manicaAVento(...m);
+    // oltre i 900 metri la strada è già disegnata dal terreno
+    for (const s of strade(rilievo)) this.zona('strada', s, 950, true);
+    campo.maniche([...a.maniche, ...i.maniche]);
     const r = antennaRadar(this.muratura.materiale);
     r.ferma.ostacoli.forEach((o) => this.ostacoli.push({ ...o, x: o.x + a.radar[0], y: o.y + a.radar[1], z: o.z + a.radar[2] }));
     const base = r.ferma.mesh(this.muratura.materiale, 'radar-base');

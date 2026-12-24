@@ -26,7 +26,14 @@ const scatta = async (webgpu) => {
           // la scena della corda lascia la telecamera libera e lontana
           s.gioco.sessione.telecamere.scegli('inseguimento');
           for (let i = 0; i < 8; i++) s.vivi(0.5, { fps: 30, disegna: false });
+          // di fianco, da vicino
+          const t = s.gioco.sessione.telecamere;
+          t.tipo = 'foto';
+          const q = s.gioco.sessione.volo.adesso.posizione;
+          t.libera.posizione.set(q.x - 14, q.y + 1.5, q.z + 22);
+          Object.assign(t.libera, { giro: Math.atan2(-14, 22), alto: -0.05, fov: 50 });
           s.prepara();
+          if (sabbia && s.gioco.effetti.polvere.totale < 1) throw new Error('nella scena della sabbia non c\'è polvere');
           return;
         }
         if (scena === 'corda') {

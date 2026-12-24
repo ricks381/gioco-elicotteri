@@ -722,10 +722,14 @@ async function provaMenu() {
       s.querySelector('button').onclick = () => (window.__riprovato = true);
       document.body.append(s);
     });
+    // i tasti si leggono una volta per fotogramma, e qui un fotogramma può durare più di un tempo fisso
+    const fotogrammi = (n) => p.evaluate((n) => new Promise((fatto) => { const conta = () => (n-- > 0 ? requestAnimationFrame(conta) : fatto()); conta(); }), n);
     await p.waitForTimeout(700);
+    await fotogrammi(2);
     await giu('A');
-    await p.waitForTimeout(150);
+    await fotogrammi(3);
     await su('A');
+    await fotogrammi(2);
     verifica('errore grave: A preme Riprova', await p.evaluate(() => window.__riprovato === true));
     k.finito();
   } finally {

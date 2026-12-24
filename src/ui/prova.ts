@@ -21,10 +21,7 @@ export async function avviaProva(gioco: Gioco): Promise<void> {
         'tr',
         '',
         el('td', '', scena),
-        ...(m
-          ? [numero(m.fpsMedi), numero(m.fpsBassi), `${numero(m.msCpu, 1)} ms`, m.msGpu === null ? '—' : `${numero(m.msGpu, 1)} ms`, numero(m.triangoli), numero(m.disegni), `${numero(m.memoria / 1048576)} MB`]
-          : ['serve WebGPU', '—', '—', '—', '—', '—', '—']
-        ).map((t) => el('td', '', t)),
+        ...[numero(m.fpsMedi), numero(m.fpsBassi), `${numero(m.msCpu, 1)} ms`, m.msGpu === null ? '—' : `${numero(m.msGpu, 1)} ms`, numero(m.triangoli), numero(m.disegni), `${numero(m.memoria / 1048576)} MB`].map((t) => el('td', '', t)),
       ),
     );
     const pagina = el(

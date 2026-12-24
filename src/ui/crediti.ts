@@ -65,7 +65,7 @@ export const CREDITI: readonly Credito[] = [
   { titolo: 'Searsia Lucida', autore: 'James Ray Cock e Jenelle van Heerden (Poly Haven)', licenza: 'CC0', link: 'https://polyhaven.com/a/searsia_lucida', nota: 'Fronde di alberi e cespugli.' },
   { titolo: 'Othonna Cerarioides', autore: 'James Ray Cock e Jenelle van Heerden (Poly Haven)', licenza: 'CC0', link: 'https://polyhaven.com/a/othonna_cerarioides', nota: 'Chiome dei cipressi.' },
   { titolo: 'Grass Medium 02', autore: 'Rico Cilliers (Poly Haven)', licenza: 'CC0', link: 'https://polyhaven.com/a/grass_medium_02', nota: "Ciuffi d'erba." },
-  { titolo: 'Three.js', autore: 'mrdoob e collaboratori', licenza: 'MIT', link: 'https://threejs.org', nota: 'Grafica 3D.' },
+  { titolo: 'Three.js', autore: 'mrdoob e collaboratori', licenza: 'MIT', link: 'https://threejs.org', nota: 'Grafica 3D, formule del cielo e delle nuvole.' },
   { titolo: 'Rapier', autore: 'Dimforge', licenza: 'Apache 2.0', link: 'https://rapier.rs', nota: 'Fisica.' },
   { titolo: 'Basis Universal', autore: 'Binomial', licenza: 'Apache 2.0', link: 'https://github.com/BinomialLLC/basis_universal', nota: 'Compressione delle texture.' },
 ];

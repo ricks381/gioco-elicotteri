@@ -795,8 +795,5 @@ export const CONFIG = {
     secondiPerScena: 10,
     /** I primi secondi di ogni scena non contano: servono a preparare la grafica. */
     secondiScarto: 2,
-    particelle: 10_000,
-    /** Diametro delle nuvolette di prova, in metri. */
-    diametroParticelle: 1.5,
   },
 } as const;

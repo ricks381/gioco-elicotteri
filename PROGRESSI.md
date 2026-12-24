@@ -2,7 +2,7 @@
 
 ## A che punto siamo
 
-**Fase 5 (Mondo) approvata dall'utente il 24 dicembre 2026** ("la fase 5 va bene"), con la prova sull'iPad: 60 fps medi in tutte le scene. **È in corso la Fase 6 (Effetti).**
+**Fase 5 (Mondo) approvata dall'utente il 24 dicembre 2026** ("la fase 5 va bene"), con la prova sull'iPad: 60 fps medi in tutte le scene. **La Fase 6 (Effetti) è finita e pubblicata: si aspetta l'ok dell'utente e la sua prova di 60 secondi.**
 
 | Fase | Stato |
 |---|---|
@@ -13,19 +13,17 @@
 | 4. Corda e carichi | fatta e approvata, fluida su iPad |
 | Controller Xbox | fatto e approvato |
 | 5. Mondo | fatta e approvata, 60 fps su iPad |
-| 6. Effetti | in corso |
+| 6. Effetti | fatta, da approvare |
 | 7. Gioco | da fare |
 | 8. Rifinitura | da fare |
 
-## Per chi comincia la Fase 6
+## Per chi comincia la Fase 7
 
-- **Da leggere in `PROMPT.md`**: §11 (ombre), §12 (vento del rotore: sabbia, terra, erba, acqua), §13 (animazioni), §14 (luce, cielo e meteo), §17 (prestazioni), §18 (scene di controllo), §19 (quando la fase è finita).
-- **La misura dell'iPad c'è** (tabella più sotto): la grafica usa da 10,9 a 13,5 ms sui 16,7 disponibili. Restano circa 3 ms per polvere, acqua e ombre, se non si alleggerisce altro.
-- **Spazio per la grafica**: nelle viste peggiori si è a 194 disegni su 200 e a 1,1 milioni di triangoli su 1,2. Ogni effetto nuovo deve stare in uno o due disegni.
-- **Notte e tramonto sono bui**: mancano luce della luna, ombre a cascata, luce che si adatta. Le lampade ci sono già tutte (`src/world/luci.ts`, un solo disegno).
-- **Ganci già pronti**: `src/physics/soffio.ts` (aria del rotore a terra: oggi spinge oggetti leggeri, erba e gommoni), `Erba.vento`, `src/physics/onde.ts` (le stesse onde per disegno e fisica), `Vento.a()` (raffiche e turbolenza dietro la scogliera dell'isolotto).
-- **Attenzioni di Three.js** trovate in questa fase: sono in `CLAUDE.md`, "Tecnologia". La più costosa: mai creare texture dentro la `Fn` di un materiale.
-- **A ogni modifica della grafica** lanciare `node tools/fluido.mjs`: vede i difetti che nel cloud non si notano e sull'iPad bloccano il gioco.
+- **Prima cosa: la prova dell'iPad.** Nel cloud gli fps sono falsi, quindi il costo vero di polvere, pioggia e ombre non si conosce ancora. Chiedere i risultati di `?prova=1`: l'ultima scena ora è il Chinook dentro la nuvola di sabbia, la più pesante del gioco. Prima della Fase 6 la grafica usava da 10,9 a 13,5 ms sui 16,7 disponibili.
+- **Se la nuvola pesa troppo**, i valori da toccare sono in `CONFIG.polvere` (`nuvole`, `veli`, `granelli`); il gioco li riduce già da solo quando scende la risoluzione automatica.
+- **Da leggere in `PROMPT.md`**: §15 (audio), §16 (interfaccia e missioni), §17 (prestazioni), §19 (quando la fase è finita).
+- **Spazio per la grafica**: nelle viste peggiori si è vicini a 200 disegni e a 1,2 milioni di triangoli. Il materiale del terreno usa già tutte le 16 immagini permesse.
+- **Attenzioni di Three.js**: in `CLAUDE.md`, "Tecnologia". A ogni modifica della grafica lanciare `node tools/fluido.mjs`.
 - **Blender** non è nel repository e in una macchina nuova può mancare. Versioni usate finora: Python 3.13, `bpy` 5.3.1, `numpy` 2.5.5, `scipy` 1.18.1, `pillow` 13.0.0, `scikit-image` 0.26.0. Serve anche a `npm run mondo` e `npm run piante`.
 - **Controller**: ogni funzione nuova ha bisogno di un comando su controller e touch (`docs/controller.md`, "Aggiungere una funzione nuova"). `npm test` lo controlla.
 
@@ -135,6 +133,25 @@
 - Sul mare c'erano stelline verdi: erano i ciuffi d'erba "vuoti", con altezza zero ma larghezza intera.
 - La schiuma sulla spiaggia, da vicino, sembrava neve: ora è a merletto. Sulla banchina i mucchi di reti sembravano cupole di plastica: ora sono rotoli di cima e cassette del pesce.
 
+## Fase 6: cosa c'è
+
+- **Un solo vento del rotore** (`src/physics/ventoRotore.ts`): lo leggono polvere, erba, acqua, bandiere, maniche a vento, persone e oggetti leggeri. Il Chinook ha due getti.
+- **Polvere**: nel deserto il velo parte rasoterra, il bordo si arrotola e in 3-4 secondi avvolge l'elicottero (visibilità 15-20 m). Ogni terreno ha la sua: sabbia, terra, erba, bosco, neve, ghiaia; sull'asfalto quasi nulla. La nuvola ha volume, un lato in luce e uno in ombra, fa ombra a terra, e di notte il faro ci disegna il suo fascio. Restano segni a terra per 60 secondi.
+- **Acqua**: cerchi, centro bianco, corona di spruzzi, arcobaleno con il sole alle spalle.
+- **Ombre**: una tutta per elicottero, corda e carico, che si ammorbidisce salendo; il mondo ha le sue, a distanze diverse. Ombra delle pale, contatto scuro sotto le ruote.
+- **Ora e meteo**: pannello dal menu, dalla pausa e dalla ruota del controller. Ora da 0 a 24, ferma o che scorre, e sei tempi: sereno, nuvoloso, pioggia, vento forte, nebbia, tempesta di sabbia (solo nel deserto). Notte con luna e stelle, abbastanza chiara da volare.
+- **Elicottero**: si impolvera e si bagna, gocce sui vetri, aria calda e fumo agli scarichi, tremito leggero.
+- Indirizzo: `?ora=20&meteo=pioggia`. `seed` cambia le raffiche del vento.
+- Test 252 superati; prove con le dita 104 su 104, con il controller 163 su 163; WebGPU e WebGL2 uguali anche nella sabbia e sotto la pioggia.
+
+### Difetti trovati e corretti prima di pubblicare
+
+- **Righe dritte nella nuvola di sabbia**: tre forme su sedici leggevano fuori dall'immagine su metà sbuffo. Il numero della forma arrivava ai puntini con un errore minuscolo e andava arrotondato.
+- **Al crepuscolo era più buio che a mezzanotte**: ora la luce cala in modo regolare.
+- **Uscendo dal volo la polvere restava ferma a mezz'aria** nella vetrina, e dopo una ripartenza restava quella di prima.
+- Le nuvole avevano i bordi "pettinati". Bulloni sospesi accanto al rotore del Seahawk a pale in movimento.
+- La prova di 60 secondi misurava ancora particelle finte: ora misura la nuvola vera.
+
 ## Richieste dell'utente da ricordare
 
 - Il suo controller è un Xbox Bluetooth. Il gioco deve essere giocabile al 100% da lì, nessuna azione esclusa.
@@ -173,23 +190,23 @@ Memoria grafica 230-254 MB, WebGPU attivo, nessun errore. Per i 60 fps ogni foto
 ## Problemi aperti
 
 - Seahawk: ripiegato è lungo 13,15 m contro i 12,5 veri, perché il modello ha la torretta sul muso. Il tessuto dei sedili è sfocato da meno di mezzo metro.
-- **Notte e tramonto sono ancora molto bui** (scene A e H): la luce della luna e le ombre da lontano arrivano nella Fase 6.
-- Mancano spruzzi, oggetti bagnati e gocce: Fase 6, con gli effetti dell'acqua.
+- **Il costo vero degli effetti sull'iPad non è ancora misurato**: serve la prova di 60 secondi.
+- Vista da molto lontano, a bassa risoluzione, la nuvola di polvere ha una sagoma un po' squadrata.
+- Sul cemento i pezzetti di carta sollevati dal rotore, da vicino, sono semplici rombi bianchi.
 - Da lontano gli alberi sono figure piatte: girandoci attorno molto da vicino si nota il passaggio.
 - Dritto dall'alto i ciuffi d'erba svaniscono e resta il prato disegnato, perché visti di taglio sembravano asterischi.
 - Le cinghie molli hanno pieghe un po' spigolose, se guardate da meno di un metro.
 - Se la corda tesa incontra uno spigolo (per esempio di un hangar) la si vede appoggiarsi, ma il tiro continua in linea retta: non si impiglia e non si arrotola.
 - Chinook: con la rampa chiusa resta aperta la parte alta del portello, come nei Chinook veri in volo con il portello superiore riposto. Dei tre ganci lavora quello centrale.
 - Chinook: guardando dritto in basso dall'abitacolo, le maniche del pilota sono tagliate.
-- Nuvole ancora semplici: il cielo definitivo arriva nella Fase 6.
-- Il volo è ancora muto, senza polvere sollevata dal rotore e senza vibrazioni: gli effetti arrivano nella Fase 6, i suoni nella Fase 7.
+- Il volo è ancora muto: i suoni arrivano nella Fase 7.
 - Se la scheda video si interrompe compare un messaggio con "Riprova". Il recupero automatico è rimandato alla Fase 8.
 
 ## Decisioni
 
 - **Leva sinistra in verticale**: in *Realistica* è il collettivo e resta dove la si lascia, come chiede `PROMPT.md`. In *Assistita* torna al centro e la quota si mantiene da sola: è più facile con i pollici.
 - **Mappa anticipata dalla Fase 7 alla 5**: in 10 km senza mappa non si trovano le zone nuove, e la prova sull'iPad sarebbe stata un lungo volo alla cieca.
-- **Le ombre a cascata, il meteo e l'ora che scorre restano alla Fase 6**, come da `PROMPT.md`.
+- **La tempesta di sabbia sta solo nel deserto**: altrove l'aria è velata ma si vola.
 - **Corda in due parti**: una fisica semplice (due estremi, una molla) che muove elicottero e carico, e una di 32 punti solo per l'aspetto. Così la corda non trema e non esplode mai.
 - **Calata con un tocco solo**: *Gancio* fa scendere la corda da solo fin quasi a terra, al massimo 15 m; il resto si cala con la freccia.
 - **Il caccia è solo un oggetto parcheggiato**: niente combattimento.
@@ -201,4 +218,4 @@ Memoria grafica 230-254 MB, WebGPU attivo, nessun errore. Per i 60 fps ogni foto
 - **Curva colori ACES** al posto di AgX: con AgX la scena delle 17:30 era grigia e piatta.
 - **Rapier caricato solo quando serve**: la pagina si apre prima.
 - **Test di fisica di `PROMPT.md` §18**: 1 e 2 con il volo (Fase 1), 6 con il Chinook (Fase 3, superato), 3, 4, 5 e 8 con corda e carichi (Fase 4, superati), 7 con il terreno vero (Fase 5, superato).
-- **Scene di controllo A-H**: in `tools/foto.mjs` ci sono A, B, C, D, G e H (`controllo_a` e così via). E (ombra sulle dune) e F (abitacoli in virata) si aggiungono nella Fase 6, con le ombre definitive.
+- **Scene di controllo A-H**: in `tools/foto.mjs` ci sono A, B, C, D, G e H (`controllo_a` e così via), E a tre altezze (`controllo_e2`, `_e20`, `_e100`) e F (`volo_abitacolo`, `volo_abitacolo_ch47`).

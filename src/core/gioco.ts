@@ -311,6 +311,8 @@ export class Gioco {
     this.congelato = false;
     this.rallenta = 1;
     s.finisci();
+    // senza volo nessuno la fa avanzare: resterebbe ferma a mezz'aria nella vetrina
+    this.effetti.svuota();
     this.alPosto();
     const { camera } = this.motore;
     camera.fov = CONFIG.disegno.campoVisivo;

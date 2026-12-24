@@ -1,5 +1,5 @@
 import { el, tasto } from './dom';
-import { suona } from './suoni';
+import { suona } from '../audio/motore';
 
 /** Riga delle impostazioni con pochi valori tra cui scegliere. */
 export function rigaScelta<T>(nome: string, voci: readonly [T, string][], leggi: () => T, scrivi: (v: T) => void, spiega?: (v: T) => string): HTMLElement {

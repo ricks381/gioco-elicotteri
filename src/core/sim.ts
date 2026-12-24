@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { ascoltatore, statoAudio } from '../audio/motore';
 import { CONFIG } from '../config';
 import type { IdMeteo } from '../world/meteo';
 import type { IdCarico } from '../loads/dati';
@@ -148,6 +149,9 @@ export function creaSim(gioco: Gioco) {
     vivi: (secondi: number, { fps = 60, disegna = true } = {}) => {
       for (let i = Math.round(secondi * fps); i > 0; i--) gioco.avanza(1000 / fps, disegna && i === 1);
     },
+    /** Che cosa sentono gli altoparlanti: stato dell'audio, valori mandati ai suoni, ultimi suoni brevi. */
+    audio: statoAudio,
+    ascoltatore,
     /** Aggiorna animazioni e telecamera senza disegnare. */
     prepara: () => gioco.applica(),
     /** Torna alla vetrina. */

@@ -1,3 +1,4 @@
+import { type Volume, VOLUMI } from '../audio/canali';
 import type { Modalita } from '../physics/controllo';
 import type { CONFIG } from '../config';
 
@@ -23,6 +24,10 @@ export interface Impostazioni {
   invertiSali: boolean;
   mancino: boolean;
   suoni: boolean;
+  /** Suona anche con l'iPad in modalità silenziosa. */
+  sempre: boolean;
+  /** Volumi da 0 a 1. */
+  volumi: Record<Volume, number>;
   /** Con la corda calata, vista dal gancio in un riquadro. */
   riquadro: boolean;
   /** Posizione dei comandi spostati dall'utente. */
@@ -43,6 +48,8 @@ export const PREDEFINITE: Impostazioni = {
   invertiSali: false,
   mancino: false,
   suoni: true,
+  sempre: true,
+  volumi: { generale: 1, elicottero: 1, ambiente: 1, avvisi: 1 },
   riquadro: true,
   posti: {},
 };
@@ -51,7 +58,7 @@ const CHIAVE = 'elicotteri.impostazioni';
 
 /** Legge le impostazioni salvate; ciò che manca o non è valido torna al valore normale. */
 export function leggiImpostazioni(testo: string | null): Impostazioni {
-  const esce: Impostazioni = { ...PREDEFINITE, posti: {} };
+  const esce: Impostazioni = { ...PREDEFINITE, volumi: { ...PREDEFINITE.volumi }, posti: {} };
   let salvate: unknown;
   try {
     salvate = JSON.parse(testo ?? '{}');
@@ -68,7 +75,12 @@ export function leggiImpostazioni(testo: string | null): Impostazioni {
   };
   for (const chiave of Object.keys(PREDEFINITE) as (keyof Impostazioni)[]) {
     const v = s[chiave];
-    if (chiave === 'posti') {
+    if (chiave === 'volumi') {
+      for (const nome of VOLUMI) {
+        const quanto = (v as Partial<Record<Volume, unknown>> | null | undefined)?.[nome];
+        if (typeof quanto === 'number' && quanto >= 0 && quanto <= 1) esce.volumi[nome] = quanto;
+      }
+    } else if (chiave === 'posti') {
       if (typeof v !== 'object' || v === null) continue;
       for (const [nome, p] of Object.entries(v as Record<string, Posto | undefined>)) {
         if (p && Number.isFinite(p.x) && Number.isFinite(p.y) && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1) esce.posti[nome] = { x: p.x, y: p.y };

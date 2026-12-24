@@ -1,3 +1,4 @@
+import { scelteCambiate } from '../audio/motore';
 import type { Gioco } from '../core/gioco';
 import { PREDEFINITE, salvaImpostazioni, type Impostazioni } from '../core/impostazioni';
 import type { IdAzione } from '../input/azioni';
@@ -7,10 +8,11 @@ import { el, numero, tasto, tastoChiudi } from './dom';
 import { posto, type NomeComando } from './leve';
 import { rigaCursore, rigaScelta } from './righe';
 import { Scritta } from './scritte';
+import { schedaSuoni } from './suoni';
 import type { InterfacciaVolo } from './volo';
 
 /** Scheda aperta l'ultima volta: riaprendo si riparte da lì. */
-let ultima: 'Gioco' | 'Controller' = 'Gioco';
+let ultima: 'Gioco' | 'Suoni' | 'Controller' = 'Gioco';
 
 /** Pagina delle impostazioni: ogni scelta vale subito e resta salvata su questo iPad. */
 export function mostraImpostazioni(gioco: Gioco, volo: InterfacciaVolo, ingressi: Ingressi, cambiate: () => void): void {
@@ -46,9 +48,9 @@ export function mostraImpostazioni(gioco: Gioco, volo: InterfacciaVolo, ingressi
   const apri = (quale: typeof ultima) => {
     ultima = quale;
     for (const b of schede.children) b.setAttribute('aria-pressed', String(b.textContent === quale));
-    corpo.replaceChildren(...(quale === 'Gioco' ? [schedaGioco()] : schedaController(ingressi, () => apri('Controller'))));
+    corpo.replaceChildren(...(quale === 'Gioco' ? [schedaGioco()] : quale === 'Suoni' ? schedaSuoni(gioco, salva) : schedaController(ingressi, () => apri('Controller'))));
   };
-  schede.append(...(['Gioco', 'Controller'] as const).map((n) => tasto(n, '', () => {
+  schede.append(...(['Gioco', 'Suoni', 'Controller'] as const).map((n) => tasto(n, '', () => {
     apri(n);
     pagina.scrollTop = 0;
   })));
@@ -69,10 +71,9 @@ export function mostraImpostazioni(gioco: Gioco, volo: InterfacciaVolo, ingressi
         scelta('Vento', 'vento', [['calmo', 'Calmo'], ['leggero', 'Leggero'], ['forte', 'Forte']]),
         scelta('Mare', 'mare', [['calmo', 'Calmo'], ['mosso', 'Mosso'], ['agitato', 'Agitato'], ['tempesta', 'Tempesta']]),
         scelta('Carburante', 'carburante', [[true, 'Si consuma'], [false, 'Infinito']]),
-        el('h2', '', 'Schermo e suoni'),
+        el('h2', '', 'Schermo'),
         di('hud', scelta('Strumenti', 'hud', [['completo', 'Completi'], ['minimo', 'Minimi'], ['spento', 'Spenti']])),
         scelta('Vista dal gancio', 'riquadro', [[true, 'Accesa'], [false, 'Spenta']], () => 'Riquadro in alto a sinistra quando la corda è calata.'),
-        scelta('Suoni dei pulsanti', 'suoni', [[true, 'Accesi'], [false, 'Spenti']]),
       ),
       el(
         'div',
@@ -87,6 +88,7 @@ export function mostraImpostazioni(gioco: Gioco, volo: InterfacciaVolo, ingressi
         el('div', 'riga', tasto('Sposta le leve', '', () => spostaComandi(gioco, volo, ingressi, pagina)), tasto('Torna ai valori iniziali', '', () => {
           Object.assign(i, structuredClone(PREDEFINITE));
           salva();
+          scelteCambiate();
           apri('Gioco');
         })),
       ),

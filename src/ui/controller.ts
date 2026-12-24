@@ -9,7 +9,7 @@ import { el, numero, tasto, tastoChiudi } from './dom';
 import { glifo, NOMI_PEZZI } from './glifi';
 import { mostraProvaController } from './provaController';
 import { rigaCursore, rigaScelta } from './righe';
-import { suona } from './suoni';
+import { suona } from '../audio/motore';
 
 /** Dice se il gioco vede un controller. Safari lo mostra solo dopo la prima pressione. */
 export function rigaCollegamento(ingressi: Ingressi): HTMLElement {

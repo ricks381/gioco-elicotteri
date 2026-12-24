@@ -8,7 +8,7 @@ import type { Telecamera } from '../core/telecamere';
 import { ELICOTTERI, type IdElicottero } from '../vehicles/dati';
 import type { ComandiGancio } from './gancio';
 import { testoOra } from './oraMeteo';
-import { suona } from './suoni';
+import { suona } from '../audio/motore';
 import { NOMI_METEO } from '../world/meteo';
 
 interface Voce {

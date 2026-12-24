@@ -3,7 +3,7 @@ import type { Gioco } from '../core/gioco';
 import { METEO, NOMI_METEO, type IdMeteo } from '../world/meteo';
 import { el, tasto, tastoChiudi } from './dom';
 import { rigaCursore, rigaScelta } from './righe';
-import { suona } from './suoni';
+import { suona } from '../audio/motore';
 
 export interface SchermoTempo {
   chiudi(): void;

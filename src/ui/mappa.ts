@@ -9,7 +9,7 @@ import { limita } from '../physics/numeri';
 import { ELICOTTERI } from '../vehicles/dati';
 import { LUOGHI, POSTI, type Luogo } from '../world/luoghi';
 import { distanza, el, numero, tasto } from './dom';
-import { suona } from './suoni';
+import { suona } from '../audio/motore';
 
 export interface SchermoMappa {
   /** Un'azione della mappa da controller o tastiera. */

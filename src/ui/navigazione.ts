@@ -6,7 +6,7 @@ import { avviso } from './avviso';
 import { el } from './dom';
 import { glifo } from './glifi';
 import { schermata } from './schermate';
-import { suona } from './suoni';
+import { suona } from '../audio/motore';
 
 export type Verso = 'su' | 'giu' | 'sinistra' | 'destra';
 export interface Rettangolo {

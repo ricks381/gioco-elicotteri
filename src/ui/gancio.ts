@@ -8,7 +8,7 @@ import { el, numero } from './dom';
 import { icona } from './icone';
 import { posto } from './leve';
 import { componi } from './scritte';
-import { suona } from './suoni';
+import { suona } from '../audio/motore';
 
 /** Pulsante che conta finché il dito resta giù, anche mentre altre dita tengono le leve. */
 function tenuto(contenuto: string | Node, nome: string, classe: string, cambia: (giu: boolean) => void): HTMLButtonElement {

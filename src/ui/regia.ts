@@ -7,7 +7,7 @@ import { avviaGuidata } from './guidata';
 import { Navigazione } from './navigazione';
 import { proteggiDaSafari } from './safari';
 import { doveSono } from './schermate';
-import { audioBloccato, sveglia } from './suoni';
+import { audioBloccato, sveglia } from '../audio/motore';
 import type { InterfacciaVolo } from './volo';
 
 const ALTRO = 'un’altra app o un pannello di iPadOS';

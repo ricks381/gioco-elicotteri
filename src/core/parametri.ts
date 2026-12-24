@@ -14,6 +14,8 @@ export interface Parametri {
   cam: (typeof CAMERE)[number] | null;
   carico: string | null;
   corda: number | null;
+  /** Comincia subito una missione o una lezione. */
+  missione: string | null;
   hud: boolean;
   seed: number;
   parti: boolean;
@@ -52,6 +54,7 @@ export function leggiParametri(cerca: string): Parametri {
     cam: scelta('cam', CAMERE),
     carico: q.get('carico'),
     corda: numero('corda', 0, 75),
+    missione: q.get('missione'),
     hud: q.get('hud') !== '0',
     seed: numero('seed', 0, 1e9) ?? 1,
     parti: q.get('parti') === '1',

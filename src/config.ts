@@ -162,6 +162,11 @@ export const CONFIG = {
     passo: 0.8,
     /** Secondi per salire a bordo e per scendere a terra. */
     aBordo: 3,
+    /** In acqua: metri sotto la superficie, senza e con il giubbotto di salvataggio (è alta 1,75), e di quanti gradi il giubbotto la tiene sdraiata all'indietro. */
+    immersa: [1.35, 1.25],
+    sdraiata: 16,
+    /** Colori di giacca e berretto delle tre persone: la prima è quella del piazzale. */
+    abiti: [['#1a5aa3', '#bd3817'], ['#c99a14', '#24304a'], ['#2f6b47', '#8d8f8c']],
     /** Quanto si agita la mano di chi saluta, in metri, e quanti saluti al secondo. */
     saluto: 0.13,
     saluti: 1.15,
@@ -187,6 +192,8 @@ export const CONFIG = {
     /** Entro quanti metri si usa il modello completo; più lontano, quello leggero; oltre la seconda distanza, quello minimo. */
     dettaglio: 26,
     lontano: 240,
+    /** Oltre questi metri una persona è meno di un puntino: non si disegna. */
+    sparisce: 800,
     /** Oltre questi metri non si disegnano proprio. */
     invisibili: 1400,
     /** Metri (e radianti) entro cui un oggetto posato si sta solo assestando: le sue cinghie restano ferme e non si ricalcolano. */
@@ -248,10 +255,17 @@ export const CONFIG = {
     cavoStorto: 34,
     /** Danni al carico che costano una sola stella. */
     danniLievi: 0.25,
-    /** Ripartenza dal punto di controllo: altezza minima dal suolo se si era in volo, e metri d'aria sotto il carico appeso. */
-    ripartenza: { altezza: 12, sottoCarico: 6, corda: 12 },
-    /** Segnale nel mondo: altezza della colonna di luce, larghezza (metri) e quanti punti dello schermo resta larga da lontano. */
-    segnale: { alto: 260, largo: 0.9, punti: 3, parete: 2.6, forza: 1 },
+    /** Ripartenza dal punto di controllo: altezza minima dal suolo, e metri d'aria sotto il carico appeso. */
+    ripartenza: { altezza: 12, sottoCarico: 6 },
+    /**
+     * Segnale nel mondo. Colonna di luce: altezza, larghezza in metri, e quanta parte della distanza resta larga da lontano perché si veda.
+     * Attorno al cerchio una parete sfumata, alta una parte del raggio tra un minimo e un massimo. Forza della luce di giorno e di notte.
+     */
+    segnale: { alto: 300, largo: 1.1, lontano: 0.0062, parete: [0.2, 1.3, 14], giorno: 4, notte: 1.4 },
+    /** Un carico è perso quando è sotto il pelo dell'acqua di questi metri. */
+    affonda: 2.5,
+    /** Dopo l'ultimo passo: secondi per godersi l'arrivo prima del voto. */
+    respiro: 2.2,
   },
   /** Mappa a schermo intero. Le grandezze sono in punti dello schermo per metro di terreno. */
   mappa: {
@@ -564,6 +578,8 @@ export const CONFIG = {
   },
 
   vento: {
+    /** Da dove soffia di solito, in gradi: 0 = nord, 270 = ovest, dal mare. */
+    da: 270,
     /** Quanto le raffiche cambiano la velocità media (0,35 = ±35%) e ogni quanti secondi. */
     raffiche: 0.35,
     periodoRaffiche: 7,

@@ -148,7 +148,7 @@ export const MISSIONI: readonly Missione[] = [
     sunto: 'Tre persone da tirare su col verricello',
     intro: ['Una barca è affondata al largo: tre persone sono in acqua, con il giubbotto.', 'Tirale su col verricello, una alla volta, e riportale all’aeroporto.'],
     elicottero: 'seahawk',
-    parte: { ...PIAZZALE, prua: 285 },
+    parte: { x: 640, z: 2010, prua: 282, altezza: 60 },
     ora: 17.6,
     meteo: 'nuvoloso',
     vento: { forza: 5, da: 250, raffiche: 0.1 },

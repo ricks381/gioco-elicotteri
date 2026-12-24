@@ -52,6 +52,8 @@ export interface Partenza {
   prua?: number;
   /** Altezza delle ruote dal suolo. Se è maggiore di zero si parte già in volo. */
   altezza?: number;
+  /** A terra, ma con i motori già a regime. */
+  acceso?: boolean;
 }
 
 /** Cosa pende dall'elicottero in questo momento. */

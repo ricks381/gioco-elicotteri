@@ -74,8 +74,7 @@ export function mostraMappa(gioco: Gioco, s: Sessione, ingressi: Ingressi, parti
     ...[...s.voli].filter(([id]) => id !== s.attivo).map(([id, v]): Segno => ({ nome: ELICOTTERI[id].nome, tipo: 'elicottero', x: v.adesso.posizione.x, z: v.adesso.posizione.z })),
     ...s.operazioni.oggetti.map(({ pezzo, carico }): Segno => ({ nome: `${pezzo.dati.nome}, ${numero(pezzo.dati.massa)} kg`, tipo: 'oggetto', x: carico.adesso.posizione.x, z: carico.adesso.posizione.z })),
   ];
-  const persona = s.operazioni.soccorso?.dovePersona;
-  if (persona) segni.push({ nome: 'Persona da soccorrere', tipo: 'persona', x: persona.x, z: persona.z });
+  for (const { x, z } of s.operazioni.soccorso?.dove ?? []) segni.push({ nome: 'Persona da soccorrere', tipo: 'persona', x, z });
 
   // --- vista: centro in metri e punti dello schermo per metro
   const mezzo = LUOGHI.lato / 2;

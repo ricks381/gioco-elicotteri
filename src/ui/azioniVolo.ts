@@ -127,7 +127,7 @@ export class AzioniVolo {
     },
     faiScendere: {
       esiste: (s) => s.attivo === 'seahawk' && !!s.operazioni.soccorso,
-      perche: (s) => (s.operazioni.soccorso!.fase !== 'bordo' ? 'Nessuno a bordo' : s.puoCambiare ? null : 'Prima atterra'),
+      perche: (s) => (!s.operazioni.soccorso!.puoScendere ? 'Nessuno a bordo' : s.puoCambiare ? null : 'Prima atterra'),
       fai: (s) => s.operazioni.soccorso!.faiScendere(),
     },
     riquadro: {

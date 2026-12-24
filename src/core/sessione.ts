@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 import { CONFIG } from '../config';
 import { STRATI, strato } from '../fx/ombre';
 import type { Agganciabile } from '../physics/carico';
-import type { Comandi } from '../physics/controllo';
+import type { Comandi, Modalita } from '../physics/controllo';
 import type { Onde } from '../physics/onde';
 import { MondoFisico, type Ostacolo } from '../physics/mondo';
 import { gradino, limita } from '../physics/numeri';
@@ -21,6 +21,13 @@ import type { Rilievo } from '../world/rilievo';
 import type { Impostazioni } from './impostazioni';
 import type { Motore } from './motore';
 import { Telecamere } from './telecamere';
+
+/** Chi segue il volo durante una missione. */
+export interface Incaricato {
+  evento(e: Evento | EventoCarico): void;
+  /** Dopo un incidente, a schermo buio: si riparte dal punto di controllo. */
+  ripresa(): void;
+}
 
 export type Avviso = { testo: string; tono: 'normale' | 'bene' | 'attenzione' | 'grave'; dura?: number };
 
@@ -44,6 +51,11 @@ export class Sessione {
   buio = 0;
   /** Dove si vuole andare, scelto sulla mappa. */
   destinazione: { x: number; z: number; nome: string } | null = null;
+  /** Missione in corso: l'obiettivo di adesso, da mostrare al posto della destinazione, e chi la segue. */
+  obiettivo: { x: number; z: number; nome: string; raggio: number } | null = null;
+  incarico: Incaricato | null = null;
+  /** Modalità di comando obbligata (nelle lezioni), qualunque sia quella scelta nelle impostazioni. */
+  obbligata: Modalita | null = null;
   /** Da dove si è partiti l'ultima volta, se non dal piazzale di casa: lì si torna dopo un incidente. */
   private partenza: Partenza | null = null;
   private detriti: Detrito[] = [];
@@ -106,31 +118,36 @@ export class Sessione {
     v.parcheggia(true);
   }
 
-  private tempo = { vento: 0, raffiche: 0 };
+  private tempo: Parameters<Sessione['soffia']>[0] = { vento: 0, raffiche: 0 };
+
+  get modalita(): Modalita {
+    return this.obbligata ?? this.impostazioni.modalita;
+  }
 
   /** Vento, carburante e modalità scelti nelle impostazioni. */
   applicaImpostazioni(): void {
     const i = this.impostazioni;
     for (const v of this.voli.values()) {
-      v.vento.scossoni = i.modalita === 'assistita' ? CONFIG.vento.isolotto.assistita : 1;
+      v.vento.scossoni = this.modalita === 'assistita' ? CONFIG.vento.isolotto.assistita : 1;
       v.vento.faro = { x: FARO.x, z: FARO.z, base: FARO.base, alto: 26 };
       v.consumaCarburante = i.carburante;
       v.motore.durataAvvio = i.avvioRapido ? CONFIG.volo.avvioRapido : CONFIG.volo.avvioCompleto;
     }
     this.soffia(this.tempo);
     const v = this.volo;
-    if (v.controllo.modalita !== i.modalita) {
-      v.controllo.modalita = i.modalita;
+    if (v.controllo.modalita !== this.modalita) {
+      v.controllo.modalita = this.modalita;
       v.comandi.collettivo = limita(v.letture.passo, 0, 1);
     }
   }
 
-  /** Vento del tempo che fa: vince il più forte tra questo e quello scelto nelle impostazioni. */
-  soffia(tempo: { vento: number; raffiche: number }): void {
+  /** Vento del tempo che fa: vince il più forte tra questo e quello scelto nelle impostazioni. Quello di una missione, che ha anche una direzione (`da`), vale da solo. */
+  soffia(tempo: { vento: number; raffiche: number; da?: number }): void {
     this.tempo = tempo;
     for (const v of this.voli.values()) {
-      v.vento.velocita = Math.max(CONFIG.vento.scelte[this.impostazioni.vento], tempo.vento);
+      v.vento.velocita = tempo.da !== undefined ? tempo.vento : Math.max(CONFIG.vento.scelte[this.impostazioni.vento], tempo.vento);
       v.vento.raffiche = tempo.raffiche;
+      v.vento.da = tempo.da ?? CONFIG.vento.da;
     }
   }
 
@@ -147,13 +164,14 @@ export class Sessione {
     const v = this.volo;
     if (dove) v.riparti(dove);
     else v.parcheggia(false);
-    v.controllo.modalita = this.impostazioni.modalita;
+    v.controllo.modalita = this.modalita;
     this.applicaImpostazioni();
     this.telecamere.azzera();
     // si parte con portellone, rampa e porta che si chiudono, e già chiusi se si comincia in volo
     if (dove?.altezza) this.elicottero.impianti.azzera();
     else this.elicottero.impianti.chiudi();
-    if (!dove?.altezza) {
+    if (dove?.acceso) v.motore.pronto();
+    else if (!dove?.altezza) {
       v.motore.accendi();
       this.avvisa({ testo: 'Avvio dei motori…', tono: 'normale', dura: v.motore.durataAvvio });
     }
@@ -191,7 +209,7 @@ export class Sessione {
     const dritto = new THREE.Vector3(0, 1, 0).applyQuaternion(v.adesso.rotazione).y;
     if (v.distrutto || dritto < 0.85) this.posto(id);
     v.parcheggia(false);
-    v.controllo.modalita = this.impostazioni.modalita;
+    v.controllo.modalita = this.modalita;
     v.controllo.azzera();
     this.telecamere.azzera();
     this.accendi();
@@ -287,13 +305,25 @@ export class Sessione {
       this.buio = gradino(this.dopoIncidente, attesa, attesa + dissolvenza);
       if (this.buio >= 1) {
         const buio = this.buio;
-        this.inizia(this.attivo, this.partenza ?? undefined);
+        if (this.incarico) this.incarico.ripresa();
+        else this.inizia(this.attivo, this.partenza ?? undefined);
         this.buio = buio;
       }
     } else if (this.buio > 0) this.buio = Math.max(0, this.buio - dt / CONFIG.incidente.dissolvenza);
   }
 
+  /** Oscura lo schermo e riparte, come dopo un incidente ma senza aver rotto niente. */
+  sfuma(): void {
+    this.dopoIncidente ??= 0;
+  }
+
+  /** Dopo un incidente, o mentre si sta per ripartire. */
+  get inRipartenza(): boolean {
+    return this.dopoIncidente !== null;
+  }
+
   private evento(e: Evento | EventoCarico): void {
+    this.incarico?.evento(e);
     const kmh = (v: number) => v.toLocaleString('it-IT', { maximumFractionDigits: 1 });
     if (e.tipo === 'atterraggio') {
       if (e.voto === 'perfetto') this.avvisa({ testo: 'Atterraggio perfetto', tono: 'bene' });
@@ -319,8 +349,8 @@ export class Sessione {
 
   private soccorso(e: EventoSoccorso): void {
     if (e.tipo === 'pronto') this.avvisa({ testo: 'Verricello pronto: vai sopra la persona e {gancio|tocca Cala cavo}', tono: 'bene', dura: 6 });
-    else if (e.tipo === 'aBordo') this.avvisa({ testo: 'Persona a bordo. Atterra per farla scendere', tono: 'bene', dura: 6 });
-    else this.avvisa({ testo: e.salva ? 'Missione compiuta: la persona è in salvo' : 'La persona è scesa', tono: 'bene', dura: 6 });
+    else if (e.tipo === 'aBordo') this.avvisa({ testo: e.restano ? `A bordo! ${e.restano === 1 ? 'Ne resta una' : `Ne restano ${e.restano}`}` : this.incarico ? 'Sono tutti a bordo' : 'Persona a bordo. Atterra per farla scendere', tono: 'bene', dura: 6 });
+    else this.avvisa({ testo: e.salva ? 'La persona è in salvo' : 'La persona è scesa', tono: 'bene', dura: 6 });
   }
 
   private agganciato(chi: Agganciabile): void {

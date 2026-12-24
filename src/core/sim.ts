@@ -1,6 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { ascoltatore, statoAudio } from '../audio/motore';
 import { CONFIG } from '../config';
+import { trovaMissione, TUTTE } from '../missioni/dati';
+import { Incarico } from '../missioni/incarico';
 import type { IdMeteo } from '../world/meteo';
 import type { IdCarico } from '../loads/dati';
 import type { IdElicottero } from '../vehicles/dati';
@@ -84,9 +86,16 @@ export function creaSim(gioco: Gioco) {
       if (s.ora !== undefined) gioco.ora(s.ora);
       if (s.parti !== undefined) gioco.mostraParti(s.parti);
     },
-    /** Comincia un volo. Con `altezza` maggiore di zero si parte già in aria. */
+    /** Comincia una missione o una lezione (gli `id` di `src/missioni/dati.ts`), senza l'interfaccia. Quella in corso è `gioco.incarico`. */
+    missione: async (id: string) => {
+      const m = trovaMissione(id);
+      if (!m) throw new Error(`Missione sconosciuta: ${id}`);
+      return Incarico.comincia(gioco, m);
+    },
+    missioni: TUTTE,
     /** Luoghi con un nome sulla mappa. */
     luoghi: POSTI,
+    /** Comincia un volo. Con `altezza` maggiore di zero si parte già in aria. */
     vola: async (id: IdElicottero, dove?: { x: number; z: number; altezza?: number; prua?: number; mappa?: boolean }) => {
       await gioco.vola(id, dove && { altezza: 0, prua: 0, ...suMappa(dove) });
     },

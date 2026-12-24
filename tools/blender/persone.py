@@ -24,11 +24,12 @@ def detto(*a):
 
 # parti in più rispetto a quelle del pilota
 N = len(P.ASPETTO)
-GIACCA, FODERA, CALZONI, SCARPONI, BERRETTO, RISVOLTO, OCCHIO, IRIDE, CAPELLI, FASCIA, FERRO, MAGLIA, SUOLA, SCATOLA = range(N, N + 14)
+GIACCA, FODERA, CALZONI, SCARPONI, BERRETTO, RISVOLTO, OCCHIO, IRIDE, CAPELLI, FASCIA, FERRO, MAGLIA, SUOLA, SCATOLA, SALVAGENTE, CINGHIA, RIFLETTE = range(N, N + 17)
 P.ASPETTO = np.vstack([P.ASPETTO, [
     [0.10, 0.35, 0.64, 0.62], [0.13, 0.14, 0.15, 0.85], [0.42, 0.36, 0.28, 0.86], [0.30, 0.205, 0.135, 0.74],
     [0.74, 0.22, 0.09, 0.93], [0.80, 0.26, 0.11, 0.93], [0.83, 0.81, 0.77, 0.22], [0.17, 0.115, 0.075, 0.12], [0.16, 0.115, 0.08, 0.7],
-    [0.88, 0.27, 0.09, 0.66], [0.55, 0.56, 0.57, 0.32], [0.72, 0.70, 0.64, 0.9], [0.06, 0.06, 0.062, 0.8], [0.85, 0.62, 0.05, 0.5]]])
+    [0.88, 0.27, 0.09, 0.66], [0.55, 0.56, 0.57, 0.32], [0.72, 0.70, 0.64, 0.9], [0.06, 0.06, 0.062, 0.8], [0.85, 0.62, 0.05, 0.5],
+    [0.95, 0.30, 0.04, 0.42], [0.07, 0.075, 0.09, 0.8], [0.86, 0.87, 0.85, 0.3]]])
 v = lambda *a: np.array(a, float)
 lato2 = lambda q: q * (-1, 1, 1)
 
@@ -206,6 +207,40 @@ def viso(p):
     return d[np.arange(len(p)), i], np.array([b for _, b in voci])[i]
 
 
+def salvagente(p):
+    """Giubbotto di salvataggio gonfiabile: un collare che gira dietro la nuca, due lobi sul petto, cinghia in vita e strisce che riflettono.
+    Il busto è uguale in tutte le pose: lo stesso pezzo veste chi è in acqua, chi è appeso e chi è seduto."""
+    sotto = F.unisci(F.ellissoide_vero(p, (0, -0.36, -2.565), (0.158, 0.2, 0.128)), busto(p, 5) - 0.012, 0.06) - 0.016
+    q = p * (1, 1, 1)
+    q[:, 0] = np.abs(q[:, 0])
+    # il gonfio segue il petto: più spesso in mezzo a ogni lobo, sottile ai bordi
+    giro = [(0.072, -0.395, -2.715), (0.083, -0.27, -2.722), (0.090, -0.14, -2.712), (0.104, -0.02, -2.665), (0.112, 0.055, -2.585), (0.082, 0.082, -2.500), (0, 0.088, -2.462)]
+    raggi = (0.050, 0.062, 0.062, 0.052, 0.047, 0.046, 0.047)
+    d = np.full(len(p), 9.0)
+    strada = np.zeros(len(p))
+    for i, (a, b) in enumerate(zip(giro, giro[1:])):
+        c, t = F.capsula(q, a, b, raggi[i], raggi[i + 1])
+        strada = np.where(c < d, i + t, strada)
+        d = F.unisci(d, c, 0.03) if i else c
+    # la tela tira sulle cuciture e fa piccole grinze
+    d = d - 0.0035 * F.rumore(p + 9, 0.03)
+    # i due lobi si guardano senza toccarsi
+    d = np.maximum(d, np.where(p[:, 2] < -2.60, 0.012 - q[:, 0], -1))
+    voci = [(np.maximum(d, -(sotto + 0.004)), SALVAGENTE)]
+    fuori = lambda y0, y1: np.maximum(np.abs(p[:, 1] - (y0 + y1) / 2) - (y1 - y0) / 2, p[:, 2] + 2.62)
+    for y in (-0.085, -0.335):
+        voci.append((np.maximum(d - 0.0022, fuori(y - 0.022, y + 0.022)), RIFLETTE))
+    voci.append((np.maximum(np.abs(sotto - 0.004) - 0.006, np.abs(p[:, 1] + 0.262 + 0.02 * (p[:, 2] + 2.565) / 0.15) - 0.020), CINGHIA))
+    fibbia = F.scatola(p, (0, -0.262, -2.752), (0.030, 0.021, 0.013), 0.006)
+    ponte = np.maximum(np.abs(F.scatola(p, (0, -0.262, -2.745), (0.075, 0.018, 0.005), 0.003)) - 0.002, -9)
+    voci += [(fibbia, P.GOMMA), (ponte, CINGHIA)]
+    # valvola e fischietto sul lobo sinistro
+    voci.append((F.capsula(p, (-0.105, -0.12, -2.772), (-0.112, -0.165, -2.780), 0.009, 0.008)[0], P.GOMMA))
+    d = np.stack([a for a, _ in voci], 1)
+    i = np.argmin(d, 1)
+    return d[np.arange(len(p)), i], np.array([b for _, b in voci])[i]
+
+
 # ------------------------------------------------------------------ pose
 due = lambda q: (v(*q), lato2(v(*q)))
 SPALLE = (v(0.178, -0.055, -2.55), v(-0.178, -0.055, -2.55))
@@ -281,6 +316,7 @@ FIGURE = {
     "addetto": (figura(ADDETTO), (-0.42, -1.05, -3.30), (0.38, 0.09, -2.05), 0.0050, 4800, v(0, -0.60, -2.575)),
     "seduta": (figura(SEDUTA), (-0.40, -1.05, -3.30), (0.40, 0.09, -2.32), 0.0054, 3600, v(0, -0.60, -2.575)),
     "viso": (viso, (-0.13, -0.10, -2.75), (0.13, 0.33, -2.40), 0.0026, 2900, None),
+    "salvagente": (salvagente, (-0.24, -0.48, -2.82), (0.24, 0.16, -2.36), 0.0042, 1500, v(0, -0.60, -2.575)),
     "casco": (P.testa, (-0.16, -0.06, -2.79), (0.16, 0.30, -2.37), 0.0032, 2000, None),
 }
 
@@ -353,6 +389,9 @@ def main(cartella):
             n = f"testa_{nome}" if testa else nome
             nodi.append({"nome": n, "padre": nome if testa else "persone", "t": (perno - origine if testa else v(0, 0, 0)).tolist(),
                          "pezzi": [{"materiale": 0, "P": Q - perno, "N": M, "U": U * [1, -1] + [0, 1], "W": pesi(parte, Q.astype(float))}]})
+    Q, M, U = pezzi["salvagente"]
+    origine = FIGURE["salvagente"][5]
+    nodi.append({"nome": "salvagente", "padre": "persone", "t": [0, 0, 0], "pezzi": [{"materiale": 0, "P": Q - origine, "N": M, "U": U * [1, -1] + [0, 1], "W": np.zeros((len(Q), 4))}]})
     glb.scrivi(cartella / "persone-grezzo.glb", nodi, ["persone"])
     (cartella / "persone.json").write_text(json.dumps({
         "cavo": (CAVO - FIGURE["addetto"][5]).tolist(), "piedi": float(GANCIO[1] + 1.42), "gancio": GANCIO.tolist()}))

@@ -58,7 +58,7 @@ Attenzione, in questa versione di Three.js:
 
 | Comando | Cosa fa |
 |---|---|
-| `npm test` | test veloci (circa 1 s) |
+| `npm test` | test veloci (circa 20 s, a macchina libera: alcuni misurano il tempo di calcolo) |
 | `npm run build` | controllo dei tipi e compilazione in `dist/` |
 | `npm run foto -- cartella [scene] [--sequenza=12] [--passi=30] [--parametri="..."]` | foto o sequenze delle scene di controllo |
 | `node tools/confronto.mjs cartella` | WebGPU e WebGL2 devono dare la stessa immagine: da fermi, in volo, con la corda, nella sabbia e sotto la pioggia (2 minuti) |

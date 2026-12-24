@@ -185,6 +185,8 @@ Volume in LUFS (più vicino a zero = più forte). La colonna "iPad" toglie le no
 - Avvisi tra −21 e −30 LUFS, con note tra 400 e 1.500 Hz, dove l'elicottero è più debole.
 - Il calcolo del suono usa tra il 2 e il 25% di un processore del cloud mentre la macchina è occupata: sull'iPad va controllato a orecchio (se gracchia, è lui).
 
+Controlli: 281 test superati; prove con le dita 147 su 147 e con il controller 178 su 178, un pezzo alla volta; WebGPU e WebGL2 uguali; `tools/fluido.mjs` a posto. Le due prove da 60 secondi vanno lanciate da sole: con altro in corso scadono.
+
 ### Difetti trovati e corretti prima di pubblicare
 
 - Pioggia e risacca avevano troppo fruscio acuto, che dopo qualche minuto stanca: ora sopra i 6.500 Hz si spengono.
@@ -193,7 +195,6 @@ Volume in LUFS (più vicino a zero = più forte). La colonna "iPad" toglie le no
 - L'avviso "Motori spenti" spariva proprio mentre si cadeva.
 - "Giri bassi" suonava a ogni decollo a tutta leva del Seahawk, per un calo di mezzo secondo che è normale: ora avvisa solo se dura (`giriBassiPer`).
 - All'inizio di ogni volo si sentivano una decina di colpi: erano gli oggetti della mappa che si assestavano di qualche centimetro.
-- Le prove lanciate tutte insieme rallentano la macchina: `test/polvere.test.ts`, che misura un tempo, va giudicato da solo.
 
 ## Richieste dell'utente da ricordare
 

@@ -81,21 +81,6 @@ export class UnPolo {
   }
 }
 
-/** Valore che insegue il suo traguardo campione per campione: niente scatti quando un comando cambia. */
-export class Liscio {
-  meta: number;
-  private readonly a: number;
-
-  constructor(campioni: number, secondi: number, public v = 0) {
-    this.meta = v;
-    this.a = 1 - Math.exp(-1 / (campioni * secondi));
-  }
-
-  passo(): number {
-    return (this.v += this.a * (this.meta - this.v));
-  }
-}
-
 /** Linea di ritardo con lettura tra un campione e l'altro. */
 export class Ritardo {
   private readonly dati: Float32Array;

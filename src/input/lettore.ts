@@ -35,6 +35,15 @@ const LATI = ['sinistra', 'destra'] as const;
 /** Solo i veri controller hanno due levette e abbastanza tasti: telecomandi e tastiere speciali no. */
 const pareController = (g: Gamepad): boolean => g.axes.length >= 4 && g.buttons.length >= 10;
 
+/** Letta adesso, non all'ultimo fotogramma: cambia ogni volta che un controller manda qualcosa. Vuota = nessun controller. */
+export function impronta(): string {
+  try {
+    return [...(navigator.getGamepads?.() ?? [])].map((g) => (g?.connected ? [g.index, g.timestamp, ...g.buttons.map((b) => b.value), ...g.axes].join() : '')).join('');
+  } catch {
+    return '';
+  }
+}
+
 /** Legge i controller a ogni fotogramma. Non conserva mai l'oggetto del browser: solo numeri. */
 export class Lettore {
   /** Controller in uso: con più di uno vale l'ultimo toccato. */

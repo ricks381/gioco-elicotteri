@@ -146,16 +146,19 @@ Fatto il 24 dicembre 2026, tra la Fase 4 e la Fase 5.
 - **iPadOS che si prende il controller** (`src/input/fuoco.ts`): vedi sotto.
 - **Link nei crediti**: Safari può rifiutare di aprirli dal controller. In quel caso il gioco scrive l'indirizzo e chiede un tocco.
 
-## Il focus: perché RT e LT mettevano in pausa
+## Il focus: perché i pulsanti mettevano in pausa
 
-Segnalato dall'utente il 24 dicembre 2026: "quando utilizzo RT e LT il gioco va in pausa e non sale".
+Segnalato dall'utente il 24 dicembre 2026, prima con RT e LT, poi (con uno screenshot) "con ogni pulsante che uso".
 
-- **Cosa si sa di certo**: nel gioco nessuna strada porta dai grilletti alla pausa. Restano solo gli eventi che arrivano da fuori. Nel codice di WebKit, quando la pagina non è più quella che riceve i tasti arriva `blur` e da quel momento Safari non le passa più nulla del controller. Il gioco trattava ogni `blur` come una notifica: pausa e tasti bloccati. Imitando questo comportamento il difetto si riproduce uguale.
-- **Cosa è un'ipotesi**: che sull'iPad a spostare il focus siano proprio RT e LT. Da iPadOS 26 il sistema usa il controller anche per i suoi pulsanti, e altri giocatori segnalano lo stesso difetto con B. Dal cloud non si può vedere.
-- **Cosa fa ora il gioco**: con il controller in mano un `blur` non è subito una pausa. Si richiede il focus ogni 0,1 s (`CONFIG.controller.fuoco`) e intanto si continua a volare. Se torna, nessuno se ne accorge. Se dopo mezzo secondo non è tornato il controller è muto davvero: pausa, spiegazione, e il pulsante "Sali con la levetta sinistra" (schema Simulatore), che non usa i grilletti per volare. Un tocco sulla pagina ridà sempre il focus.
-- **Per capire una pausa inattesa**: in fondo alla schermata di pausa c'è "Fermato da: …" con i tasti premuti e se il gioco è aperto dal browser o dalla Home. La pagina di prova conta le volte in cui il controller è stato tolto, e con quale tasto.
-- **Prova**: `node tools/controller.mjs cartella focus`.
+- **Certo, visto sull'iPad**: sul suo iPad ogni pulsante del controller toglie il focus alla pagina. Arriva `blur`, e `window.focus()` ripetuto per mezzo secondo non lo restituisce. Da iPadOS 26 il sistema usa il controller anche per i propri pulsanti.
+- **Certo, dal codice**: il gioco si fermava a ogni `blur`, come per una notifica.
+- **Ancora da scoprire**: se dopo il `blur` Safari passa ancora i dati del controller. Il codice pubblico di WebKit fa pensare di no (`UIGamepadProviderIOS.mm`: servono solo alla vista che ha il focus), ma lo screenshot diceva "RT 1,00", quindi forse sì.
+- **La regola** (`src/input/fuoco.ts`): il focus non conta, conta se il controller parla. All'istante del `blur` si fotografa lo stato del controller. Se poi cambia qualcosa, il controller parla e da lì in avanti i `blur` si ignorano. Se per un secondo (`CONFIG.controller.silenzio`) non cambia nulla è muto: pausa, spiegazione e consiglio di aprire il gioco dalla schermata Home. Se si fa risentire la pausa si toglie da sola.
+- **Con un dito sullo schermo** un `blur` resta un'interruzione immediata. L'app in secondo piano passa sempre da `visibilitychange`.
+- **Se il controller risultasse muto**: dalla pagina non c'è rimedio noto. Resta la schermata Home, dove non ci sono i pulsanti di Safari a prendersi il focus. Da provare.
+- **Per capire una pausa inattesa**: in fondo alla schermata di pausa c'è "Fermato da: …" con i tasti premuti e se il gioco è aperto dal browser o dalla Home. La pagina di prova dice quante volte il controller è stato tolto e se dopo "si sente ancora".
+- **Prove**: `node tools/controller.mjs cartella focus` (il controller parla) e `muto` (tace).
 
 ## Cosa si può sapere solo sull'iPad vero
 
-Nel cloud non c'è Safari né un controller. Sono da confermare: nome e disposizione del controller Xbox, audio senza toccare lo schermo, schermo che resta acceso, B e croce senza effetti di Safari, se Safari ridà il focus quando la pagina lo chiede (`window.focus()`), sensazione delle curve.
+Nel cloud non c'è Safari né un controller. Sono da confermare: nome e disposizione del controller Xbox, audio senza toccare lo schermo, schermo che resta acceso, B e croce senza effetti di Safari, se il controller parla ancora quando Safari perde il focus, sensazione delle curve.

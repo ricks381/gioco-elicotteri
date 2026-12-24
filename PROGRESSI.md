@@ -2,7 +2,7 @@
 
 ## A che punto siamo
 
-**Fase 4 (Corda e carichi) approvata dall'utente il 24 dicembre 2026.** Subito dopo ha chiesto il supporto completo del **controller Xbox**: fatto e pubblicato lo stesso giorno, **in attesa della sua prova sull'iPad e del suo ok**. Prima prova dell'utente, lo stesso giorno: **RT e LT mettevano il gioco in pausa** e non si saliva. Causa probabile e correzione in `docs/controller.md`, "Il focus": **da confermare sull'iPad**. Se succede ancora, la riga "Fermato da:" in fondo alla pausa dice perché. La prossima è la Fase 5 (mondo): non è iniziata. Prima di cominciare leggere "Per chi comincia la Fase 5" qui sotto.
+**Fase 4 (Corda e carichi) approvata dall'utente il 24 dicembre 2026.** Subito dopo ha chiesto il supporto completo del **controller Xbox**: fatto e pubblicato lo stesso giorno, **in attesa della sua prova sull'iPad e del suo ok**. Provandolo l'utente ha trovato che **ogni pulsante del controller metteva il gioco in pausa**: sull'iPad ogni pressione toglie il focus alla pagina. Ora il gioco si ferma solo se il controller tace davvero: **da confermare sull'iPad**. Come funziona e cosa resta da scoprire: `docs/controller.md`, "Il focus". La prossima è la Fase 5 (mondo): non è iniziata. Prima di cominciare leggere "Per chi comincia la Fase 5" qui sotto.
 
 | Fase | Stato |
 |---|---|
@@ -11,7 +11,7 @@
 | 2. Seahawk | fatta, fluida su iPad |
 | 3. Chinook | fatta, da misurare su iPad |
 | 4. Corda e carichi | fatta e approvata, fluida su iPad |
-| Controller Xbox | fatto, corretta la pausa con RT e LT, da riprovare sull'iPad |
+| Controller Xbox | fatto, corretta la pausa a ogni pulsante, da riprovare sull'iPad |
 | 5. Mondo | da fare, è la prossima |
 | 6. Effetti | da fare |
 | 7. Gioco | da fare |

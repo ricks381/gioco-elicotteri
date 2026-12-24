@@ -1,6 +1,7 @@
 import { CONFIG } from '../config';
 import { AZIONI, esiste, type IdAzione } from '../input/azioni';
 import type { Ingressi } from '../input/ingressi';
+import { impronta } from '../input/lettore';
 import { Pressioni } from '../input/pressioni';
 import { TASTI } from '../input/schemi';
 import { animaController, disegnaController } from './disegnoController';
@@ -22,19 +23,17 @@ export function mostraProvaController(ingressi: Ingressi): void {
   const esci = el('i');
   const pressioni = new Pressioni();
   // iPadOS può togliere il controller alla pagina quando si preme un tasto: qui si vede quale
-  const focus = { perso: 0, ripreso: 0, con: '' };
+  const focus = { perso: 0, parla: false, con: '', prima: '' };
   const perso = () => {
     focus.perso++;
+    focus.prima = impronta();
     focus.con = ingressi.premuti;
   };
-  const ripreso = () => void focus.ripreso++;
   addEventListener('blur', perso);
-  addEventListener('focus', ripreso);
   let vivo = true;
   const chiudi = () => {
     vivo = false;
     removeEventListener('blur', perso);
-    removeEventListener('focus', ripreso);
     pagina.remove();
     ingressi.interrompi();
   };
@@ -61,6 +60,7 @@ export function mostraProvaController(ingressi: Ingressi): void {
     prima = ora;
     const p = ingressi.lettore.pad;
     const { scelte: s, schema } = ingressi;
+    if (focus.perso && !document.hasFocus() && impronta() !== focus.prima) focus.parla = true;
     animaController(svg, p);
     dati.replaceChildren(
       tabella([
@@ -70,7 +70,7 @@ export function mostraProvaController(ingressi: Ingressi): void {
         ['Levetta sinistra', p ? `${coppia(p.levetteGrezze.sinistra)} → ${coppia(p.levette.sinistra)}` : '—'],
         ['Levetta destra', p ? `${coppia(p.levetteGrezze.destra)} → ${coppia(p.levette.destra)}` : '—'],
         ['Grilletti LT e RT', p ? `${due(p.grezzi.LT)} → ${due(p.tasti.LT)} · ${due(p.grezzi.RT)} → ${due(p.tasti.RT)}` : '—'],
-        ['Controller tolto da iPadOS', focus.perso ? `${focus.perso} volte, ridato ${focus.ripreso}${focus.con && ` · con ${focus.con}`}${document.hasFocus() ? '' : ' · adesso manca: tocca la pagina'}` : 'mai'],
+        ['Controller tolto da iPadOS', focus.perso ? `${focus.perso} volte${focus.con && `, con ${focus.con}`} · dopo ${focus.parla ? 'si sente ancora' : 'non si sente'}` : 'mai'],
         ['Zona morta', `levette ${due(s.mortaLevette)} · grilletti ${due(s.mortaGrilletti)}`],
       ]),
     );

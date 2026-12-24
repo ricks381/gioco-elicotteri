@@ -10,6 +10,8 @@ import { doveSono } from './schermate';
 import { audioBloccato, sveglia } from './suoni';
 import type { InterfacciaVolo } from './volo';
 
+const ALTRO = 'un’altra app o un pannello di iPadOS';
+
 /** Collega dita, tastiera e controller alle schermate. Nasce prima del gioco: anche una schermata d'errore si deve poter usare col controller. */
 export class Regia {
   private gioco: Gioco | null = null;
@@ -83,16 +85,24 @@ export class Regia {
       this.gioco?.alleInterruzioni?.(m);
     };
     let togliFocus: (() => void) | null = null;
-    this.fuoco = new Fuoco(() => {
-      const testo = `iPadOS si è preso il controller${ingressi.premuti && ` (${ingressi.premuti})`}`;
-      interruzione({ testo, rubato: true });
-      // nei menu e nelle foto non c'è la pausa a spiegarlo
-      if (!document.querySelector('.pausa .nota')) togliFocus = avviso(['iPadOS si è preso il controller: tocca lo schermo per continuare'], 15);
-    });
+    this.fuoco = new Fuoco(
+      () => {
+        // nessun controller in giro: il focus se n'è andato per altro
+        if (!ingressi.collegato) return interruzione({ testo: ALTRO });
+        interruzione({ testo: `il controller tace, senza focus${ingressi.premuti && ` (${ingressi.premuti})`}`, muto: true });
+        // nei menu e nelle foto non c'è la pausa a spiegarlo
+        if (ingressi.fonte === 'controller' && !document.querySelector('.pausa .nota')) togliFocus = avviso(['iPadOS si è preso il controller: tocca lo schermo per continuare'], 15);
+      },
+      () => {
+        togliFocus?.();
+        this.volo?.controllerRisentito();
+      },
+    );
     addEventListener('focus', () => togliFocus?.());
     addEventListener('blur', () => {
-      if (!document.hidden && ingressi.inUso) this.fuoco.perso();
-      else interruzione({ testo: 'un’altra app o un pannello di iPadOS' });
+      // con le dita sui comandi non è stato un pulsante del controller. Senza dita può esserlo anche se il controller non si è ancora visto
+      if (this.dita.size || document.hidden) interruzione({ testo: ALTRO });
+      else this.fuoco.perso();
     });
     document.addEventListener('visibilitychange', () => {
       this.fuoco.lascia();

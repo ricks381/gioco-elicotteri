@@ -98,12 +98,6 @@ export class Ingressi {
     return p ? TASTI.filter((t) => p.grezzi[t] > 0).map((t) => `${t} ${p.grezzi[t].toFixed(2).replace('.', ',')}`).join(', ') : '';
   }
 
-  /** Chi gioca può avere in mano il controller? In volo basta che sia collegato (magari è partito con un dito); nei menu dev'essere l'ultimo mezzo usato. */
-  get inUso(): boolean {
-    if (!this.collegato || this.dita > 0) return false;
-    return this.fonte === 'controller' || (this.situazione !== 'menu' && this.situazione !== 'vetrina');
-  }
-
   private get qui(): Schema | null {
     const d = this.situazione;
     return d === 'volo' ? this.schema : d === 'niente' ? null : FISSI[d];

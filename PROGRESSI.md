@@ -66,10 +66,18 @@
 - **Aggancio facile**: entro 2,5 m contorno giallo, nome e peso, poi un tocco su *Aggancia*. Messaggi chiari se è troppo pesante, se è fisso a terra o se non si può. In volo *Sgancia* va tenuto premuto mezzo secondo.
 - **Riquadro con la vista dal gancio**, che si può chiudere. Strumenti: metri di corda, altezza del carico, oscillazione, peso e peso massimo.
 - **Verricello del Seahawk**: 75 m, 270 kg, con portellone aperto e addetto alla soglia. A ovest del piazzale c'è una persona da recuperare e riportare a terra.
-- In *Assistita* le oscillazioni si smorzano da sole; in *Realistica* restano al pilota. Gli oggetti restano dove li si lascia anche chiudendo il gioco; dalla pausa si rimettono al loro posto.
+- In *Assistita* le oscillazioni si smorzano da sole; in *Realistica* restano al pilota. Gli oggetti restano dove li si lascia anche chiudendo il gioco; dal pannello dell'elicottero si rimettono al loro posto.
 - Indirizzo: `?carico=camion&corda=15` parte già con il carico appeso (`auto` = un'automobile).
 - Test 8 (galleggiamento) superato con un'acqua simulata: il mare vero arriva nella Fase 5.
-- Misure nel cloud (fps esclusi, perché sarebbero falsi): al massimo 184 disegni e 546.000 triangoli per fotogramma nelle viste provate, circa 288 MB di memoria grafica stimata. Primo caricamento circa 43 MB; le persone (4,7 MB) si scaricano dopo.
+- Misure nel cloud (fps esclusi, perché sarebbero falsi): al massimo circa 230 disegni e 580.000 triangoli per fotogramma con tutto il piazzale inquadrato, compreso il riquadro (21 disegni, un fotogramma sì e uno no), circa 288 MB di memoria grafica stimata. Primo caricamento circa 43 MB; le persone (4,7 MB) si scaricano dopo.
+
+### Corretto dopo la prova sull'iPad: 2 fps con la corda calata
+
+- **Segnalato dall'utente** il 24 dicembre 2026: appena cala la corda il gioco va a circa 2 fps.
+- **Causa**: l'immagine del riquadro "vista dal gancio" non dichiarava lo spazio colore. Per Three.js era diversa da quella grande, così a ogni passaggio dall'una all'altra buttava e ricostruiva i programmi della scheda video: circa 30 ogni due fotogrammi. Nel cloud costano pochissimo, sull'iPad molto.
+- **Correzione**: stesse caratteristiche per le due immagini (`src/core/riquadro.ts`), programmi rifatti da 13 a 0 per fotogramma. In più corde e cinghie non si ricaricano per intero a ogni passata (`src/loads/funi.ts`): da 4,8 a 0,8 MB per fotogramma.
+- **Perché non succeda più**: `node tools/fluido.mjs` conta ciò che si ricostruisce a ogni fotogramma. La prova di 60 secondi (`?prova=1`) ora ha una scena con la corda calata, al posto di quella da 30.000 particelle, che ha già dato la sua risposta.
+- Da confermare sull'iPad: gli fps veri con la corda calata.
 
 ## Richieste dell'utente da ricordare
 

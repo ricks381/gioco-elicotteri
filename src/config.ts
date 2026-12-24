@@ -448,6 +448,12 @@ export const CONFIG = {
     chiarezza: 0.42,
   },
 
+  /** Edifici, strade e mezzi. */
+  edifici: {
+    /** Quanto sono chiari muri, tetti e vernici: 1 = il colore scritto nel codice, in pieno sole abbaglia. */
+    chiarezza: 0.6,
+  },
+
   confini: {
     /** A quanti metri dal bordo della mappa compare l'avviso, e da dove una mano invisibile riporta indietro. */
     avviso: 700,

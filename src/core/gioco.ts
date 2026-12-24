@@ -9,6 +9,7 @@ import { Funi } from '../loads/funi';
 import { FILE_CARICHI, Modelli } from '../loads/modelli';
 import { Campo } from '../world/campo';
 import { Cielo } from '../world/cielo';
+import { Costruzioni } from '../world/costruzioni';
 import { apriMondo, FILE_MONDO } from '../world/genera';
 import { Mare } from '../world/mare';
 import { Onde } from '../physics/onde';
@@ -78,6 +79,7 @@ export class Gioco {
   private mare!: Mare;
   readonly onde = new Onde();
   private campo!: Campo;
+  costruzioni!: Costruzioni;
   cortile!: Cortile;
   private tempo = 0;
   private disegnato = 0;
@@ -113,7 +115,7 @@ export class Gioco {
 
   async carica(avanzamento: (frazione: number) => void): Promise<void> {
     const { renderer, scena, camera } = this.motore;
-    const file = [...Object.values(ELICOTTERI).map((d) => d.file), FILE_CARICHI, ...FILE_MONDO, ...FILE_SUPERFICI.terreno];
+    const file = [...Object.values(ELICOTTERI).map((d) => d.file), FILE_CARICHI, ...FILE_MONDO, ...FILE_SUPERFICI.terreno, ...FILE_SUPERFICI.edifici];
     const pesi = file.map((f) => __PESI__[f]!);
     const letti = pesi.map(() => 0);
     const totale = pesi.reduce((a, b) => a + b, 0);
@@ -122,9 +124,11 @@ export class Gioco {
       avanzamento((0.9 * letti.reduce((a, b) => a + b, 0)) / totale);
     };
     this.cielo = new Cielo(renderer, scena);
-    const [campo] = await Promise.all([
+    const pila = (p: 'terreno' | 'edifici') => caricaSuperfici(p, renderer, (i) => letto(FILE_SUPERFICI[p][i]!));
+    const [campo, muri] = await Promise.all([
       Campo.crea(),
-      Promise.all([apriMondo((i) => letto(FILE_MONDO[i]!)), caricaSuperfici('terreno', renderer, (i) => letto(FILE_SUPERFICI.terreno[i]!))]).then(([mondo, superfici]) => {
+      pila('edifici'),
+      Promise.all([apriMondo((i) => letto(FILE_MONDO[i]!)), pila('terreno')]).then(([mondo, superfici]) => {
         this.rilievo = mondo.rilievo;
         this.terreno = new Terreno(mondo, superfici);
         this.mare = new Mare(this.onde, mondo);
@@ -135,7 +139,8 @@ export class Gioco {
       Modelli.carica(renderer, letto(FILE_CARICHI)).then((m) => (this.cortile = new Cortile(m))),
     ]);
     this.campo = campo;
-    scena.add(this.terreno.gruppo, this.mare.mesh, campo.gruppo, this.cortile.gruppo);
+    this.costruzioni = new Costruzioni(muri, campo);
+    scena.add(this.terreno.gruppo, this.mare.mesh, campo.gruppo, this.costruzioni.gruppo, this.cortile.gruppo);
     for (const id of ID_ELICOTTERI) scena.add(this.elicotteri.get(id)!.radice);
     this.alPosto();
     this.cielo.ora(this.parametri.ora);
@@ -158,7 +163,7 @@ export class Gioco {
   /** Scarica e prepara la fisica. Si può chiamare in anticipo, così il volo parte subito. */
   prepara(): Promise<Sessione> {
     this.preparata ??= scarica('il motore fisico', import('./sessione'))
-      .then(({ Sessione }) => Sessione.crea(this.motore, this.elicotteri, this.rilievo, this.campo, this.cortile, this.impostazioni, this.parametri.seed, this.onde))
+      .then(({ Sessione }) => Sessione.crea(this.motore, this.elicotteri, this.rilievo, [...this.campo.ostacoli, ...this.costruzioni.ostacoli], this.cortile, this.impostazioni, this.parametri.seed, this.onde))
       .then((s) => {
         void this.arruola(s);
         return s;
@@ -382,6 +387,7 @@ export class Gioco {
     this.terreno.aggiorna(camera);
     this.mare.aggiorna(camera, this.cielo.sole, this.cielo.direzione);
     this.campo.aggiorna(vento, ora);
+    this.costruzioni.aggiorna(camera.position, this.cielo.direzione.y, ora);
     Funi.guarda(camera, this.motore.renderer.domElement.height);
     this.cortile.aggiorna(camera);
     this.sessione?.operazioni.squadra?.guardataDa(camera);

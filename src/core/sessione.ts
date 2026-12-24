@@ -4,7 +4,7 @@ import { CONFIG } from '../config';
 import type { Agganciabile } from '../physics/carico';
 import type { Comandi } from '../physics/controllo';
 import type { Onde } from '../physics/onde';
-import { MondoFisico } from '../physics/mondo';
+import { MondoFisico, type Ostacolo } from '../physics/mondo';
 import { gradino, limita } from '../physics/numeri';
 import { Volo, type Evento, type Partenza } from '../physics/volo';
 import type { IdElicottero } from '../vehicles/dati';
@@ -13,7 +13,6 @@ import type { Cortile } from '../loads/cortile';
 import { Operazioni, type EventoCarico } from '../loads/operazioni';
 import { Sagoma } from '../loads/sagoma';
 import type { EventoSoccorso } from '../loads/soccorso';
-import type { Campo } from '../world/campo';
 import { BASE, LUOGHI, postoElicottero } from '../world/luoghi';
 import type { Rilievo } from '../world/rilievo';
 import type { Impostazioni } from './impostazioni';
@@ -52,12 +51,12 @@ export class Sessione {
     private readonly motore: Motore,
     private readonly elicotteri: ReadonlyMap<IdElicottero, Elicottero>,
     readonly rilievo: Rilievo,
-    campo: Campo,
+    ostacoli: readonly Ostacolo[],
     cortile: Cortile,
     private readonly impostazioni: Impostazioni,
     seme: number,
   ) {
-    for (const o of campo.ostacoli) mondo.aggiungi(o);
+    for (const o of ostacoli) mondo.aggiungi(o);
     this.telecamere = new Telecamere(motore, mondo);
     this.voli = new Map([...elicotteri.keys()].map((id) => [id, new Volo(mondo, id, seme)]));
     this.operazioni = new Operazioni(mondo, this.voli, cortile);
@@ -72,13 +71,13 @@ export class Sessione {
     this.applicaImpostazioni();
   }
 
-  static async crea(motore: Motore, elicotteri: ReadonlyMap<IdElicottero, Elicottero>, rilievo: Rilievo, campo: Campo, cortile: Cortile, impostazioni: Impostazioni, seme: number, onde: Onde): Promise<Sessione> {
+  static async crea(motore: Motore, elicotteri: ReadonlyMap<IdElicottero, Elicottero>, rilievo: Rilievo, ostacoli: readonly Ostacolo[], cortile: Cortile, impostazioni: Impostazioni, seme: number, onde: Onde): Promise<Sessione> {
     const mondo = await MondoFisico.crea(rilievo, BASE);
     mondo.acqua = (x, z) => {
       const fondo = -rilievo.altezza(x, z);
       return fondo < -onde.massima ? null : onde.altezza(x, z, fondo);
     };
-    return new Sessione(mondo, motore, elicotteri, rilievo, campo, cortile, impostazioni, seme);
+    return new Sessione(mondo, motore, elicotteri, rilievo, ostacoli, cortile, impostazioni, seme);
   }
 
   get volo(): Volo {

@@ -6,7 +6,7 @@ import type { Agganciabile } from './carico';
 
 /** Ostacolo fermo: scatola o cilindro, con la posizione del centro. */
 export type Ostacolo =
-  | { forma: 'scatola'; x: number; y: number; z: number; mezzi: [number, number, number]; giro?: number }
+  | { forma: 'scatola'; x: number; y: number; z: number; mezzi: [number, number, number]; giro?: number; storto?: [number, number, number, number] }
   | { forma: 'cilindro'; x: number; y: number; z: number; raggio: number; mezzaAltezza: number };
 
 export interface Appoggio {
@@ -58,6 +58,7 @@ export class MondoFisico {
     const d = o.forma === 'scatola' ? RAPIER.ColliderDesc.cuboid(...o.mezzi) : RAPIER.ColliderDesc.cylinder(o.mezzaAltezza, o.raggio);
     d.setTranslation(o.x, o.y, o.z).setFriction(0.6).setCollisionGroups(OGGETTI);
     if (o.forma === 'scatola' && o.giro) d.setRotation({ x: 0, y: Math.sin(o.giro / 2), z: 0, w: Math.cos(o.giro / 2) });
+    if (o.forma === 'scatola' && o.storto) d.setRotation({ x: o.storto[0], y: o.storto[1], z: o.storto[2], w: o.storto[3] });
     return this.rapier.createCollider(d);
   }
 

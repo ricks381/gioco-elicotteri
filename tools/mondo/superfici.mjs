@@ -10,7 +10,7 @@ const LAVORO = 'node_modules/.cache/modelli/superfici';
 const LATO = 1024;
 
 /**
- * Ogni strato: foto di partenza, tinta media (null = quella della foto), quanto resta del colore proprio (0 = grigio, 1 = com'è) e contrasto.
+ * Ogni strato: foto di partenza, tinta media (null = quella della foto), quanto resta del colore proprio (0 = grigio, 1 = com'è), contrasto e, se serve, quanto può essere chiaro un punto rispetto alla media (toglie macchie bianche che si ripetono).
  * L'ordine è quello usato da `src/world/superfici.ts`.
  */
 const PILE = {
@@ -23,17 +23,17 @@ const PILE = {
     ['fango', 'brown_mud_03', '#6b5b45', 0.7, 1],
     ['neve', 'snow_02', '#eef2f7', 0.3, 0.7],
     ['terra', 'brown_mud_dry', '#97784f', 0.6, 0.9],
-    ['asfalto', 'asphalt_02', '#5b5c5c', 0.5, 0.9],
+    ['asfalto', 'asphalt_02', '#5b5c5c', 0.5, 0.9, 1.25],
     ['sottobosco', 'sparse_grass', '#4d4a28', 0.8, 1],
   ],
   edifici: [
-    ['intonaco', 'yellow_plaster', '#bcbcbc', 0.25, 1.4],
+    ['intonaco', 'painted_plaster_wall', '#bcbcbc', 0.5, 1.8],
     ['tegole', 'clay_roof_tiles_02', '#bcbcbc', 0.8, 0.9],
     ['pietra', 'old_stone_wall', '#bcbcbc', 0.7, 1],
     ['legno', 'weathered_planks', '#bcbcbc', 0.6, 1],
     ['lamiera', 'corrugated_iron_02', '#bcbcbc', 0.4, 1],
     ['cemento', 'concrete_wall_008', '#bcbcbc', 0.3, 1.3],
-    ['asfalto', 'asphalt_04', '#bcbcbc', 0.3, 1.3],
+    ['asfalto', 'asphalt_02', '#bcbcbc', 0.4, 1, 1.25],
     ['ciottoli', 'cobblestone_floor_08', '#bcbcbc', 0.6, 1],
   ],
 };
@@ -57,7 +57,7 @@ async function scarica(nome, tipi) {
 
 const pixel = (file, canali) => sharp(file).resize(LATO, LATO).removeAlpha().toColourspace(canali === 1 ? 'b-w' : 'srgb').raw().toBuffer();
 
-async function prepara([strato, nome, tinta, suo, contrasto], pila) {
+async function prepara([strato, nome, tinta, suo, contrasto, tetto = 9], pila) {
   const [colore, normali, ruvido, alto] = await Promise.all([['diff'], ['nor_gl'], ['rough'], ['disp']].map((t) => scarica(nome, t)));
   const c = await pixel(colore, 3);
   const n = c.length / 3;
@@ -66,7 +66,7 @@ async function prepara([strato, nome, tinta, suo, contrasto], pila) {
   const voglio = tinta ? esa(tinta) : media;
   const uscita = Buffer.alloc(c.length);
   for (let i = 0; i < n; i++) {
-    const rapporto = [0, 1, 2].map((k) => LIN[c[i * 3 + k]] / media[k]);
+    const rapporto = [0, 1, 2].map((k) => Math.min(tetto, LIN[c[i * 3 + k]] / media[k]));
     const grigio = 0.3 * rapporto[0] + 0.55 * rapporto[1] + 0.15 * rapporto[2];
     for (let k = 0; k < 3; k++) uscita[i * 3 + k] = Math.min(255, Math.round(255 * video(voglio[k] * Math.max(0.02, (grigio + (rapporto[k] - grigio) * suo) ** contrasto))));
   }

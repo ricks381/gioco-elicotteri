@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { abs, color, float, floor, fract, hash, max, mix, mx_noise_float, normalLocal, normalMap, positionLocal, positionWorld, cameraPosition, smoothstep, step, texture, uniform, vec2, vec3 } from 'three/tsl';
+import { abs, color, float, floor, fract, hash, max, mix, mx_noise_float, normalMap, positionLocal, positionWorld, cameraPosition, smoothstep, step, texture, uniform, vec2, vec3 } from 'three/tsl';
 import { CONFIG } from '../config';
 import { scarica } from '../core/errori';
 import type { Ostacolo } from '../physics/mondo';
@@ -8,20 +8,10 @@ import { MaterialeOpaco } from './opaco';
 
 type Nodo = ReturnType<typeof float>;
 
-/** Piazzola: posizione, quota del cemento e raggio. */
-export interface Piazzola {
-  nome: string;
-  x: number;
-  z: number;
-  quota: number;
-  raggio: number;
-}
-
-/** Campo di volo e tutto ciò che sporge dal terreno: piazzole, hangar, manica a vento, cisterna, alberi. */
+/** Il piazzale di casa in lastre di cemento, dove aspettano gli elicotteri, e le maniche a vento di tutta la mappa. */
 export class Campo {
   readonly gruppo = new THREE.Group();
   readonly ostacoli: Ostacolo[] = [];
-  readonly piazzole: Piazzola[] = [];
   private readonly manica = new THREE.Group();
   private readonly anelli: THREE.Object3D[] = [];
 
@@ -36,11 +26,7 @@ export class Campo {
     this.gruppo.add(bordo, piano);
     this.ostacoli.push({ forma: 'scatola', x: 0, y: p.sporge - 0.5, z: 0, mezzi: [p.lunghezza / 2, 0.5, p.larghezza / 2] });
 
-    this.hangar(-34, -66);
-    this.hangar(6, -66);
-    this.cisterna(58, -56);
-    this.manicaAVento(-84, 0, 30, 1);
-    this.gruppo.position.set(BASE.x, BASE.y, BASE.z);
+    for (const m of [piano, bordo]) m.position.set(BASE.x, BASE.y, BASE.z);
     for (const o of this.ostacoli) Object.assign(o, { x: o.x + BASE.x, y: o.y + BASE.y, z: o.z + BASE.z });
   }
 
@@ -94,79 +80,6 @@ export class Campo {
     return m;
   }
 
-  /** Piazzola rotonda con la H. */
-  protected piazzola(): THREE.MeshStandardNodeMaterial {
-    const [colore, , ruvidita] = this.mappe;
-    const m = new MaterialeOpaco();
-    m.riflesso = 0.35;
-    const p = positionLocal.xz;
-    const r = p.length();
-    const uv = p.div(CONFIG.piazzale.texture);
-    const riga = (d: Nodo, larga: number): Nodo => smoothstep(larga / 2 - 0.03, larga / 2 + 0.03, abs(d)).oneMinus() as Nodo;
-    const cerchio = riga(r.sub(9.5) as Nodo, 0.45);
-    const aste = riga(abs(p.x).sub(1.9) as Nodo, 0.8).mul(step(abs(p.y), 3.4));
-    const tratto = riga(p.y as Nodo, 0.8).mul(step(abs(p.x), 1.9));
-    const segni = max(cerchio, max(aste, tratto)).mul(step(0.5, normalLocal.y)).mul(texture(ruvidita!, uv.mul(0.4)).g.mul(0.5).add(0.55).clamp());
-    m.colorNode = mix(texture(colore!, uv).rgb.mul(1.5), color(0xe8e4d8), segni);
-    m.roughness = 0.9;
-    return m;
-  }
-
-  /** Lamiera ondulata con un po' di sporco sotto. */
-  private lamiera(tinta: number): THREE.MeshStandardNodeMaterial {
-    const m = new THREE.MeshStandardNodeMaterial({ metalness: 0.25, roughness: 0.55 });
-    const lungo = mix(positionLocal.x, positionLocal.z, step(0.7, abs(normalLocal.x)));
-    const onda = lungo.mul(9).sin().mul(0.5).add(0.5);
-    const macchie = mx_noise_float(positionLocal.mul(vec3(0.6, 0.18, 0.6))).mul(0.12);
-    m.colorNode = color(tinta).mul(onda.mul(0.16).add(0.86)).mul(macchie.add(1)).mul(smoothstep(0, 1.6, positionLocal.y).mul(0.3).add(0.7));
-    return m;
-  }
-
-  private hangar(x: number, z: number): void {
-    const [l, a, p] = [30, 8.5, 26];
-    const g = new THREE.Group();
-    g.position.set(x, 0, z);
-    const forma = new THREE.Shape().moveTo(-l / 2, 0).lineTo(-l / 2, a * 0.62);
-    forma.absellipse(0, a * 0.62, l / 2, a * 0.42, Math.PI, 0, true);
-    forma.lineTo(l / 2, 0).closePath();
-    const corpo = new THREE.Mesh(new THREE.ExtrudeGeometry(forma, { depth: p, bevelEnabled: false, curveSegments: 20 }).translate(0, 0, -p / 2), this.lamiera(0xa9b0a8));
-    const porte = new THREE.Mesh(new THREE.BoxGeometry(l * 0.78, a * 0.7, 0.25).translate(0, a * 0.35, p / 2), this.lamiera(0x55646b));
-    const guide = new THREE.MeshStandardMaterial({ color: 0x2f3437, roughness: 0.7 });
-    const telai = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, a * 0.7, 0.4), guide, 5);
-    for (let i = 0; i < 5; i++) telai.setMatrixAt(i, new THREE.Matrix4().makeTranslation((i / 4 - 0.5) * l * 0.78, a * 0.35, p / 2 + 0.05));
-    const trave = new THREE.Mesh(new THREE.BoxGeometry(l * 0.82, 0.45, 0.6).translate(0, a * 0.71, p / 2 + 0.1), guide);
-    const base = new THREE.Mesh(new THREE.BoxGeometry(l + 0.6, 0.5, p + 0.6).translate(0, 0, 0), new THREE.MeshStandardMaterial({ color: 0x8a867c, roughness: 0.95 }));
-    for (const m of [corpo, porte, telai, trave, base]) {
-      // porte, telai e base fanno ombra solo sull'hangar stesso: basta quella del corpo
-      m.castShadow = m === corpo;
-      m.receiveShadow = true;
-      g.add(m);
-    }
-    this.gruppo.add(g);
-    this.ostacoli.push({ forma: 'scatola', x, y: a * 0.5, z, mezzi: [l / 2, a * 0.5, p / 2] });
-  }
-
-  private cisterna(x: number, z: number): void {
-    const g = new THREE.Group();
-    g.position.set(x, 0, z);
-    const bianco = this.lamiera(0xd8d6cc);
-    const scuro = new THREE.MeshStandardMaterial({ color: 0x3a4145, roughness: 0.6, metalness: 0.3 });
-    const pezzi: [THREE.BufferGeometry, THREE.Material][] = [
-      [new THREE.CapsuleGeometry(1.5, 6, 8, 28).rotateZ(Math.PI / 2).translate(0, 2.4, 0), bianco],
-      [new THREE.BoxGeometry(0.4, 1.3, 2.4).translate(-2.4, 0.65, 0), scuro],
-      [new THREE.BoxGeometry(0.4, 1.3, 2.4).translate(2.4, 0.65, 0), scuro],
-      [new THREE.BoxGeometry(11, 0.3, 5).translate(0, 0.1, 0), new THREE.MeshStandardMaterial({ color: 0x8a867c, roughness: 0.95 })],
-      [new THREE.BoxGeometry(1.1, 1.7, 0.7).translate(4.7, 1, 1.6), new THREE.MeshStandardMaterial({ color: 0xb5382a, roughness: 0.55 })],
-    ];
-    for (const [geo, mat] of pezzi) {
-      const m = new THREE.Mesh(geo, mat);
-      m.castShadow = m.receiveShadow = true;
-      g.add(m);
-    }
-    this.gruppo.add(g);
-    this.ostacoli.push({ forma: 'scatola', x, y: 2, z, mezzi: [5, 2, 1.7] });
-  }
-
   private readonly tela = this.stoffa();
 
   private stoffa(): THREE.MeshStandardNodeMaterial {
@@ -176,7 +89,7 @@ export class Campo {
   }
 
   /** Manica a vento: cinque anelli di stoffa che si alzano e si piegano con il vento vero. */
-  private manicaAVento(x: number, y: number, z: number, scala: number): void {
+  manicaAVento(x: number, y: number, z: number, scala = 1): void {
     const palo = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.09, 7, 10).translate(0, 3.5, 0), new THREE.MeshStandardMaterial({ color: 0xdedcd3, roughness: 0.6 }));
     const g = new THREE.Group();
     g.position.set(x, y, z);

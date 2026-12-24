@@ -117,8 +117,9 @@ export class Nubi {
       // dove lo sguardo entra nella nuvola: lì si scolpiscono sbuffi e ciuffi
       const entra = smoothstep(s.sub(0.12), s.add(0.18), base);
       const pende = cima.sub(base).toVar();
-      const punta = clamp(pende.mul(0.45).div(abs(pende).add(0.12)).add(0.5), 0.15, 0.82);
-      const p3 = poi(mix(pb2, pt2, mix(punta, 0.18, entra.mul(0.8)))).toVar();
+      // il passaggio dalla base alla cima dev'essere dolce: se è brusco stira il disegno e i bordi sembrano pettinati
+      const punta = pende.mul(0.3).div(abs(pende).add(0.5)).add(0.5);
+      const p3 = poi(mix(pb2, pt2, mix(punta, 0.4, entra.mul(0.8)))).toVar();
       const n3 = leggi(p3, 2).toVar();
       const p4 = poi(p3).toVar();
       const n4 = leggi(p4, 3).toVar();

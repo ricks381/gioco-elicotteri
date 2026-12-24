@@ -22,7 +22,7 @@ function dita(): HTMLElement[] {
         ['▲ ▼', 'recupera e cala la corda'],
         ['Un dito al centro', 'gira la telecamera'],
         ['Due dita', 'avvicina e allontana'],
-        ['Motore ed elicottero', 'motori, porte, verricello, comandi fini, pieno'],
+        ['Motore ed elicottero', 'motori, porte, verricello, pieno, ora e meteo'],
         ['Mappa', 'tocca un luogo per andarci o partire da lì'],
         ['Nelle foto', 'un dito gira, due spostano e inclinano'],
       ]),

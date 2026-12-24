@@ -1,5 +1,5 @@
 // Prova l'interfaccia con tocchi simulati su uno schermo da iPad e salva gli screenshot.
-// Uso: npm run build && node tools/interfaccia.mjs [cartella] [menu | volo | scelte | impianti | rampa | corda | soccorso | mappa]
+// Uso: npm run build && node tools/interfaccia.mjs [cartella] [menu | volo | scelte | impianti | rampa | corda | soccorso | mappa | tempo]
 import { mkdirSync } from 'node:fs';
 import { apri, IPAD } from './browser.mjs';
 
@@ -650,7 +650,56 @@ async function provaMappa() {
   }
 }
 
-const prove = { menu: provaMenu, volo: provaVolo, scelte: provaScelte, impianti: provaImpianti, rampa: provaRampa, corda: provaCorda, soccorso: provaSoccorso, mappa: provaMappa };
+async function provaTempo() {
+  const { b, p, verifica, foto, tocca } = await banco('tempo');
+  const cielo = () => p.evaluate(() => { const g = window.__sim.gioco; return { ora: g.oraGiorno, meteo: g.meteo.quale, scorre: g.scorre, fermo: g.congelato, pioggia: g.meteo.adesso.pioggia, vento: g.sessione?.volo.vento.velocita }; });
+  /** Tempo vero che passa mentre si guarda il cielo: qui i fotogrammi sono fermi. */
+  const guarda = (secondi) => p.evaluate((s) => { const g = window.__sim.gioco; for (let i = 0; i < s * 5; i++) (g.reale = 0.2), g.congelato || window.__sim.avanza(24), g.applica(); }, secondi);
+  try {
+    await b.vai('');
+    await p.evaluate(() => window.__sim.imposta({ risoluzione: 0.5 }));
+    await tocca('Ora e meteo');
+    const misure = await p.$$eval('.pagina.tempo button', (t) => t.map((x) => x.getBoundingClientRect()).map((r) => [r.width, r.height, r.left, r.right, r.bottom].map(Math.round)));
+    verifica('pulsanti di almeno 56 punti e dentro lo schermo', misure.length === 14 && misure.every(([l, a, x, dx, giu]) => l >= 56 && a >= 56 && x >= 0 && dx <= IPAD.width && giu <= IPAD.height), JSON.stringify(misure));
+    verifica('sopra resta libero il cielo', (await p.$eval('.pagina.tempo', (x) => x.getBoundingClientRect().top)) > IPAD.height * 0.4);
+    await tocca('Notte');
+    verifica('un tocco e viene notte', (await cielo()).ora === 22.5);
+    await foto('tempo_notte');
+    await tocca('Tramonto');
+    await tocca('Pioggia');
+    await guarda(8);
+    let c = await cielo();
+    verifica('la pioggia arriva mentre si sceglie', c.meteo === 'pioggia' && c.pioggia > 0.95, JSON.stringify(c));
+    await foto('tempo_menu');
+    await tocca('Fatto');
+    verifica('si chiude', !(await p.$('.pagina.tempo')));
+
+    await tocca('Vola col Seahawk');
+    await p.waitForFunction(() => window.__sim.stato().volo, null, { timeout: 60_000 });
+    await p.evaluate(() => window.__sim.vivi(7, { disegna: false }));
+    c = await cielo();
+    verifica('in volo il tempo è quello scelto, con il suo vento', c.meteo === 'pioggia' && Math.abs(c.ora - 18.75) < 0.2 && c.vento > 4, JSON.stringify(c));
+    await tocca('Motore ed elicottero');
+    await p.getByRole('button', { name: /^Ora e meteo/ }).tap();
+    verifica('in volo il gioco si ferma mentre si sceglie', (await cielo()).fermo);
+    await p.$eval('.pagina.tempo input', (x) => { x.value = '9.5'; x.dispatchEvent(new Event('input')); });
+    await tocca('Nebbia');
+    await tocca('Veloce');
+    await guarda(8);
+    c = await cielo();
+    verifica('cursore, meteo e scorrere del tempo', c.ora === 9.5 && c.meteo === 'nebbia' && c.scorre === 1 && c.pioggia < 0.05, JSON.stringify(c));
+    await foto('tempo_volo');
+    await tocca('Fatto');
+    await p.evaluate(() => window.__sim.vivi(30, { disegna: false, fps: 10 }));
+    c = await cielo();
+    verifica('poi si riparte e le ore passano', !c.fermo && Math.abs(c.ora - 10) < 0.1, JSON.stringify(c));
+    verifica('nessun errore in console', b.errori.length === 0, b.errori.join(' | '));
+  } finally {
+    await b.chiudi();
+  }
+}
+
+const prove = { menu: provaMenu, volo: provaVolo, scelte: provaScelte, impianti: provaImpianti, rampa: provaRampa, corda: provaCorda, soccorso: provaSoccorso, mappa: provaMappa, tempo: provaTempo };
 const ignote = solo.filter((n) => !prove[n]);
 if (ignote.length) throw new Error(`parti sconosciute: ${ignote.join(', ')}`);
 // due browser alla volta: di più si rallentano a vicenda

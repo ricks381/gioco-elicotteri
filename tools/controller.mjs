@@ -1,5 +1,5 @@
 // Gioca con un controller finto (al posto di navigator.getGamepads) e controlla che tutto si possa fare senza toccare lo schermo.
-// Uso: npm run build && node tools/controller.mjs [cartella] [classico | simulatore | menu | mezzi | pannelli | focus | muto | prova]
+// Uso: npm run build && node tools/controller.mjs [cartella] [classico | simulatore | menu | mezzi | pannelli | focus | muto | tempo | prova]
 // Senza nome le parti vanno a due a due: circa un minuto e mezzo. `prova` dura 60 secondi veri.
 import { mkdirSync } from 'node:fs';
 import { AZIONI, ID_AZIONI, TOCCO } from '../src/input/azioni.ts';
@@ -1236,7 +1236,48 @@ async function provaProva() {
   }
 }
 
-const prove = { classico: provaClassico, mezzi: provaMezzi, menu: provaMenu, focus: provaFocus, muto: provaMuto, simulatore: provaSimulatore, pannelli: provaPannelli, prova: provaProva };
+/** Ora e meteo dal menu e in volo, senza mai toccare lo schermo. */
+async function provaTempo() {
+  const k = await banco('tempo');
+  const { p, verifica, volo, vivi, premi, scegli, vaiA, ruota, foto } = k;
+  const cielo = () => p.evaluate(() => { const g = window.__sim.gioco; return { ora: g.oraGiorno, meteo: g.meteo.quale, scorre: g.scorre }; });
+  try {
+    await k.b.vai('');
+    await p.evaluate(() => window.__sim.imposta({ risoluzione: 0.4 }));
+    await premi('Giu');
+    await scegli('Ora e meteo');
+    await scegli('Alba');
+    await scegli('Nuvoloso');
+    let c = await cielo();
+    verifica('menu: ora e meteo con la croce e A', c.ora === 7.25 && c.meteo === 'nuvoloso', JSON.stringify(c));
+    await foto('tempo_menu');
+    await premi('B');
+    verifica('menu: B chiude', !(await p.$('.pagina.tempo')));
+    await scegli('Vola col Chinook');
+    await p.waitForFunction(() => window.__sim.stato().volo, null, { timeout: 60_000 });
+    await vivi(7, 30);
+    await ruota('Ora e meteo');
+    verifica('volo: la ruota apre il pannello e il gioco si ferma', !!(await p.$('.pagina.tempo')) && (await volo()).congelato);
+    await vaiA('Ora');
+    await premi('Destra');
+    await premi('Destra');
+    c = await cielo();
+    verifica('volo: destra sposta avanti l’ora', c.ora > 7.4, c.ora);
+    await scegli('Vento forte');
+    await scegli('Lento');
+    c = await cielo();
+    verifica('volo: meteo e scorrere del tempo', c.meteo === 'vento' && c.scorre > 0, JSON.stringify(c));
+    await foto('tempo_volo');
+    await premi('B');
+    await vivi(0.3);
+    verifica('volo: B chiude e si riparte', !(await p.$('.pagina.tempo')) && !(await volo()).congelato);
+    k.finito();
+  } finally {
+    await k.b.chiudi();
+  }
+}
+
+const prove = { classico: provaClassico, mezzi: provaMezzi, menu: provaMenu, focus: provaFocus, muto: provaMuto, simulatore: provaSimulatore, pannelli: provaPannelli, tempo: provaTempo, prova: provaProva };
 const ignote = solo.filter((n) => !prove[n]);
 if (ignote.length) throw new Error(`parti sconosciute: ${ignote.join(', ')}`);
 // due browser alla volta: di più si rallentano a vicenda

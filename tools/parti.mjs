@@ -37,6 +37,8 @@ export const MODELLI = {
       pilota: { colore: 'pilota-colore', rilievo: 'pilota-normali', orm: 'pilota-orm' },
       accessori: { colore: 'accessori-colore', orm: 'accessori-orm' },
     },
+    // la vernice e le scritte restano alla qualità più alta
+    leggere: ['maschera', 'pilota-colore', 'pilota-orm'],
     parti: [
       { nome: 'mozzo_princ', perno: [-2.3, 445, -256.5], asse: Y, prova: (r) => r.tri !== 763 && dentro(r, -112, 112, 293, 460, -345, -150) && r.hi[1] > 366 },
       { nome: 'pala', numera: 4, padre: 'mozzo_princ', asse: Z, prova: (r) => r.tri === 763 && r.lo[1] > 395 },

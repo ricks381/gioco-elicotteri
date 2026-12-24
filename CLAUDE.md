@@ -29,6 +29,7 @@ Simulatore di elicotteri per iPad (SH-60B Seahawk e CH-47 Chinook). La specifica
 - Fisica a 120 passi al secondo fissi, con interpolazione nel disegno (`src/core/ciclo.ts`).
 - Origine di ogni elicottero: sotto l'albero del rotore, circa all'altezza del baricentro. `suolo` in `src/vehicles/dati.ts` dice dove stanno le ruote.
 - Nomi di file, variabili e commenti in italiano.
+- Primo caricamento sotto 45 MB (oggi 44,3): prima di aggiungere file guardare cosa si può scaricare dopo, durante il menu (`Gioco.oggetti`, `Gioco.arruola`).
 - Limiti dei modelli: LOD0 al massimo 90.000 triangoli. Meno di 200 disegni per fotogramma.
 - Le altezze nelle viste (`sguardo` in `dati.ts`) partono dal suolo, non dall'albero del rotore.
 
@@ -57,8 +58,8 @@ Attenzione, in questa versione di Three.js:
 | `npm run build` | controllo dei tipi e compilazione in `dist/` |
 | `npm run foto -- cartella [scene] [--sequenza=12] [--passi=30] [--parametri="..."]` | foto o sequenze delle scene di controllo |
 | `node tools/confronto.mjs cartella` | WebGPU e WebGL2 devono dare la stessa immagine, da fermi, in volo e con la corda |
-| `node tools/interfaccia.mjs cartella [menu\|volo\|scelte\|impianti\|rampa\|corda\|soccorso\|mappa]` | tocchi, leve, trascinamenti e misure dei pulsanti su schermo da iPad (senza nome: tutte e otto le parti; meglio due file di parti in parallelo, 85 s) |
-| `node tools/controller.mjs cartella [classico\|simulatore\|menu\|mezzi\|pannelli\|focus\|muto\|prova]` | gioca con un controller finto: ogni azione nei due schemi, ruota, menu, scollegamento, foto, disposizione sconosciuta (senza nome: tutte tranne `prova`, circa 80 s) |
+| `node tools/interfaccia.mjs cartella [menu\|volo\|scelte\|impianti\|rampa\|corda\|soccorso\|mappa]` | tocchi, leve, trascinamenti e misure dei pulsanti su schermo da iPad (anche più parti insieme; senza nome tutte e otto: circa 4 minuti) |
+| `node tools/controller.mjs cartella [classico\|simulatore\|menu\|mezzi\|pannelli\|focus\|muto\|prova]` | gioca con un controller finto: ogni azione nei due schemi, ruota, menu, scollegamento, foto, disposizione sconosciuta (anche più parti insieme; senza nome tutte tranne `prova`: circa 6 minuti) |
 | `node tools/fluido.mjs` | in volo, con la corda e cambiando l'ora non si deve ricostruire nulla, e rifacendo i programmi la memoria non deve crescere (circa 60 s). Da lanciare a ogni modifica della grafica: nel cloud questo difetto non si vede, sull'iPad porta a 2 fps |
 | `node tools/prova.mjs cartella [breve]` | prova di 60 s, misure, schermata d'errore (circa 3 minuti; `breve` salta la prova) |
 | `npm run modelli [-- seahawk\|ch47]` | rigenera le copie di gioco dagli originali (15 s; due minuti se cambia la forma). Il file del Seahawk deve restare identico se non si tocca la sua regia |

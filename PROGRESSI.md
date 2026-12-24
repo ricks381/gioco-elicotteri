@@ -119,13 +119,17 @@
 - **Quattro oggetti nuovi da sollevare**: aereo da turismo 750 kg, gommone 1.600, furgone 3.800, autobus 11.000. Gli oggetti ora sono sparsi per la mappa.
 - **Mappa a tutto schermo**: pulsante Mappa o View sul controller; si sposta e si ingrandisce, si sceglie una destinazione (in volo si vedono direzione e distanza) e si può ripartire da sette luoghi con "Parti da qui" (X sul controller).
 - **Test 7 superato** (`test/mondo.test.ts`): posati 120 s su un pendio di 5° con vento forte, tutti e due gli elicotteri si spostano meno di 5 cm, senza tremolio.
-- Misure nel cloud (fps esclusi, perché sarebbero falsi) sulle scene di `tools/foto.mjs`: da 91 a 194 disegni, da 0,48 a 1,1 milioni di triangoli per fotogramma, 362-383 MB di memoria grafica stimata. PESO
+- Misure nel cloud (fps esclusi, perché sarebbero falsi) sulle scene di `tools/foto.mjs`: da 91 a 194 disegni, da 0,48 a 1,1 milioni di triangoli per fotogramma, 350-375 MB di memoria grafica stimata. Con il riquadro del gancio acceso, un fotogramma su due arriva a 221 disegni e 1,24 milioni di triangoli (nella Fase 4 erano 230 disegni, e sull'iPad era fluido).
+- Da scaricare: 44,3 MB prima di giocare (il limite è 45), altri 16 durante il menu.
 
 ### Difetti trovati e corretti prima di pubblicare
 
 - **La memoria cresceva di circa 55 MB ogni volta che si preparava un programma nuovo** (cambio d'ora, riquadro del gancio): le immagini del terreno venivano ricreate. Ora si creano una volta sola e la memoria resta ferma. `fluido.mjs` ha due prove apposta, che con il codice vecchio falliscono.
 - **Cambiare ora rifaceva tutti i programmi della scheda video**: stessa famiglia del difetto dei 2 fps. Ora ne rifà zero.
 - Sul piazzale si arrivava a 210 disegni: ora 194.
+- Il primo caricamento era salito a 47,7 MB: la mappa di usura del Seahawk e le immagini dei suoi piloti ora usano il formato leggero del Chinook (da 17,0 a 13,6 MB). Vernice, scritte e forme sono rimaste identiche byte per byte.
+- `interfaccia.mjs` e `controller.mjs` eseguivano solo la prima delle parti chieste, in silenzio: ora le eseguono tutte e dicono quante prove sono riuscite.
+- La strada dell'aeroporto passava sopra la recinzione e aveva un gomito davanti al cancello.
 
 ## Richieste dell'utente da ricordare
 

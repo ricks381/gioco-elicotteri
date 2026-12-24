@@ -7,7 +7,7 @@ import { apri } from './browser.mjs';
 
 const cartella = process.argv[2] ?? 'foto';
 mkdirSync(cartella, { recursive: true });
-const solo = process.argv[3];
+const solo = process.argv.slice(3);
 const esiti = [];
 const TASTI = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'L3', 'R3', 'Su', 'Giu', 'Sinistra', 'Destra'];
 
@@ -1219,8 +1219,10 @@ async function provaProva() {
     await k.premi('X');
     await k.scegli('Altro');
     await k.scegli('Prova 60 s');
+    // da qui in poi conta solo che arrivi in fondo: schermo minuscolo, perché disegna il processore
+    await k.p.setViewportSize({ width: 295, height: 205 });
     await k.p.evaluate(() => window.__sim.pausa(false));
-    await k.p.waitForSelector('.risultati', { timeout: 110_000 }).catch(async () => {
+    await k.p.waitForSelector('.risultati', { timeout: 170_000 }).catch(async () => {
       throw new Error(`prova: ferma a "${await k.p.$eval('.stato-prova', (x) => x.textContent).catch(() => 'nessuna prova in corso')}"`);
     });
     await k.p.evaluate(() => window.__sim.pausa(true));
@@ -1235,12 +1237,14 @@ async function provaProva() {
 }
 
 const prove = { classico: provaClassico, mezzi: provaMezzi, menu: provaMenu, focus: provaFocus, muto: provaMuto, simulatore: provaSimulatore, pannelli: provaPannelli, prova: provaProva };
-if (solo && !prove[solo]) throw new Error(`parte sconosciuta: ${solo}`);
+const ignote = solo.filter((n) => !prove[n]);
+if (ignote.length) throw new Error(`parti sconosciute: ${ignote.join(', ')}`);
 // due browser alla volta: di più si rallentano a vicenda
-const coda = Object.entries(prove).filter(([n]) => (solo ? n === solo : n !== 'prova'));
+const coda = Object.entries(prove).filter(([n]) => (solo.length ? solo.includes(n) : n !== 'prova'));
+const fatte = coda.map(([n]) => n).join(', ');
 const fila = async () => {
   for (let x = coda.shift(); x; x = coda.shift()) await x[1]().catch((e) => (esiti.push(false), console.log('NO ', e.message.split('\n').slice(0, 4).join(' '))));
 };
 await Promise.all([fila(), fila()]);
-console.log(`${esiti.filter(Boolean).length} su ${esiti.length}`);
+console.log(`${esiti.filter(Boolean).length} su ${esiti.length} (${fatte})`);
 if (esiti.includes(false)) process.exitCode = 1;

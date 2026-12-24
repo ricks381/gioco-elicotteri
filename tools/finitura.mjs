@@ -80,7 +80,7 @@ export async function finitura(doc, lavoro, texture, { magro = 0, leggere = [], 
   const fatte = new Map();
   const immagine = (tipo, nome, perdita) => {
     if (!nome) return null;
-    if (!fatte.has(nome)) fatte.set(nome, doc.createTexture(nome).setMimeType('image/ktx2').setImage(new Uint8Array(ktx2(basisu, `${lavoro}/${nome}.png`, tipo === 'colore', perdita, leggere.includes(tipo)))));
+    if (!fatte.has(nome)) fatte.set(nome, doc.createTexture(nome).setMimeType('image/ktx2').setImage(new Uint8Array(ktx2(basisu, `${lavoro}/${nome}.png`, tipo === 'colore', perdita, leggere.some((l) => l === tipo || l === nome)))));
     return fatte.get(nome);
   };
   for (const m of doc.getRoot().listMaterials()) {

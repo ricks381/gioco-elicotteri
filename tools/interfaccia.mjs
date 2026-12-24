@@ -5,7 +5,7 @@ import { apri, IPAD } from './browser.mjs';
 
 const cartella = process.argv[2] ?? 'foto';
 mkdirSync(cartella, { recursive: true });
-const solo = process.argv[3];
+const solo = process.argv.slice(3);
 const esiti = [];
 
 /** Browser con gli attrezzi comuni alle due prove. */
@@ -651,6 +651,14 @@ async function provaMappa() {
 }
 
 const prove = { menu: provaMenu, volo: provaVolo, scelte: provaScelte, impianti: provaImpianti, rampa: provaRampa, corda: provaCorda, soccorso: provaSoccorso, mappa: provaMappa };
-const finite = await Promise.allSettled(Object.entries(prove).filter(([n]) => !solo || n === solo).map(([, f]) => f()));
-for (const f of finite) if (f.status === 'rejected') (esiti.push(false), console.log('NO ', f.reason.message));
+const ignote = solo.filter((n) => !prove[n]);
+if (ignote.length) throw new Error(`parti sconosciute: ${ignote.join(', ')}`);
+// due browser alla volta: di più si rallentano a vicenda
+const coda = Object.entries(prove).filter(([n]) => !solo.length || solo.includes(n));
+const fatte = coda.map(([n]) => n).join(', ');
+const fila = async () => {
+  for (let x = coda.shift(); x; x = coda.shift()) await x[1]().catch((e) => (esiti.push(false), console.log(`NO  ${x[0]}: ${e.message}`)));
+};
+await Promise.all([fila(), fila()]);
+console.log(`${esiti.filter(Boolean).length} su ${esiti.length} (${fatte})`);
 if (esiti.includes(false)) process.exitCode = 1;

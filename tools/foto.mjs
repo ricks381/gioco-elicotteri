@@ -35,7 +35,7 @@ const SCENE = {
   volo_frenata: { volo: ['ch47', { x: 0, z: 200, altezza: 25, prua: 330 }], manovre: [[{ avanti: 1 }, 1200], [{ avanti: -1 }, 330]] },
   volo_abitacolo: { volo: ['seahawk', { x: 0, z: 300, altezza: 60, prua: 330 }], inquadra: 'abitacolo', manovre: [[{ avanti: 0.7 }, 900]] },
   volo_abitacolo_ch47: { volo: ['ch47', { x: 0, z: 300, altezza: 60, prua: 330 }], inquadra: 'abitacolo', manovre: [[{ avanti: 0.7 }, 900]] },
-  volo_gancio: { volo: ['ch47', { x: -430, z: 960, altezza: 26, prua: 10, mappa: true }], inquadra: 'gancio', manovre: [[{}, 600]] },
+  volo_gancio: { volo: ['ch47', { x: -566, z: 962, altezza: 26, prua: 10, mappa: true }], inquadra: 'gancio', manovre: [[{}, 600]] },
   volo_portellone: { volo: ['seahawk', { x: 330, z: -640, altezza: 24, prua: 200, mappa: true }], inquadra: 'portellone', manovre: [[{}, 600]] },
   volo_rampa: { volo: ['ch47', { x: -100, z: 330, altezza: 40, prua: 300 }], inquadra: 'portellone', manovre: [[{ avanti: 0.6 }, 700]] },
   volo_cinematica: { volo: ['seahawk', { x: -200, z: 330, altezza: 30, prua: 300 }], inquadra: 'cinematica', manovre: [[{ avanti: 0.8 }, 900]] },

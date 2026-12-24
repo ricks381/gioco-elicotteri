@@ -13,14 +13,14 @@
       "texture": {
         "seahawk-cabina-colore": 0.68,
         "seahawk-cabina-dettaglio": 0.74,
-        "seahawk-maschera": 2.97,
+        "seahawk-maschera": 0.7,
         "seahawk-abitacolo-colore": 0.79,
         "seahawk-abitacolo-dettaglio": 0.86,
         "seahawk-vernice-colore": 2.52,
         "seahawk-vernice-dettaglio": 2.89,
-        "pilota-colore": 0.68,
+        "pilota-colore": 0.16,
         "pilota-normali": 0.98,
-        "pilota-orm": 0.79,
+        "pilota-orm": 0.21,
         "accessori-colore": 0,
         "accessori-orm": 0
       }

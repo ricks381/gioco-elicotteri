@@ -1,7 +1,7 @@
 import { type Capacita, leggiCapacita } from '../core/dispositivo';
 import { ultimiErrori } from '../core/errori';
 import type { Gioco } from '../core/gioco';
-import { el, numero, tabella, tasto, testoVersione } from './dom';
+import { el, numero, tabella, tastoChiudi, testoVersione } from './dom';
 
 const righeCapacita = (c: Capacita): [string, string][] => [
   ['Modello', `${c.dispositivo} · ${c.sistema}`],
@@ -36,7 +36,7 @@ export async function mostraDiagnosi(gioco: Gioco): Promise<void> {
   const pagina = el(
     'section',
     'pagina diagnosi',
-    el('header', '', el('h1', '', 'Diagnosi'), el('p', '', 'Fai uno screenshot di questa pagina e mandamelo.'), tasto('Chiudi', 'primario', chiudi)),
+    el('header', '', el('h1', '', 'Diagnosi'), el('p', '', 'Fai uno screenshot di questa pagina e mandamelo.'), tastoChiudi(chiudi)),
     el(
       'div',
       'colonne',

@@ -1,5 +1,5 @@
 import { Euler, Quaternion, Vector3 } from 'three/webgpu';
-import type { CONFIG } from '../config';
+import { CONFIG } from '../config';
 import { GRAVITA, angolo, avvicina, gradino, insegui, limita, mescola } from './numeri';
 
 const RAD = Math.PI / 180;
@@ -194,7 +194,7 @@ export class Controllo {
     const veloce = gradino(vf, 9, 20);
     let tf: number;
     let tr: number;
-    const fine = k.hovering ? 4.5 : Infinity;
+    const fine = k.hovering ? CONFIG.comandi.hoveringMassimo : Infinity;
     if (fermeDita) {
       if (!this.puntoFisso && piano < 1.2) this.puntoFisso = { x: s.posizione.x + s.velocita.x * 0.9, z: s.posizione.z + s.velocita.z * 0.9 };
       if (this.puntoFisso) {

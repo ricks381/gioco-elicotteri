@@ -2,7 +2,7 @@
 
 ## A che punto siamo
 
-**Fase 4 (Corda e carichi) approvata dall'utente il 24 dicembre 2026.** La prossima è la Fase 5 (mondo): non è iniziata. L'utente la fa partire in una chat nuova. Prima di cominciare leggere "Per chi comincia la Fase 5" qui sotto.
+**Fase 4 (Corda e carichi) approvata dall'utente il 24 dicembre 2026.** Subito dopo ha chiesto il supporto completo del **controller Xbox**: fatto e pubblicato lo stesso giorno, **in attesa della sua prova sull'iPad e del suo ok**. La prossima è la Fase 5 (mondo): non è iniziata. Prima di cominciare leggere "Per chi comincia la Fase 5" qui sotto.
 
 | Fase | Stato |
 |---|---|
@@ -11,6 +11,7 @@
 | 2. Seahawk | fatta, fluida su iPad |
 | 3. Chinook | fatta, da misurare su iPad |
 | 4. Corda e carichi | fatta e approvata, fluida su iPad |
+| Controller Xbox | fatto, da provare sull'iPad con il controller vero |
 | 5. Mondo | da fare, è la prossima |
 | 6. Effetti | da fare |
 | 7. Gioco | da fare |
@@ -27,6 +28,7 @@
 - **Alberi** (`src/world/campo.ts`): ricaricano tutte le posizioni a ogni passata, per via di `DynamicDrawUsage`. Oggi pesa poco (0,3-0,5 MB per fotogramma), con molti più alberi no: da sistemare quando si rifà la vegetazione.
 - **A ogni modifica della grafica** lanciare `node tools/fluido.mjs`: è il difetto dei 2 fps, che nel cloud non si vede.
 - **Blender** non è nel repository e in una macchina nuova può mancare. Versioni usate finora: Python 3.13, `bpy` 5.3.1, `numpy` 2.5.5, `scipy` 1.18.1, `pillow` 13.0.0, `scikit-image` 0.26.0.
+- **Controller**: ogni funzione nuova ha bisogno di un comando su controller e touch (`docs/controller.md`, "Aggiungere una funzione nuova"). `npm test` lo controlla.
 - **Chiesto all'utente, non ancora arrivato**: la foto dei risultati di `?prova=1` con la versione attuale. Dice quanto si può riempire il mondo.
 
 ## Fase 0: cosa c'è
@@ -92,8 +94,23 @@
 - **Perché non succeda più**: `node tools/fluido.mjs` conta ciò che si ricostruisce a ogni fotogramma. La prova di 60 secondi (`?prova=1`) ora ha una scena con la corda calata, al posto di quella da 30.000 particelle, che ha già dato la sua risposta.
 - **Confermato dall'utente sull'iPad** il 24 dicembre 2026: con la corda calata il gioco è fluido. Mancano ancora i numeri della prova di 60 secondi con la scena nuova.
 
+## Controller Xbox: cosa c'è
+
+- **Tutto il gioco si fa dal controller**, dalla vetrina all'atterraggio: volo, corda, verricello, porte, rampa, luci, faro, motori, telecamere, foto, impostazioni e ogni altra schermata. I comandi con le dita ci sono tutti come prima.
+- **Un elenco unico di azioni** (`src/input/azioni.ts`): dita, controller e tastiera producono le stesse. Un test fallisce se a un'azione manca il comando sul controller o sul touch.
+- Schemi Classico, Simulatore e Personalizzato; ruota delle azioni tenendo View, con il gioco al 20%; "tieni premuto" con un cerchio che si riempie.
+- Con le levette ferme il comando è 0 esatto. Prove nel cloud: con levette difettose l'elicottero si ferma come se nessuno lo toccasse, e in hovering un tocco di levetta lo sposta di circa 35 cm.
+- Appena si usa il controller i comandi a schermo svaniscono e i suggerimenti mostrano A, B, X, Y; un tocco riporta tutto.
+- Controller scollegato o app in secondo piano: gioco fermo e comandi azzerati. Ciò che era premuto non vale finché non si rilascia.
+- Impostazioni, scheda Controller: disegno con le funzioni, sensibilità, zone morte, inversioni, levette scambiate, tasti da cambiare.
+- `?controller=1`, anche da *Altro*: prova del controller con i valori in tempo reale.
+- Nuovo anche per le dita: comandi fini, orientare il faro, ricentrare la telecamera, inclinare e nascondere le scritte nelle foto, "Le mie foto".
+- L'elenco delle parti mobili ora sta tutto nello schermo (prima le ultime finivano sotto i pulsanti).
+- **Da confermare sull'iPad**: vedi in fondo a `docs/controller.md`.
+
 ## Richieste dell'utente da ricordare
 
+- Il suo controller è un Xbox Bluetooth. Il gioco deve essere giocabile al 100% da lì, nessuna azione esclusa.
 - iPad dell'utente: Air M2, iPadOS 27.2.1.
 
 ## Misure vere sull'iPad (Air M2, 23 dicembre 2026, versione a8d7b11)

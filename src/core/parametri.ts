@@ -19,6 +19,8 @@ export interface Parametri {
   parti: boolean;
   diagnosi: boolean;
   prova: boolean;
+  /** Apre la prova del controller: valori veri di levette, grilletti e tasti. */
+  controller: boolean;
   /** Forza WebGL2 anche dove c'è WebGPU: serve a controllare la versione di riserva. */
   webgl: boolean;
   /** Solo per i test: disegna su un'immagine invece che sullo schermo. */
@@ -53,6 +55,7 @@ export function leggiParametri(cerca: string): Parametri {
     parti: q.get('parti') === '1',
     diagnosi: q.get('diagnosi') === '1',
     prova: q.get('prova') === '1',
+    controller: q.get('controller') === '1',
     webgl: q.get('webgl') === '1',
     fuorischermo: q.get('fuorischermo') === '1',
   };

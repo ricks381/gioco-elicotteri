@@ -1,7 +1,7 @@
 import { leggiCapacita } from '../core/dispositivo';
 import type { Gioco } from '../core/gioco';
 import { eseguiProva } from '../core/provaAutomatica';
-import { el, numero, tasto, testoVersione } from './dom';
+import { el, numero, tastoChiudi, testoVersione } from './dom';
 
 /** Avvia la prova di 60 secondi e mostra i risultati da fotografare. */
 export async function avviaProva(gioco: Gioco): Promise<void> {
@@ -30,7 +30,7 @@ export async function avviaProva(gioco: Gioco): Promise<void> {
     const pagina = el(
       'section',
       'pagina risultati',
-      el('header', '', el('h1', '', 'Risultati della prova'), el('p', '', 'Fai uno screenshot di questa pagina e mandamelo.'), tasto('Chiudi', 'primario', () => pagina.remove())),
+      el('header', '', el('h1', '', 'Risultati della prova'), el('p', '', 'Fai uno screenshot di questa pagina e mandamelo.'), tastoChiudi(() => pagina.remove())),
       el('table', '', el('thead', '', intestazione), el('tbody', '', ...righe)),
       el('p', 'nota', '“fps minimi” è la media dell’1% di fotogrammi più lenti: dice quanto si sentono gli scatti.'),
       el('footer', '', `${c.dispositivo} · ${c.sistema} · ${c.grafica} · ${c.scheda} · ${c.schermata}`),

@@ -3,6 +3,8 @@ let contesto: AudioContext | null = null;
 let attivi: () => boolean = () => true;
 
 const SUONI = {
+  /** La selezione si sposta di una voce. */
+  passo: [[720, 0, 0.022, 0.022]],
   tocco: [[900, 0, 0.035, 0.05]],
   acceso: [[620, 0, 0.06, 0.09], [930, 0.07, 0.09, 0.09]],
   spento: [[620, 0, 0.06, 0.08], [415, 0.07, 0.09, 0.08]],
@@ -57,14 +59,20 @@ export function colpisci(nome: Colpo, quanto = 1): void {
   }
 }
 
+let pronti = false;
+export function sveglia(): void {
+  if (!pronti || !attivi()) return;
+  contesto ??= new AudioContext({ latencyHint: 'interactive' });
+  if (contesto.state !== 'running' && !document.hidden) void contesto.resume().catch(() => {});
+}
+
+/** I suoni sono accesi ma Safari non li lascia partire: serve un tocco dello schermo. */
+export const audioBloccato = (): boolean => pronti && attivi() && contesto?.state !== 'running';
+
 /** Safari fa partire l'audio solo dopo un tocco vero: si ritenta a ogni dito che si alza. */
 export function preparaSuoni(accesi: () => boolean): void {
   attivi = accesi;
-  const sveglia = () => {
-    if (!attivi()) return;
-    contesto ??= new AudioContext({ latencyHint: 'interactive' });
-    if (contesto.state !== 'running' && !document.hidden) void contesto.resume().catch(() => {});
-  };
+  pronti = true;
   for (const tipo of ['pointerup', 'touchend', 'keydown']) addEventListener(tipo, sveglia, { passive: true });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) void contesto?.suspend().catch(() => {});

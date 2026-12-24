@@ -37,6 +37,8 @@ export class Impianti {
   readonly pieghe = new Corsa(CONFIG.impianti.ripiega);
   luci = false;
   faro = false;
+  /** Dove punta il faro rispetto alla sua posizione normale, in gradi: a destra e verso l'alto. */
+  readonly mira = { giro: 0, alto: 0 };
 
   constructor(durata: number = CONFIG.impianti.portellone) {
     this.portellone = new Corsa(durata);
@@ -58,7 +60,15 @@ export class Impianti {
     this.portellone.meta = this.porta.meta = 0;
   }
 
+  /** Sposta il faro di tanti gradi, entro i suoi limiti. */
+  orientaFaro(destra: number, su: number): void {
+    const { lati, su: alto, giu } = CONFIG.luci.mira;
+    this.mira.giro = limita(this.mira.giro + destra, -lati, lati);
+    this.mira.alto = limita(this.mira.alto + su, -giu, alto);
+  }
+
   azzera(): void {
+    this.mira.giro = this.mira.alto = 0;
     this.portellone.subito(0);
     this.porta.subito(0);
     this.pieghe.subito(0);

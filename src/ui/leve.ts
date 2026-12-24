@@ -1,10 +1,15 @@
-import type { Pilota } from '../core/comandi';
 import type { Impostazioni, Posto } from '../core/impostazioni';
 import { Leva } from '../core/leva';
 import type { Telecamere } from '../core/telecamere';
+import type { Ingressi } from '../input/ingressi';
+import type { Pilota } from '../input/pilota';
 import { CONFIG } from '../config';
+import { angolo } from '../physics/numeri';
 import type { Volo } from '../physics/volo';
 import { el } from './dom';
+
+/** Gradi (in radianti) che due dita devono girare prima che l'orizzonte delle foto si inclini. */
+const SOGLIA_TORSIONE = (8 * Math.PI) / 180;
 
 export type NomeLeva = 'sinistra' | 'destra';
 export type NomeComando = NomeLeva | 'hovering' | 'gancio';
@@ -44,12 +49,16 @@ export class Leve {
   alTocco: (() => void) | null = null;
   /** Le dita muovono solo la telecamera (modalità foto). */
   soloSguardo = false;
+  /** Se c'è, il dito che di solito gira la telecamera muove altro (il faro). Frazioni dello schermo. */
+  trascina: ((dx: number, dy: number) => void) | null = null;
+  /** Quanto hanno girato le due dita nelle foto: l'orizzonte si inclina solo dopo una rotazione voluta. */
+  private torsione = 0;
   private readonly leve: [LevaViva, LevaViva];
   private readonly sguardo = new Map<number, { x: number; y: number }>();
   private volo: Volo | null = null;
   private telecamere: Telecamere | null = null;
 
-  constructor(private readonly pilota: Pilota, private readonly impostazioni: Impostazioni) {
+  constructor(private readonly pilota: Pilota, private readonly ingressi: Ingressi, private readonly impostazioni: Impostazioni) {
     const crea = (nome: NomeLeva): LevaViva => {
       const pomello = el('i', 'pomello');
       const corpo = el('div', `leva ${nome}`, pomello);
@@ -71,6 +80,7 @@ export class Leve {
     this.volo = volo;
     this.telecamere = telecamere;
     this.lasciaTutto();
+    this.pilota.azzera();
   }
 
   /** Rilegge posti e dimensioni (impostazioni cambiate, schermo ruotato). */
@@ -88,7 +98,7 @@ export class Leve {
   lasciaTutto(): void {
     for (const l of this.leve) l.leva.lascia();
     this.pilota.prende(false);
-    this.pilota.azzera();
+    Object.assign(this.pilota.dita, { gira: 0, su: 0, destra: 0, avanti: 0 });
     this.sguardo.clear();
     this.telecamere?.tieni(false);
     this.disegna();
@@ -107,15 +117,15 @@ export class Leve {
     e.preventDefault();
     this.alTocco?.();
     if (!this.volo) return;
-    if (e.pointerType !== 'mouse' && !this.soloSguardo) this.pilota.usa('dita');
     this.superficie.setPointerCapture(e.pointerId);
-    const l = this.pilota.fonte === 'dita' && !this.soloSguardo ? this.levaSotto(e.clientX, e.clientY) : null;
+    const l = this.ingressi.fonte === 'dita' && !this.soloSguardo ? this.levaSotto(e.clientX, e.clientY) : null;
     if (l) {
       if (l.nome === 'sinistra') this.pilota.prende(true);
       l.leva.appoggia(e.pointerId, e.clientX, e.clientY);
       this.leggi();
     } else if (this.sguardo.size < 2) {
       this.sguardo.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      this.torsione = 0;
       this.telecamere?.tieni(true);
     }
   }
@@ -135,7 +145,13 @@ export class Leve {
     if (altro) {
       const lungo = (x: number, y: number) => Math.max(20, Math.hypot(x - altro.x, y - altro.y));
       this.telecamere.pizzica(lungo(e.clientX, e.clientY) / lungo(p.x, p.y), dx / 2, dy / 2);
-    } else this.telecamere.trascina(dx, dy);
+      if (this.soloSguardo) {
+        const giro = angolo(Math.atan2(e.clientY - altro.y, e.clientX - altro.x) - Math.atan2(p.y - altro.y, p.x - altro.x));
+        this.torsione += giro;
+        if (Math.abs(this.torsione) > SOGLIA_TORSIONE) this.telecamere.inclina(giro);
+      }
+    } else if (this.trascina) this.trascina(dx, dy);
+    else this.telecamere.trascina(dx, dy);
     p.x = e.clientX;
     p.y = e.clientY;
   }
@@ -148,7 +164,10 @@ export class Leve {
       if (l.nome === 'sinistra') this.pilota.prende(false);
       return;
     }
-    if (this.sguardo.delete(dito) && !this.sguardo.size) this.telecamere?.tieni(false);
+    if (this.sguardo.delete(dito) && !this.sguardo.size) {
+      this.telecamere?.tieni(false);
+      if (this.soloSguardo) this.telecamere?.raddrizza();
+    }
   }
 
   private leggi(): void {

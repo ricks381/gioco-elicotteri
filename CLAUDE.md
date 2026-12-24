@@ -39,6 +39,8 @@ WebGPU con WebGL2 di riserva. Profondità invertita, curva colori ACES.
 Attenzione, in questa versione di Three.js:
 - `trackTimestamp` non c'è più: si usa `THREE.GPUTimer`.
 - `renderer.info.render` si azzera a ogni fotogramma: va letto subito dopo `render()` (vedi `Gioco.disegna`).
+- Chi disegna la scena su un'altra immagine (`RenderTarget`) deve darle lo stesso formato, gli stessi campioni e lo stesso `colorSpace` (`LinearSRGBColorSpace`) di quella grande, altrimenti si rifanno tutti i programmi a ogni passaggio.
+- `DynamicDrawUsage` ricarica tutto l'attributo a ogni passata, anche se non è cambiato: per ciò che si aggiorna basta `needsUpdate`.
 - `PMREMGenerator.fromScene` restituisce un `CubeRenderTarget`.
 - Rapier pesa molto (1,7 MB compressi): si carica con `import()` solo quando serve.
 
@@ -51,13 +53,14 @@ Attenzione, in questa versione di Three.js:
 | `npm run foto -- cartella [scene] [--sequenza=12] [--passi=30] [--parametri="..."]` | foto o sequenze delle scene di controllo |
 | `node tools/confronto.mjs cartella` | WebGPU e WebGL2 devono dare la stessa immagine, da fermi, in volo e con la corda |
 | `node tools/interfaccia.mjs cartella [menu\|volo\|scelte\|impianti\|rampa\|corda\|soccorso]` | tocchi, leve, trascinamenti e misure dei pulsanti su schermo da iPad (senza nome: tutte e sette le parti; meglio due file di parti in parallelo, 85 s) |
+| `node tools/fluido.mjs` | in volo e con la corda non si deve ricostruire nulla a ogni fotogramma (30 s). Da lanciare a ogni modifica della grafica: nel cloud questo difetto non si vede, sull'iPad porta a 2 fps |
 | `node tools/prova.mjs cartella [breve]` | prova di 60 s, misure, schermata d'errore |
 | `npm run modelli [-- seahawk\|ch47]` | rigenera le copie di gioco dagli originali (15 s; due minuti se cambia la forma). Il file del Seahawk deve restare identico se non si tocca la sua regia |
 | `npm run carichi`, `npm run persone` | rigenerano `carichi.glb` (oggetti, gancio, cinghie) e `persone.glb` (persona da soccorrere e addetto) |
 | `python tools/blender/incastri.py` | controlla che pale e coda non si tocchino mentre si ripiegano |
 | `python tools/blender/fotografa.py file.glb cartella nome` | foto di un modello con Blender |
 
-`foto`, `confronto`, `interfaccia` e `prova` usano `dist/`: prima serve `npm run build`. Vanno lanciati **in parallelo** per risparmiare tempo.
+`foto`, `confronto`, `interfaccia`, `fluido` e `prova` usano `dist/`: prima serve `npm run build`. Vanno lanciati **in parallelo** per risparmiare tempo.
 
 Blender non è nel repository: serve un ambiente Python con `bpy`, `numpy`, `scipy`, `pillow`, `scikit-image` (percorso in `BLENDER_PYTHON`, altrimenti `/opt/blender-venv`).
 Playwright e Chromium sono già nella macchina cloud: non vanno installati.

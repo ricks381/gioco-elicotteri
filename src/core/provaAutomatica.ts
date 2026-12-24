@@ -75,17 +75,36 @@ async function voloBasso(g: Gioco): Promise<Pezzi> {
   };
 }
 
+/** Corda calata tra gli oggetti del piazzale, con la vista dal gancio accesa: il mondo si disegna due volte. */
+async function cordaCalata(g: Gioco): Promise<Pezzi> {
+  const s = await g.vola('seahawk', { x: 33, z: 15, altezza: 10, prua: 20 });
+  // anche le persone del verricello devono essere già pronte, se no si misura il loro arrivo
+  await g.arruolata;
+  s.telecamere.scegli('esterna');
+  s.operazioni.calaSubito(8);
+  g.leggiComandi = null;
+  // stessa misura del riquadro nei comandi di volo (`.riquadro` in stile.css)
+  g.riquadro.zona = { x: 24 / innerWidth, y: 24 / innerHeight, l: 240 / innerWidth, a: 180 / innerHeight };
+  return {
+    avanza: (t) => Object.assign(s.volo.comandi, { avanti: 0.12 * Math.sin(t * 0.9), destra: 0.12 * Math.cos(t * 0.9) }),
+    smonta: () => {
+      g.riquadro.zona = null;
+      g.atterra();
+    },
+  };
+}
+
 const P = CONFIG.prova;
 const { postoSeahawk: S, postoChinook: C } = CONFIG.vetrina;
 const mila = (n: number) => n.toLocaleString('it-IT');
 
 export const SCENE: readonly Scena[] = [
   { nome: 'Volo basso sui campi, risoluzione 1,5', risoluzione: 1.5, prepara: voloBasso },
+  { nome: 'Corda calata e vista dal gancio, risoluzione 1,5', risoluzione: 1.5, prepara: cordaCalata },
   { nome: 'Due elicotteri, risoluzione 1,5', risoluzione: 1.5, camera: attorno(0.5, 34, 7, 0.09, -1.7) },
   { nome: `${ELICOTTERI.seahawk.nome} da vicino, risoluzione 2,0`, risoluzione: 2, camera: attorno(S, 7.5, 2.4, 0.16, -2.9, 2) },
   { nome: `${P.copie * 2 + 2} elicotteri, risoluzione 1,5`, risoluzione: 1.5, prepara: copie, camera: attorno(0, 62, 16, 0.05, -3.3, 0) },
-  { nome: `${mila(P.particelleMedie)} particelle, risoluzione 1,5`, risoluzione: 1.5, soloWebGPU: true, prepara: nuvola(P.particelleMedie), camera: attorno(C, 30, 5, 0.09, -2.4) },
-  { nome: `${mila(P.particelleAlte)} particelle, risoluzione 1,5`, risoluzione: 1.5, soloWebGPU: true, prepara: nuvola(P.particelleAlte), camera: attorno(C, 30, 5, 0.09, -1.5) },
+  { nome: `${mila(P.particelle)} particelle, risoluzione 1,5`, risoluzione: 1.5, soloWebGPU: true, prepara: nuvola(P.particelle), camera: attorno(C, 30, 5, 0.09, -2.4) },
 ];
 
 /** Esegue tutte le scene una dopo l'altra. `mostra` riceve il nome della scena e i secondi rimasti. */

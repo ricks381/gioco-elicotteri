@@ -486,8 +486,7 @@ export const CONFIG = {
     secondiScarto: 2,
     /** Copie dei due elicotteri nella scena da 1,2 milioni di triangoli. */
     copie: 15,
-    particelleMedie: 10_000,
-    particelleAlte: 30_000,
+    particelle: 10_000,
     /** Diametro delle nuvolette di prova, in metri. */
     diametroParticelle: 1.5,
   },

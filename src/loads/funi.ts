@@ -150,13 +150,10 @@ export class Funi {
     this.tinta = new Float32Array(massimo * 4);
     this.indici = new Uint32Array(massimo * 6);
     for (const [nome, dati, n] of [['position', this.pos, 3], ['fuori', this.fuori, 3], ['normal', this.nor, 3], ['uv', this.uv, 2], ['tinta', this.tinta, 4]] as const) {
-      const a = new THREE.BufferAttribute(dati, n);
-      a.setUsage(THREE.DynamicDrawUsage);
-      this.geometria.setAttribute(nome, a);
+      // niente DynamicDrawUsage: Three.js ricaricherebbe tutto lo spazio, anche quello vuoto, a ogni passata (ombre, immagine, riquadro)
+      this.geometria.setAttribute(nome, new THREE.BufferAttribute(dati, n));
     }
-    const a = new THREE.BufferAttribute(this.indici, 1);
-    a.setUsage(THREE.DynamicDrawUsage);
-    this.geometria.setIndex(a);
+    this.geometria.setIndex(new THREE.BufferAttribute(this.indici, 1));
     this.geometria.setDrawRange(0, 0);
     this.mesh = new THREE.Mesh(this.geometria, stoffa());
     this.mesh.name = 'funi';

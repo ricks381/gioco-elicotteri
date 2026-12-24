@@ -18,7 +18,12 @@ export class Riquadro {
   /** Dove mostrarlo; null = spento. Lo decide l'interfaccia. */
   zona: Zona | null = null;
   readonly camera = new THREE.PerspectiveCamera(45, 4 / 3, CONFIG.disegno.vicino, 3000);
-  private readonly immagine = new THREE.RenderTarget(4, 3, { type: THREE.HalfFloatType, samples: 4 });
+  /**
+   * Deve avere le stesse caratteristiche dell'immagine grande, spazio colore compreso: se ne cambia anche una sola,
+   * Three.js butta e ricostruisce tutti i programmi della scheda video a ogni passaggio da una all'altra (sull'iPad: 2 fps).
+   * Lo controlla `tools/fluido.mjs`.
+   */
+  private readonly immagine = new THREE.RenderTarget(4, 3, { type: THREE.HalfFloatType, samples: 4, colorSpace: THREE.LinearSRGBColorSpace });
   private readonly posto = uniform(new THREE.Vector4());
   private readonly quadro: THREE.Mesh;
   private turno = 0;

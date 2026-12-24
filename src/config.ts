@@ -254,6 +254,8 @@ export const CONFIG = {
     vetrina: { giro: 1.7, alto: 1, zoom: 1.1 },
     /** Spinta della levetta che vale come "sto usando il controller". */
     uso: 0.3,
+    /** iPadOS può togliere il controller alla pagina: ogni quanti secondi richiederlo, e dopo quanti rinunciare e mettere in pausa. */
+    fuoco: { ogni: 0.1, attesa: 0.5 },
     /** Dopo questi secondi di pausa lo schermo può di nuovo spegnersi da solo. */
     pausaLunga: 120,
     /** Scosse leggere al posto della vibrazione, da 0 a 1. */

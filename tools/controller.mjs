@@ -1,5 +1,5 @@
 // Gioca con un controller finto (al posto di navigator.getGamepads) e controlla che tutto si possa fare senza toccare lo schermo.
-// Uso: npm run build && node tools/controller.mjs [cartella] [classico | simulatore | menu | mezzi | pannelli | prova]
+// Uso: npm run build && node tools/controller.mjs [cartella] [classico | simulatore | menu | mezzi | pannelli | focus | prova]
 // Senza nome le parti vanno a due a due: circa un minuto e mezzo. `prova` dura 60 secondi veri.
 import { mkdirSync } from 'node:fs';
 import { AZIONI, ID_AZIONI, TOCCO } from '../src/input/azioni.ts';
@@ -787,8 +787,12 @@ async function provaMezzi() {
     await premi('L3');
     await giu('RT');
     await vivi(0.3);
-    await p.evaluate(() => dispatchEvent(new Event('blur')));
-    await vivi(0.05);
+    await p.evaluate(() => {
+      document.hasFocus = () => false;
+      dispatchEvent(new Event('blur'));
+    });
+    await vivi(0.6);
+    await p.evaluate(() => delete document.hasFocus);
     v = await volo();
     verifica('interruzione: pausa e comandi a zero', v.pausa && v.congelato && v.comandi.su === 0);
     await premi('B');
@@ -996,6 +1000,127 @@ async function provaPannelli() {
   }
 }
 
+/**
+ * Da iPadOS 26 il sistema usa i tasti del controller anche per conto suo: un grilletto può spostare il focus dalla pagina ai pulsanti di Safari.
+ * Qui lo si imita secondo il codice di WebKit: arriva `blur`, il controller resta congelato all'ultimo valore, e torna vivo solo quando la pagina riprende il focus.
+ */
+async function provaFocus() {
+  const k = await banco('focus');
+  const { p, verifica, volo, vivi, premi, giu, su, foto } = k;
+  /** `come`: Safari ridà il focus alla prima richiesta, solo dopo qualche richiesta, o mai (allora serve un tocco). */
+  const safari = (come) => p.evaluate((c) => {
+    if (window.__safari) return void Object.assign(window.__safari, { come: c, chieste: 0 });
+    const s = (window.__safari = { focus: true, come: c, chieste: 0, visto: null });
+    const vero = Navigator.prototype.getGamepads;
+    Navigator.prototype.getGamepads = function () {
+      if (s.focus || !s.visto) s.visto = vero.call(this);
+      return s.visto;
+    };
+    document.hasFocus = () => s.focus;
+    const torna = () => {
+      if (s.focus) return;
+      s.focus = true;
+      dispatchEvent(new Event('focus'));
+    };
+    window.focus = () => {
+      s.chieste++;
+      if (s.come === 'subito' || (s.come === 'tardi' && s.chieste % 3 === 0)) torna();
+    };
+    addEventListener('click', torna, true);
+    window.__ruba = () => {
+      s.focus = false;
+      dispatchEvent(new Event('blur'));
+    };
+  }, come);
+  /** Grilletto premuto come con un dito vero, col focus che se ne va a inizio corsa: `visto` = la pagina fa in tempo a leggere i primi valori. */
+  const grilletto = async (t, visto) => {
+    await giu(t, 0.2);
+    if (visto) await vivi(0.03);
+    await p.evaluate(() => window.__ruba());
+    await giu(t, 1);
+  };
+  try {
+    await k.b.vai('heli=seahawk&pos=0,0&alt=40');
+    await p.evaluate(() => window.__sim.imposta({ risoluzione: 0.6 }));
+    await vivi(0.2);
+    for (const come of ['subito', 'tardi']) {
+      await safari(come);
+      for (const [t, verso] of [['RT', 1], ['LT', -1]]) for (const visto of [true, false]) {
+        const prima = (await volo()).altezza;
+        await grilletto(t, visto);
+        await vivi(1.5);
+        const v = await volo();
+        verifica(`focus ridato ${come}, ${t}${visto ? '' : ' mai visto dalla pagina'}: niente pausa e l'elicottero ${verso > 0 ? 'sale' : 'scende'}`, !v.pausa && !v.congelato && v.comandi.su * verso > 0.9 && (v.altezza - prima) * verso > 1, JSON.stringify({ pausa: v.pausa, su: v.comandi.su, prima, dopo: v.altezza }));
+        if (v.pausa) await k.tocca('Riprendi');
+        await su(t);
+        await vivi(1.5);
+      }
+    }
+
+    // Safari non lo ridà: il controller è muto, quindi ci si ferma e si spiega perché
+    await safari('mai');
+    await grilletto('RT', true);
+    await vivi(0.2);
+    verifica('mentre si aspetta il focus il gioco va avanti', !(await volo()).pausa);
+    await vivi(0.6);
+    let v = await volo();
+    const testo = (await p.locator('.pausa').innerText().catch(() => '')).replace(/\s+/g, ' ');
+    verifica('se non torna: pausa, comandi a zero e spiegazione', v.pausa && v.comandi.su === 0 && /controller/.test(testo) && /RT/.test(testo) && /tocca/i.test(testo), testo);
+    await foto('focus_perso');
+    await su('RT');
+    await k.tocca('Riprendi');
+    await vivi(0.1);
+    await giu('RT');
+    await vivi(0.4);
+    v = await volo();
+    verifica('un tocco su Riprendi e il controller comanda di nuovo', !v.pausa && v.comandi.su > 0.5, v.comandi.su);
+    await su('RT');
+    await vivi(0.2);
+
+    // se succede sempre c'è una via d'uscita che non usa i grilletti
+    await grilletto('RT', false);
+    await vivi(0.8);
+    await su('RT');
+    await k.tocca('Sali con la levetta sinistra');
+    await vivi(0.1);
+    await k.sinistra(0, 1);
+    await vivi(0.5);
+    v = await volo();
+    verifica('si può passare a salire con la levetta, senza grilletti', !v.pausa && v.comandi.su > 0.5 && (await p.evaluate(() => JSON.stringify(localStorage))).includes('simulatore'), v.comandi.su);
+    await k.sinistra(0, 0);
+    await vivi(0.2);
+
+    // nei menu: lo si richiede allo stesso modo, e se non torna lo si dice
+    await premi('Menu');
+    await grilletto('RT', false);
+    await su('RT');
+    await vivi(0.8);
+    verifica('nei menu un avviso dice di toccare lo schermo', /tocca lo schermo/.test(await p.locator('.avviso').innerText({ timeout: 2000 }).catch(() => '')));
+    await k.tocca('Riprendi');
+    await vivi(0.1);
+    verifica('e sparisce appena lo si tocca', (await p.locator('.avviso').count()) === 0);
+
+    // un tasto finto mandato dal sistema all'inizio della corsa del grilletto non mette in pausa
+    await safari('subito');
+    await p.evaluate(() => (window.__safari.focus = true));
+    await giu('LT', 0.2);
+    await vivi(0.7);
+    await p.keyboard.press('Escape');
+    await vivi(0.05);
+    verifica('Esc mandato da iPadOS mentre si tiene un grilletto non fa nulla', !(await volo()).pausa);
+    await su('LT');
+    await vivi(0.8);
+    // la protezione dai doppioni conta secondi veri
+    await p.waitForTimeout(600);
+    await p.keyboard.press('Escape');
+    await vivi(0.05);
+    verifica('Esc della tastiera vera mette in pausa', (await volo()).pausa);
+    k.finito();
+  } finally {
+    await k.b.chiudi();
+  }
+}
+
 /** La prova di 60 secondi, lanciata e chiusa col controller: è l'unica schermata che dura davvero. */
 async function provaProva() {
   const k = await banco('prova', { schermo: { width: 590, height: 410 } });
@@ -1020,7 +1145,7 @@ async function provaProva() {
   }
 }
 
-const prove = { classico: provaClassico, mezzi: provaMezzi, menu: provaMenu, simulatore: provaSimulatore, pannelli: provaPannelli, prova: provaProva };
+const prove = { classico: provaClassico, mezzi: provaMezzi, menu: provaMenu, focus: provaFocus, simulatore: provaSimulatore, pannelli: provaPannelli, prova: provaProva };
 if (solo && !prove[solo]) throw new Error(`parte sconosciuta: ${solo}`);
 // due browser alla volta: di più si rallentano a vicenda
 const coda = Object.entries(prove).filter(([n]) => (solo ? n === solo : n !== 'prova'));

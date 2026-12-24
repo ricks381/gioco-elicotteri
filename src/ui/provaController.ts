@@ -21,9 +21,20 @@ export function mostraProvaController(ingressi: Ingressi): void {
   const adesso = el('p', 'adesso');
   const esci = el('i');
   const pressioni = new Pressioni();
+  // iPadOS può togliere il controller alla pagina quando si preme un tasto: qui si vede quale
+  const focus = { perso: 0, ripreso: 0, con: '' };
+  const perso = () => {
+    focus.perso++;
+    focus.con = ingressi.premuti;
+  };
+  const ripreso = () => void focus.ripreso++;
+  addEventListener('blur', perso);
+  addEventListener('focus', ripreso);
   let vivo = true;
   const chiudi = () => {
     vivo = false;
+    removeEventListener('blur', perso);
+    removeEventListener('focus', ripreso);
     pagina.remove();
     ingressi.interrompi();
   };
@@ -58,8 +69,8 @@ export function mostraProvaController(ingressi: Ingressi): void {
         ['Schema', `${{ classico: 'Classico', simulatore: 'Simulatore', personale: 'Personalizzato' }[s.schema]}${s.scambiaLevette ? ', levette scambiate' : ''}`],
         ['Levetta sinistra', p ? `${coppia(p.levetteGrezze.sinistra)} → ${coppia(p.levette.sinistra)}` : '—'],
         ['Levetta destra', p ? `${coppia(p.levetteGrezze.destra)} → ${coppia(p.levette.destra)}` : '—'],
-        ['Grilletto LT', p ? `${due(p.grezzi.LT)} → ${due(p.tasti.LT)}` : '—'],
-        ['Grilletto RT', p ? `${due(p.grezzi.RT)} → ${due(p.tasti.RT)}` : '—'],
+        ['Grilletti LT e RT', p ? `${due(p.grezzi.LT)} → ${due(p.tasti.LT)} · ${due(p.grezzi.RT)} → ${due(p.tasti.RT)}` : '—'],
+        ['Controller tolto da iPadOS', focus.perso ? `${focus.perso} volte, ridato ${focus.ripreso}${focus.con && ` · con ${focus.con}`}${document.hasFocus() ? '' : ' · adesso manca: tocca la pagina'}` : 'mai'],
         ['Zona morta', `levette ${due(s.mortaLevette)} · grilletti ${due(s.mortaGrilletti)}`],
       ]),
     );

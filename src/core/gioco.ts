@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CONFIG } from '../config';
+import type { Motivo } from '../input/fuoco';
 import { ELICOTTERI, ID_ELICOTTERI, type GruppoParti, type IdElicottero } from '../vehicles/dati';
 import { Elicottero } from '../vehicles/elicottero';
 import { Cortile } from '../loads/cortile';
@@ -61,7 +62,7 @@ export class Gioco {
   leggiComandi: ((dt: number) => void) | null = null;
   dopoIlDisegno: ((dt: number) => void) | null = null;
   /** Avvisa quando il sistema interrompe il gioco. */
-  alleInterruzioni: (() => void) | null = null;
+  alleInterruzioni: ((m: Motivo) => void) | null = null;
   /** In volo la risoluzione si adatta da sola ai tempi misurati; gli script di prova la fissano. */
   risoluzioneAutomatica = true;
 
@@ -376,13 +377,12 @@ export class Gioco {
 
   avvia(): void {
     this.motore.renderer.setAnimationLoop((t: number) => this.fotogramma(t));
-    const interrompi = () => this.alleInterruzioni?.();
+    // il `blur` lo segue la regia: col controller può non essere un'interruzione vera (vedi `Fuoco`)
     document.addEventListener('visibilitychange', () => {
       this.pausa(document.hidden);
-      interrompi();
+      this.alleInterruzioni?.({ testo: 'gioco in secondo piano' });
     });
-    addEventListener('blur', interrompi);
-    addEventListener('pagehide', interrompi);
+    addEventListener('pagehide', () => this.alleInterruzioni?.({ testo: 'pagina chiusa' }));
   }
 
   pausa(ferma: boolean): void {

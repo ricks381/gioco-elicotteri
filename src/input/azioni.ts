@@ -71,7 +71,7 @@ const ELENCO = {
   ruota: volo('Ruota delle azioni', 'tieni', 1),
   pausa: volo('Pausa', 'pressione', 1),
   mappa: volo('Mappa', 'pressione', 5),
-  oraMeteo: volo('Ora e meteo', 'pressione', 6, true),
+  oraMeteo: volo('Ora e meteo', 'pressione', 6),
 
   // --- menu e ogni altra schermata
   menuSu: menu('Selezione su', 'tieni'),
@@ -164,6 +164,7 @@ export const TOCCO: Readonly<Partial<Record<IdAzione, { pulsante: string } | { g
   ruota: { pulsante: 'Motore ed elicottero' },
   pausa: { pulsante: 'Pausa' },
   mappa: { pulsante: 'Mappa' },
+  oraMeteo: { pulsante: 'pannello, Ora e meteo' },
 
   menuSu: { gesto: 'tocca la voce' },
   menuGiu: { gesto: 'tocca la voce' },

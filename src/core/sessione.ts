@@ -106,20 +106,31 @@ export class Sessione {
     v.parcheggia(true);
   }
 
+  private tempo = { vento: 0, raffiche: 0 };
+
   /** Vento, carburante e modalità scelti nelle impostazioni. */
   applicaImpostazioni(): void {
     const i = this.impostazioni;
     for (const v of this.voli.values()) {
-      v.vento.velocita = CONFIG.vento.scelte[i.vento];
       v.vento.scossoni = i.modalita === 'assistita' ? CONFIG.vento.isolotto.assistita : 1;
       v.vento.faro = { x: FARO.x, z: FARO.z, base: FARO.base, alto: 26 };
       v.consumaCarburante = i.carburante;
       v.motore.durataAvvio = i.avvioRapido ? CONFIG.volo.avvioRapido : CONFIG.volo.avvioCompleto;
     }
+    this.soffia(this.tempo);
     const v = this.volo;
     if (v.controllo.modalita !== i.modalita) {
       v.controllo.modalita = i.modalita;
       v.comandi.collettivo = limita(v.letture.passo, 0, 1);
+    }
+  }
+
+  /** Vento del tempo che fa: vince il più forte tra questo e quello scelto nelle impostazioni. */
+  soffia(tempo: { vento: number; raffiche: number }): void {
+    this.tempo = tempo;
+    for (const v of this.voli.values()) {
+      v.vento.velocita = Math.max(CONFIG.vento.scelte[this.impostazioni.vento], tempo.vento);
+      v.vento.raffiche = tempo.raffiche;
     }
   }
 

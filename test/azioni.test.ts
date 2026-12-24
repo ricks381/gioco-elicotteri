@@ -17,7 +17,6 @@ describe('ogni azione si può fare con ogni mezzo', () => {
   });
   it('le azioni future hanno già il tasto riservato, ma nessun comando con le dita finché non esistono', () => {
     const future = ID_AZIONI.filter((a) => !esiste(a));
-    expect(future.length).toBeGreaterThan(0);
     expect(future.filter((a) => !gestiOvunque(CLASSICO, a).length)).toEqual([]);
     expect(future.filter((a) => TOCCO[a])).toEqual([]);
   });

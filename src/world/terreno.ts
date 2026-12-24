@@ -3,11 +3,12 @@ import { attribute, cameraPosition, clamp, dFdx, dFdy, distance, float, Fn, If, 
 import { CONFIG } from '../config';
 import { contatto } from '../fx/contatto';
 import { leggiImpronta } from '../fx/nuvola';
-import { dalCentro, raso, scia } from '../fx/scia';
+import { dalCentro, onda, raso, scia } from '../fx/scia';
 import { FONDI } from '../fx/superfici';
 import { limita } from '../physics/numeri';
 import type { MondoAperto } from './genera';
 import { luceFaro } from './faro';
+import { luce } from './luce';
 import { LUOGHI } from './luoghi';
 import { MaterialeOpaco } from './opaco';
 import { Riquadri } from './riquadri';
@@ -321,7 +322,7 @@ export class Terreno {
       c.divAssign(totale);
       n.divAssign(totale);
       // la spiaggia bagnata è più scura
-      const bagnato = smoothstep(1.1, 0.35, p.y).mul(smoothstep(-3, -1, p.y)).mul(0.45);
+      const bagnato = max(smoothstep(1.1, 0.35, p.y).mul(smoothstep(-3, -1, p.y)).mul(0.45), luce.bagnato.mul(CONFIG.pioggia.scurisce).mul((strati.neve ?? float(0)).oneMinus())).toVar();
       ruvidoFinito.assign(r.div(totale).mul(0.4).add(0.6).sub(bagnato.mul(0.5)));
       normaleFinita.assign(normalize(vec3(normale.x.add(n.x.mul(vicino).mul(1.5)), normale.y, normale.z.sub(n.y.mul(vicino).mul(1.5)))));
       tintaFinita.assign(c.mul(CONFIG.terreno.chiarezza).mul(tinta).mul(larga.mul(0.55).add(media.mul(0.25)).add(0.62)).mul(scuro.mul(0.6).oneMinus()).mul(bagnato.oneMinus()));
@@ -346,6 +347,13 @@ export class Terreno {
         tinta.mulAssign(mix(float(1), mix(float(0.72), float(1.1), smoothstep(0.36, 0.62, chiazze)), segno.mul(0.85)));
       });
       const v = raso(p.xz as Coppia).length().toVar();
+      // il prato si piega a onde che corrono verso fuori: si schiarisce dove l'erba mostra il rovescio
+      const prato = strati.erba!.add(strati.secca!).clamp().toVar();
+      If(v.greaterThan(2).and(prato.greaterThan(0.05)), () => {
+        const storta = texture(this.grana, p.xz.div(11)).r.mul(3).toVar();
+        const cresta = onda(p.xz.add(storta) as unknown as Coppia, 4.6, 8).mul(0.6).add(onda(p.xz.sub(storta) as unknown as Coppia, 1.9, 11).mul(0.4)).toVar();
+        tinta.mulAssign(cresta.mul(0.2).add(0.1).mul(smoothstep(2, 14, v)).mul(prato).add(1));
+      });
       If(v.greaterThan(5).and(sciolta.greaterThan(0.05)), () => {
         // strisce allungate nel verso del vento, che scorrono via a due velocità
         const q = dalCentro(p.xz as Coppia).toVar();

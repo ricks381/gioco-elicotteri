@@ -534,15 +534,15 @@ export const CONFIG = {
     superfici: {
       sabbia: { quanta: 1, soglia: 5, alta: 1, colore: 0xd8b887, grani: 'sabbia', quanti: 1 },
       terra: { quanta: 0.55, soglia: 6, alta: 0.7, colore: 0xb0906a, grani: 'sassolini', quanti: 0.35 },
-      secca: { quanta: 0.24, soglia: 7, alta: 0.55, colore: 0xb9a37a, grani: 'fili', quanti: 0.22 },
-      erba: { quanta: 0.05, soglia: 9, alta: 0.5, colore: 0xa39a78, grani: 'fili', quanti: 0.14 },
+      secca: { quanta: 0.24, soglia: 7, alta: 0.55, colore: 0xb9a37a, grani: 'fili', quanti: 0.45 },
+      erba: { quanta: 0.05, soglia: 9, alta: 0.5, colore: 0xa39a78, grani: 'fili', quanti: 0.3 },
       sottobosco: { quanta: 0.07, soglia: 8, alta: 0.6, colore: 0x8d7c5c, grani: 'foglie', quanti: 0.3 },
       neve: { quanta: 0.95, soglia: 4.5, alta: 1.05, colore: 0xf4f7fb, grani: 'neve', quanti: 1 },
       roccia: { quanta: 0.09, soglia: 9, alta: 0.4, colore: 0x9d968a, grani: 'sassolini', quanti: 0.16 },
       ghiaia: { quanta: 0.2, soglia: 8, alta: 0.45, colore: 0xada596, grani: 'sassolini', quanti: 0.45 },
       fango: { quanta: 0.05, soglia: 10, alta: 0.4, colore: 0x8a7558, grani: 'sassolini', quanti: 0.12 },
-      asfalto: { quanta: 0.05, soglia: 8, alta: 0.35, colore: 0xb5ab9a, grani: 'carta', quanti: 0.02 },
-      cemento: { quanta: 0.05, soglia: 8, alta: 0.35, colore: 0xb8b0a2, grani: 'carta', quanti: 0.02 },
+      asfalto: { quanta: 0.05, soglia: 8, alta: 0.35, colore: 0xb5ab9a, grani: 'carta', quanti: 0.004 },
+      cemento: { quanta: 0.05, soglia: 8, alta: 0.35, colore: 0xb8b0a2, grani: 'carta', quanti: 0.004 },
       acqua: { quanta: 0.3, soglia: 8, alta: 0.55, colore: 0xf2f6f8, grani: 'gocce', quanti: 0.9 },
     },
   },
@@ -677,10 +677,37 @@ export const CONFIG = {
     nubi: { sole: 0.034, cielo: 0.62 },
     /** Ogni quanti secondi, al massimo, si rifanno i riflessi mentre la luce cambia. */
     ogniRiflessi: 0.6,
-    /** Secondi in cui il tempo cambia da un meteo all'altro. */
+    /** Secondi in cui il tempo cambia da un meteo all'altro: in volo, e mentre si sceglie nel pannello "Ora e meteo". */
     cambiaMeteo: 25,
+    cambiaMeteoScegliendo: 4,
+    /** La tempesta di sabbia sta nel deserto: metri dal suo centro fino a cui è piena, e a cui finisce. */
+    tempesta: [1700, 2900],
     /** Ore di gioco al minuto quando il tempo scorre: lento e veloce. */
     scorre: { fermo: 0, lento: 0.1, veloce: 1 },
+  },
+
+  sporco: {
+    /** Secondi in una nuvola fitta (si vede a 20 metri) per impolverarsi del tutto, e quanto ci si può sporcare. */
+    impolvera: 45,
+    massimo: 0.85,
+    /** Secondi di pioggia per bagnarsi e per lavare via la polvere, e secondi per asciugarsi. */
+    bagna: 12,
+    lava: 25,
+    asciuga: 50,
+  },
+
+  pioggia: {
+    /** Gocce che cadono e schizzi a terra disegnati attorno alla telecamera con la pioggia piena. */
+    gocce: 3600,
+    schizzi: 900,
+    /** Metri al secondo a cui cadono, e secondi di scia che si vede di ognuna. */
+    cade: 8.5,
+    scia: 0.035,
+    /** Quanto si vedono: 1 = bianche. */
+    forza: 0.8,
+    /** Quanto si scuriscono e si lisciano terra, strade e muri bagnati. */
+    scurisce: 0.42,
+    liscia: 0.62,
   },
 
   ombre: {

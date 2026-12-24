@@ -1,4 +1,6 @@
-import { insegui } from '../physics/numeri';
+import { CONFIG } from '../config';
+import { insegui, limita } from '../physics/numeri';
+import { LUOGHI } from './luoghi';
 
 export const METEO = ['sereno', 'nuvoloso', 'pioggia', 'vento', 'nebbia', 'sabbia'] as const;
 export type IdMeteo = (typeof METEO)[number];
@@ -37,10 +39,22 @@ export const TEMPI: Record<IdMeteo, Tempo> = {
   sabbia: { ...SERENO, copertura: 0.3, densita: 0.3, sole: 0.42, vista: 900, nebbia: 0.011, spessa: 110, grigio: 0.2, polvere: 1, vento: 14, raffiche: 0.35 },
 };
 
+/** Fuori dal deserto la tempesta di sabbia è solo un gran vento con l'aria velata. */
+const LONTANO_DALLA_SABBIA: Tempo = { ...SERENO, copertura: 0.42, sole: 0.75, vista: 2600, grigio: 0.45, polvere: 0.6, vento: 10, raffiche: 0.25 };
+
+/** Quanto si è dentro la tempesta di sabbia, da 0 a 1. */
+export function nelDeserto(x: number, z: number): number {
+  const [piena, finisce] = CONFIG.cielo.tempesta;
+  const t = limita((finisce! - Math.hypot(x - LUOGHI.deserto.x, z - LUOGHI.deserto.z)) / (finisce! - piena!), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
 /** Il tempo che fa, e quello verso cui sta cambiando. */
 export class Meteo {
   readonly adesso: Tempo = { ...SERENO };
   quale: IdMeteo = 'sereno';
+  /** Quanto siamo dentro il deserto (`nelDeserto`): conta solo con la tempesta di sabbia. */
+  sabbia = 1;
   /** Terra e strade bagnate, da 0 a 1: ci mettono un po' ad asciugarsi. */
   bagnato = 0;
 
@@ -51,14 +65,26 @@ export class Meteo {
   scegli(quale: IdMeteo, subito = false): void {
     this.quale = quale;
     if (!subito) return;
-    Object.assign(this.adesso, TEMPI[quale]);
+    Object.assign(this.adesso, this.verso);
     this.bagnato = this.adesso.pioggia;
+  }
+
+  /** Il tempo a cui si sta andando, qui. */
+  private get verso(): Tempo {
+    const t = TEMPI[this.quale];
+    if (this.quale !== 'sabbia' || this.sabbia >= 1) return t;
+    const esce = { ...t };
+    for (const k of Object.keys(t) as (keyof Tempo)[]) {
+      const [a, b] = [LONTANO_DALLA_SABBIA[k], t[k]];
+      esce[k] = k === 'vista' || k === 'spessa' ? a * (b / a) ** this.sabbia : a + (b - a) * this.sabbia;
+    }
+    return esce;
   }
 
   /** Cambia poco a poco; `secondi` = tempo per arrivare quasi in fondo. Vero se qualcosa si è mosso. */
   passo(dt: number, secondi: number): boolean {
     const a = this.adesso;
-    const b = TEMPI[this.quale];
+    const b = this.verso;
     let mosso = false;
     for (const k of Object.keys(a) as (keyof Tempo)[]) {
       // la vista si allunga e si accorcia in proporzione, altrimenti la nebbia arriverebbe tutta alla fine

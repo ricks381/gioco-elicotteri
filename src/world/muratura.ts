@@ -1,9 +1,10 @@
 import * as THREE from 'three/webgpu';
-import { attribute, cameraPosition, cross, float, Fn, int, mix, normalLocal, normalMap, normalWorldGeometry, positionGeometry, positionLocal, positionWorld, property, select, smoothstep, texture, uniform, uniformArray, uv, vec2, vec3 } from 'three/tsl';
+import { attribute, cameraPosition, cross, float, Fn, hash, int, mix, normalLocal, normalMap, normalWorldGeometry, positionGeometry, positionLocal, positionWorld, property, select, smoothstep, texture, uniform, uniformArray, uv, vec2, vec3 } from 'three/tsl';
 import { CONFIG } from '../config';
 import { contatto } from '../fx/contatto';
 import { LISCE } from './cantiere';
 import { luceFaro } from './faro';
+import { luce } from './luce';
 import { STRATI, type Superfici } from './superfici';
 import { creaGrana } from './terreno';
 
@@ -22,6 +23,8 @@ export class Muratura {
   /** 0 = giorno, 1 = notte: accende finestre e lampade. */
   readonly notte = uniform(0);
   readonly grana = creaGrana();
+  /** Secondi, per i cerchi della pioggia nelle pozze. */
+  readonly tempo = uniform(0);
 
   constructor(private readonly superfici: Superfici) {
     this.materiale = this.crea('muratura');
@@ -84,7 +87,24 @@ export class Muratura {
       // vernice a terra: consumata dalle ruote, con il fondo che affiora
       const usura = texture(this.grana, positionWorld.xz.div(7)).g.mul(0.55).add(texture(this.grana, positionWorld.xz.div(1.7)).g.mul(0.45));
       const segnata = tinta.mul(mix(float(0.3), float(0.74), smoothstep(0.26, 0.52, usura))).mul(usura.mul(0.3).add(0.85));
-      const pieno = select(immagine, c.mul(tinta).mul(2), select(e('segno'), segnata, tinta)).mul(sporco.oneMinus()).mul(CONFIG.edifici.chiarezza);
+      const pieno = select(immagine, c.mul(tinta).mul(2), select(e('segno'), segnata, tinta)).mul(sporco.oneMinus()).mul(CONFIG.edifici.chiarezza).toVar();
+      // sotto la pioggia si scurisce tutto; piazzali e strade si lisciano, con pozze che riflettono il cielo
+      const piano = smoothstep(0.75, 0.97, normalWorldGeometry.y).mul(immagine.select(float(1), float(0.6))).toVar();
+      // due misure girate una rispetto all'altra: senza, si vedrebbe la griglia del disegno
+      const girata = (gradi: number, metri: number) => { const [c2, s2] = [Math.cos(gradi), Math.sin(gradi)]; return texture(this.grana, vec2(positionWorld.x.mul(c2).add(positionWorld.z.mul(s2)), positionWorld.z.mul(c2).sub(positionWorld.x.mul(s2))).div(metri)).r; };
+      const pozza = smoothstep(0.55, 0.68, girata(0.5, 163).mul(0.62).add(girata(1.9, 47).mul(0.38))).mul(piano).mul(luce.bagnato).toVar();
+      pieno.mulAssign(luce.bagnato.mul(CONFIG.pioggia.scurisce).mul(piano.mul(0.6).add(0.4)).oneMinus());
+      ruvido.assign(mix(mix(ruvido, ruvido.mul(1 - CONFIG.pioggia.liscia), luce.bagnato.mul(piano)), 0.05, pozza));
+      pende.mulAssign(pozza.mul(0.92).oneMinus());
+      // cerchi delle gocce nelle pozze
+      const cella = positionWorld.xz.mul(3.2).toVar();
+      const intera = cella.floor().toVar();
+      const sorte = hash(int(intera.x.mul(157).add(intera.y.mul(1031))).abs()) as unknown as Numero;
+      const fase = this.tempo.mul(1.7).add(sorte.mul(29)).fract().toVar();
+      const da = cella.fract().sub(vec2(sorte.mul(0.4).add(0.3), sorte.mul(7.3).fract().mul(0.4).add(0.3))).toVar();
+      const raggio = da.length().max(0.001).toVar();
+      const cerchio = raggio.sub(fase.mul(0.28)).mul(60).sin().mul(smoothstep(0.07, 0, raggio.sub(fase.mul(0.28)).abs())).mul(fase.oneMinus()).mul(luce.pioggia).mul(pozza.mul(0.8).add(piano.mul(luce.bagnato).mul(0.2))).mul(smoothstep(40, 12, d)).toVar();
+      pende.addAssign(da.div(raggio).mul(cerchio).mul(0.32));
       accesa.addAssign(select(vetro, vec3(0), pieno).mul(luceFaro(positionWorld)));
       return select(vetro, vec3(0.012, 0.016, 0.018), pieno);
     })();

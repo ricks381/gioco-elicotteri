@@ -1,11 +1,11 @@
 import * as THREE from 'three/webgpu';
-import { attribute, cameraPosition, cameraWorldMatrix, float, Fn, hash, If, instanceIndex, int, mix, select, smoothstep, uint, uniform, uniformArray, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { attribute, cameraPosition, cameraWorldMatrix, float, Fn, hash, If, instanceIndex, int, mix, property, select, smoothstep, uint, uniform, uniformArray, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { CONFIG } from '../config';
 import { limita } from '../physics/numeri';
 import type { VentoRotore } from '../physics/ventoRotore';
 import { luce } from '../world/luce';
 import { FONDI, GRANI, type Grano, type LeggiSuolo } from './superfici';
-import type { Coppia, Numero, Quaterna, Terna } from './tipi';
+import type { Coppia, Numero, Quaterna } from './tipi';
 
 /** Ricordi della scia: uno ogni decimo di secondo, per tre secondi. Un granello parte da dov'era l'elicottero quando si è alzato. */
 const RICORDI = 32;
@@ -23,7 +23,7 @@ const ASPETTO: Record<Grano, { grande: number; lungo: number; salta: number; cor
   fili: { grande: 0.02, lungo: 7, salta: 1.5, corre: 0.5, gira: 1, colore: 0x9a9a52 },
   foglie: { grande: 0.075, lungo: 1.5, salta: 3.2, corre: 0.42, gira: 1, colore: 0x8a6a34 },
   neve: { grande: 0.026, lungo: 5, salta: 0.8, corre: 0.7, gira: 0, colore: 0xffffff },
-  carta: { grande: 0.16, lungo: 1.4, salta: 2.2, corre: 0.4, gira: 1, colore: 0xe8e4da },
+  carta: { grande: 0.11, lungo: 1.4, salta: 2.2, corre: 0.4, gira: 1, colore: 0xe8e4da },
   gocce: { grande: 0.026, lungo: 6, salta: 1.5, corre: 0.55, gira: 0, colore: 0xf4f9fc },
 };
 
@@ -52,7 +52,7 @@ export class Granelli {
     const tinte = uniformArray(GRANI.map((g) => { const a = ASPETTO[g]; const c = new THREE.Color(a.colore); return new THREE.Vector4(c.r, c.g, c.b, a.gira); }), 'vec4');
     const prendi = (a: { element(i: unknown): unknown }, i: unknown) => a.element(i) as unknown as Quaterna;
     const angolo = attribute<'vec3'>('position', 'vec3');
-    const tinta = varying(vec3(1), 'vGranello') as unknown as Terna & { assign(v: unknown): void };
+    const tinta = property('vec3', 'tintaGranello');
     m.positionNode = Fn(() => {
       const id = uint(instanceIndex);
       const caso = (k: number, altro: unknown = uint(0)) => hash(id.mul(uint(31)).add(uint(k * 7919 + 13)).add(altro as never)) as unknown as Numero;
@@ -109,18 +109,19 @@ export class Granelli {
             const piatto = mix(float(1), lib.mul(0.77).sin().abs().mul(0.85).add(0.15), colore.w);
             const svanisce = smoothstep(0, 0.06, f).mul(smoothstep(1, 0.8, f));
             p.addAssign(d1.mul(angolo.x).mul(grande.mul(mix(forma.y.mul(vede), forma.y, colore.w))).add(d2.mul(angolo.y).mul(grande).mul(piatto)).mul(svanisce));
-            const sole = luce.diretta.mul(mix(float(0.24), lib.mul(1.3).sin().mul(0.13).add(0.22), colore.w));
+            const sole = luce.diretta.mul(mix(float(0.13), lib.mul(1.3).sin().mul(0.13).add(0.22), colore.w));
             // sabbia, neve e gocce in controluce si accendono
-            const contro = smoothstep(0.3, 1, via.div(d).dot(luce.verso).negate()).mul(colore.w.oneMinus()).mul(2.6).add(1);
+            const contro = smoothstep(0.3, 1, via.div(d).dot(luce.verso).negate()).mul(colore.w.oneMinus()).mul(3).add(1);
             const vario = caso(16).mul(0.5).add(0.72);
-            tinta.assign(colore.rgb.mul(vario).mul(sole.mul(contro).add(luce.cielo.mul(0.85))));
+            tinta.assign(colore.rgb.mul(vario).mul(sole.mul(contro).add(luce.cielo.mul(0.6))));
             esce.assign(p);
           });
         });
       });
       return esce;
     })();
-    m.colorNode = tinta;
+    // la proprietà si scrive insieme alla posizione; assegnare direttamente un `varying` non basta: il valore iniziale vince
+    m.colorNode = varying(tinta, 'vGranello');
     const g = new THREE.InstancedBufferGeometry();
     // un rombo: a pochi punti di grandezza sembra una scheggia, non un quadrato
     g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0, -0.5, 0, 0.5, 0, 0, 0, 0.5, 0], 3));

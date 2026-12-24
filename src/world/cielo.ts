@@ -260,7 +260,9 @@ nubi.guarda(d as unknown as Terna, cameraPosition as unknown as Terna, dot(d, lu
 
     luce.verso.value.copy(this.direzione);
     luce.diretta.value.copy(tinta).multiplyScalar(this.sole.intensity);
-    luce.cielo.value.setRGB(...(cielo.toArray() as Colore)).multiplyScalar(occhio);
+    // sotto le nuvole la luce diffusa è grigia, nella tempesta di sabbia è ocra
+    const intorno = cielo.clone().lerp(u.velo.value, u.grigio.value * 0.92);
+    luce.cielo.value.setRGB(...(intorno.toArray() as Colore)).multiplyScalar(occhio);
     luce.notte.value = notte;
     luce.bagnato.value = meteo.bagnato;
     luce.pioggia.value = t.pioggia;

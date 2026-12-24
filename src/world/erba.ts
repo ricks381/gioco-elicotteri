@@ -156,7 +156,7 @@ export class Erba {
       // sotto il rotore si stende verso l'esterno, a onde che corrono via
       const via = raso(posto.xz as Coppia).toVar();
       const forte = via.length().toVar();
-      const piega = smoothstep(0.5, 17, forte).mul(1.32).mul(ondaScia(posto.xz as Coppia, 3.4, 9).mul(0.2).add(0.86).add(this.tempo.mul(23).add(posto.x.mul(5)).sin().mul(0.09))).toVar();
+      const piega = smoothstep(0.5, 17, forte).mul(1.02).mul(ondaScia(posto.xz as Coppia, 3.4, 9).mul(0.2).add(0.86).add(this.tempo.mul(23).add(posto.x.mul(5)).sin().mul(0.09))).toVar();
       const lungo = p.y.mul(alto).toVar();
       q.addAssign(vec3(via.x, 0, via.y).div(forte.max(0.01)).mul(piega.sin().mul(lungo)));
       q.y.subAssign(lungo.mul(piega.cos().oneMinus()));

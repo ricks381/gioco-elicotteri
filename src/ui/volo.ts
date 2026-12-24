@@ -24,6 +24,7 @@ import { icona } from './icone';
 import { mostraImpostazioni } from './impostazioni';
 import { Leve, posto } from './leve';
 import { mostraMappa, type SchermoMappa } from './mappa';
+import { mostraOraMeteo, type SchermoTempo } from './oraMeteo';
 import { Ruota } from './ruota';
 import { Scritta } from './scritte';
 import { Segnali } from './segnali';
@@ -70,7 +71,7 @@ const CONSIGLI: readonly Consiglio[] = [
 const CHIAVE_CONSIGLI = 'elicotteri.consigli';
 
 /** Azioni del pannello "Motore ed elicottero", nell'ordine: compaiono solo quelle che si possono fare adesso. */
-const PANNELLO: readonly IdAzione[] = ['motore', 'portellone', 'porta', 'faiScendere', 'verricello', 'emergenza', 'pieghe', 'riquadro', 'riordina', 'rifornisci', 'fini', 'cambia', 'riparti'];
+const PANNELLO: readonly IdAzione[] = ['motore', 'portellone', 'porta', 'faiScendere', 'verricello', 'emergenza', 'pieghe', 'riquadro', 'riordina', 'rifornisci', 'fini', 'cambia', 'oraMeteo', 'riparti'];
 
 /** Tutto ciò che sta sopra l'immagine durante il volo. */
 export class InterfacciaVolo {
@@ -96,6 +97,7 @@ export class InterfacciaVolo {
   private scollegato: HTMLElement | null = null;
   private foto: SchermoFoto | null = null;
   private mappa: SchermoMappa | null = null;
+  private tempo: SchermoTempo | null = null;
   private restaMessaggio = 0;
   private consiglio = this.leggiConsiglio();
   private primaDellaFoto: Telecamera = 'esterna';
@@ -128,6 +130,7 @@ export class InterfacciaVolo {
       cambiate: () => this.cambiate(),
       ricollega: () => this.ricollega(),
       orientaFaro: () => this.orientaFaro(),
+      oraMeteo: () => this.apriTempo(),
     });
     this.messaggio.corpo.setAttribute('role', 'status');
     this.allarme.corpo.setAttribute('role', 'alert');
@@ -219,6 +222,7 @@ export class InterfacciaVolo {
   /** Torna alla vetrina. */
   esci(): void {
     this.mappa?.chiudi();
+    this.tempo?.chiudi();
     this.togliPausa();
     this.chiudiMenu();
     this.chiudiRuota(false);
@@ -631,9 +635,24 @@ export class InterfacciaVolo {
     });
   }
 
-  /** Il tempo di gioco sta fermo: pausa, mappa o telecamera delle foto. */
+  /** Il volo aspetta, ma sopra il pannello si vede il cielo che cambia. */
+  private apriTempo(): void {
+    const s = this.gioco.sessione;
+    if (!s || this.tempo) return;
+    suona('tocco');
+    this.fermaTutto(s);
+    this.gioco.congelato = true;
+    document.body.classList.add('ferma');
+    this.tempo = mostraOraMeteo(this.gioco, () => {
+      this.tempo = null;
+      document.body.classList.toggle('ferma', !!this.pausa);
+      this.gioco.congelato = this.fermo;
+    });
+  }
+
+  /** Il tempo di gioco sta fermo: pausa, mappa, ora e meteo o telecamera delle foto. */
   private get fermo(): boolean {
-    return !!this.pausa || !!this.mappa || this.gioco.sessione?.telecamere.tipo === 'foto';
+    return !!this.pausa || !!this.mappa || !!this.tempo || this.gioco.sessione?.telecamere.tipo === 'foto';
   }
 
   // --- pausa

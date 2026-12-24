@@ -19,7 +19,8 @@ import { Costruzioni } from '../world/costruzioni';
 import { Erba } from '../world/erba';
 import { apriMondo, FILE_MONDO } from '../world/genera';
 import { Mare } from '../world/mare';
-import { type IdMeteo, Meteo } from '../world/meteo';
+import { type IdMeteo, Meteo, nelDeserto } from '../world/meteo';
+import { Pioggia } from '../fx/pioggia';
 import { OmbraMonti } from '../world/ombraMonti';
 import { Onde } from '../physics/onde';
 import { BASE, postoElicottero } from '../world/luoghi';
@@ -100,6 +101,11 @@ export class Gioco {
   readonly onde = new Onde();
   private campo!: Campo;
   effetti!: Effetti;
+  private pioggia!: Pioggia;
+  /** Vero mentre si sceglie nel pannello "Ora e meteo": il volo aspetta, il cielo si muove. */
+  sceglieTempo = false;
+  /** Secondi veri dell'ultimo fotogramma. */
+  private reale = 0;
   costruzioni!: Costruzioni;
   private vegetazione!: Vegetazione;
   private erba!: Erba;
@@ -184,8 +190,9 @@ export class Gioco {
     this.erba = new Erba((await piante).rami, this.rilievo, terraVera, this.costruzioni.pavimenti);
     scena.add(this.erba.mesh, this.terreno.gruppo, this.mare.mesh, campo.gruppo, this.costruzioni.gruppo, this.vegetazione.gruppo);
     this.effetti = new Effetti(await sbuffi, this.composizione, this.leggiSuolo(terraVera), this.terreno.quota);
-    scena.add(this.effetti.granelli.mesh);
-    this.riquadro.superflui = ['granelli', 'erba', 'orizzonte', 'gabbiani', 'aria', 'maniche', 'barche-largo'].map((n) => scena.getObjectByName(n)!);
+    this.pioggia = new Pioggia(this.terreno.quota);
+    scena.add(this.effetti.granelli.mesh, this.pioggia.gruppo);
+    this.riquadro.superflui = ['granelli', 'pioggia', 'erba', 'orizzonte', 'gabbiani', 'aria', 'maniche', 'barche-largo'].map((n) => scena.getObjectByName(n)!);
     for (const id of ID_ELICOTTERI) scena.add(this.elicotteri.get(id)!.radice);
     this.alPosto();
     this.cielo.imposta(this.oraGiorno, this.meteo);
@@ -411,6 +418,7 @@ export class Gioco {
     this.onde.voluto = Math.max(CONFIG.mare.scelte[this.impostazioni.mare], this.meteo.adesso.vento * CONFIG.mare.colVento);
     this.onde.passo(dt);
     if (this.sessione) {
+      this.sessione.soffia(this.meteo.adesso);
       this.sessione.passo(dt);
       const { volo } = this.sessione;
       this.effetti.passo(dt, volo.scia, volo.letture.vento, this.cielo.direzione, volo.adesso.posizione);
@@ -470,11 +478,15 @@ export class Gioco {
       vento = v.letture.vento;
     } else {
       this.applicaVetrina();
-      vento.set(CONFIG.vento.scelte[this.impostazioni.vento], 0, 0);
+      vento.set(Math.max(CONFIG.vento.scelte[this.impostazioni.vento], this.meteo.adesso.vento), 0, 0);
     }
     camera.updateMatrixWorld();
     for (const [id, e] of this.elicotteri) e.guardatoDa(camera, this.congelato ? 0 : dt, this.sessione?.attivo === id && this.sessione.telecamere.tipo === 'abitacolo');
-    this.faiCielo(vento, this.congelato ? 0 : dt);
+    // mentre si sceglie il tempo il volo è fermo, ma il cielo cambia sotto gli occhi
+    const dtCielo = !this.congelato ? dt : this.sceglieTempo ? this.reale : 0;
+    this.faiCielo(vento, dtCielo);
+    this.piove(vento, ora, dtCielo);
+    this.sporca(this.congelato ? 0 : dt);
     this.faiOmbre(alto, dt);
     this.terreno.aggiorna(camera);
     this.mare.aggiorna(camera, this.cielo.sole, this.cielo.direzione);
@@ -494,8 +506,11 @@ export class Gioco {
   /** Fa passare le ore e cambiare il tempo, e tiene il cielo attorno alla telecamera. */
   private faiCielo(vento: THREE.Vector3, dt: number): void {
     const { position } = this.motore.camera;
-    this.oraGiorno = (this.oraGiorno + (this.scorre * dt) / 60 + 24) % 24;
-    this.meteo.passo(dt, CONFIG.cielo.cambiaMeteo);
+    if (!this.congelato) this.oraGiorno = (this.oraGiorno + (this.scorre * dt) / 60 + 24) % 24;
+    this.meteo.sabbia = nelDeserto(position.x, position.z);
+    // arrivando di colpo in un altro posto si trova già il tempo che fa lì
+    if (this.meteo.quale === 'sabbia' && position.distanceTo(this.dovEra) > 200) this.meteo.scegli('sabbia', true);
+    this.meteo.passo(dt, this.sceglieTempo ? CONFIG.cielo.cambiaMeteoScegliendo : CONFIG.cielo.cambiaMeteo);
     // la nebbia si posa nel punto più basso qui attorno; dopo un salto da un'altra parte ci arriva subito
     let basso = Infinity;
     for (const [x, z] of [[0, 0], [260, 0], [-260, 0], [0, 260], [0, -260]] as const) basso = Math.min(basso, this.rilievo.altezza(position.x + x, position.z + z));
@@ -506,6 +521,30 @@ export class Gioco {
     this.cielo.segui(position);
     this.cielo.aggiorna(this.oraGiorno, this.meteo, vento, dt);
     this.monti.aggiorna(this.cielo.direzione);
+  }
+
+  /** Polvere, spruzzi e pioggia restano addosso all'elicottero che ci vola dentro. */
+  private sporca(dt: number): void {
+    const c = CONFIG.sporco;
+    const pioggia = this.meteo.adesso.pioggia;
+    const { addosso, umida } = this.effetti.polvere;
+    for (const [id, e] of this.elicotteri) {
+      const suo = this.sessione?.attivo === id ? Math.min(1.5, (addosso * (1 + CONFIG.polvere.grumi / CONFIG.polvere.foschia)) / 0.195) : 0;
+      const tempesta = this.meteo.adesso.polvere * this.meteo.sabbia * 0.4;
+      const acqua = Math.max(pioggia, Math.min(1, suo * umida * 2.5));
+      const { bagnato, polvere, tempo } = e.stato;
+      tempo.value = this.tempo % 1024;
+      bagnato.value = THREE.MathUtils.clamp(bagnato.value + dt * (acqua > bagnato.value ? acqua / c.bagna : -1 / c.asciuga), 0, 1);
+      polvere.value = THREE.MathUtils.clamp(polvere.value + dt * ((suo * (1 - umida) + tempesta) / c.impolvera - bagnato.value / c.lava), 0, c.massimo);
+    }
+  }
+
+  /** Gocce che cadono. Nell'abitacolo e sotto la pancia non piove. */
+  private piove(vento: THREE.Vector3, ora: number, dt: number): void {
+    const { camera } = this.motore;
+    let e: Elicottero | null = this.sessione?.elicottero ?? null;
+    for (const altro of this.elicotteri.values()) if (!this.sessione && altro.radice.visible && (!e || altro.radice.position.distanceTo(camera.position) < e.radice.position.distanceTo(camera.position))) e = altro;
+    this.pioggia.aggiorna(camera, vento, this.meteo.adesso.pioggia, ora, dt, e && { inverso: e.stato.inverso.value, tetto: new THREE.Vector3(...e.dati.coperto) });
   }
 
   /** Decide chi va nella mappa dedicata delle ombre: in volo l'elicottero attivo con corda e carico, in vetrina tutti e due. */
@@ -561,7 +600,7 @@ export class Gioco {
 
   /** Un fotogramma intero: comandi, fisica, disegno, interfaccia. Senza disegno serve solo agli script di prova. */
   avanza(ms: number, disegna = true): void {
-    const dt = Math.min(ms / 1000, 0.25);
+    const dt = (this.reale = Math.min(ms / 1000, 0.25));
     this.leggiIngressi?.(dt);
     this.leggiComandi?.(dt * this.rallenta);
     if (!this.congelato) this.ciclo.avanza((ms / 1000) * this.rallenta);

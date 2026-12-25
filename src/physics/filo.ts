@@ -83,6 +83,10 @@ export class Filo {
     }
     this.prima.set(this.adesso);
     this.v.fill(0);
+    // le superfici trovate dov'era prima non valgono più: spingerebbero i nodi a centinaia di metri
+    for (const q of this.piani) q.attivo = false;
+    this.viaggia.set(0, 0, 0);
+    this.tiroPrima = 0;
     this.tesa = pancia > 0 ? 0 : 1;
     this.tiro = 0;
     for (const m of this.modi) m.x = m.y = m.vx = m.vy = 0;
@@ -129,7 +133,8 @@ export class Filo {
         const ax = w.x + agita * 3 * rumore1(f, 611) - v[k]!;
         const ay = -aria.soffio + agita * rumore1(f, 612) - v[k + 1]!;
         const az = w.z + agita * 3 * rumore1(f, 613) - v[k + 2]!;
-        const c = (i === n - 1 ? 0.01 : 0.026) * Math.hypot(ax, ay, az);
+        // l'aria può al massimo portare il nodo alla sua velocità, mai oltre
+        const c = Math.min((i === n - 1 ? 0.01 : 0.026) * Math.hypot(ax, ay, az), 1 / h);
         v[k]! += ax * c * h;
         v[k + 1]! += (ay * c - GRAVITA) * h;
         v[k + 2]! += az * c * h;

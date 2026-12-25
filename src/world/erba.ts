@@ -12,11 +12,15 @@ import type { Suolo } from './suolo';
 
 /** Tessere dei ciuffi in `piante-rami.ktx2` (vedi `tools/piante/piante.py`). */
 const [CIUFFO, CIUFFO2, SPIGHE] = [10, 11, 15];
-/** Lato di una zolla in metri e di un quadratino della griglia dei pavimenti. */
 /** Quando l'erba si dirada, quanti ciuffi alla volta si stanno accorciando (0,1 = uno su dieci). */
 const SFUMA = 0.1;
+/** Lato di una zolla in metri e di un quadratino della griglia dei pavimenti. */
 const ZOLLA = 6;
 const MAGLIA = 4;
+/** Zolle che ricrescono in un fotogramma: sono oltre il bordo dove l'erba si vede, e farne diciassette insieme faceva uno scatto ogni sei metri. */
+const PER_VOLTA = 4;
+/** Oltre queste, ci si è spostati di colpo: si rifà tutto subito. */
+const TROPPE = 90;
 
 /** Dove sotto l'erba c'è cemento, asfalto o un muro. */
 export class Pavimenti {
@@ -232,7 +236,8 @@ export class Erba {
   aggiorna(camera: THREE.Vector3, vento: THREE.Vector3, tempo: number, sole: THREE.DirectionalLight, versoSole: THREE.Vector3, quanta: number): void {
     const alto = camera.y - this.rilievo.altezza(camera.x, camera.z);
     this.mesh.visible = alto < CONFIG.erba.raggio * 0.9;
-    if (!this.mesh.visible) return;
+    // da più in alto non si vede, ma cresce già: scendendo si trova pronta
+    if (alto > CONFIG.erba.raggio * 2) return;
     this.occhio.value.copy(camera);
     this.vento.value.lerp(vento, 0.05);
     this.tempo.value = tempo % 4096;
@@ -242,25 +247,30 @@ export class Erba {
     this.quanta.value = quanta * (1 + SFUMA);
     const [cx, cz] = [Math.round(camera.x / ZOLLA), Math.round(camera.z / ZOLLA)];
     const mezzo = Math.floor(this.lato / 2);
-    const cambiate: number[] = [];
+    const nuove: { k: number; x: number; z: number; d: number }[] = [];
     for (let i = -mezzo; i < this.lato - mezzo; i++) {
       for (let j = -mezzo; j < this.lato - mezzo; j++) {
         const [x, z] = [cx + i, cz + j];
         // ogni zolla del mondo ha un posto fisso nella memoria: si riscrivono solo quelle nuove
         const k = (((x % this.lato) + this.lato) % this.lato) * this.lato + (((z % this.lato) + this.lato) % this.lato);
         const o = this.zolle[k]!;
-        if (o.x === x && o.z === z) continue;
-        o.x = x;
-        o.z = z;
-        this.semina(k, x, z);
-        cambiate.push(k);
+        if (o.x !== x || o.z !== z) nuove.push({ k, x, z, d: Math.hypot(x * ZOLLA - camera.x, z * ZOLLA - camera.z) });
       }
     }
-    if (!cambiate.length) return;
+    if (!nuove.length) return;
+    // prima le più vicine; se restano indietro se ne fanno di più
+    const subito = nuove.length > TROPPE && this.mesh.visible;
+    if (!subito) nuove.sort((a, b) => a.d - b.d).splice(Math.min(PER_VOLTA * 3, Math.max(PER_VOLTA, Math.ceil(nuove.length / 6))));
+    for (const { k, x, z } of nuove) {
+      const o = this.zolle[k]!;
+      o.x = x;
+      o.z = z;
+      this.semina(k, x, z);
+    }
     const n = this.perZolla * 4;
     for (const a of [this.posto, this.modo]) {
       a.clearUpdateRanges();
-      if (cambiate.length < 60) for (const k of cambiate) a.addUpdateRange(k * n, n);
+      if (!subito) for (const { k } of nuove) a.addUpdateRange(k * n, n);
       a.needsUpdate = true;
     }
   }

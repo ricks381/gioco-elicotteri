@@ -13,6 +13,7 @@ import { Effetti } from '../fx/effetti';
 import { Nuvola, ombraPolvere } from '../fx/nuvola';
 import { type Corpo, type DiscoOmbra, Ombre, STRATI, vedeTutto } from '../fx/ombre';
 import type { LeggiSuolo } from '../fx/superfici';
+import { Turni } from '../fx/turni';
 import { Campo } from '../world/campo';
 import { Cielo } from '../world/cielo';
 import { Costruzioni } from '../world/costruzioni';
@@ -140,6 +141,8 @@ export class Gioco {
   // telecamera della vetrina: stato precedente e attuale, per interpolare tra due passi di fisica
   private rotazione = { prima: 0, ora: 0 };
   private applicata = 0;
+  /** Un solo lavoro pesante per fotogramma. */
+  private readonly turni = new Turni();
   private gira = true;
   private passaggio: { t: number; da: Inquadratura; a: Inquadratura } | null = null;
   private inProva: { elicottero: Elicottero; gruppo: GruppoParti; t: number } | null = null;
@@ -515,6 +518,7 @@ export class Gioco {
     for (const [id, e] of this.elicotteri) e.guardatoDa(camera, this.congelato ? 0 : dt, this.sessione?.attivo === id && this.sessione.telecamere.tipo === 'abitacolo');
     // mentre si sceglie il tempo il volo è fermo, ma il cielo cambia sotto gli occhi
     const dtCielo = !this.congelato ? dt : this.sceglieTempo ? this.reale : 0;
+    this.turni.comincia(this.riquadro.acceso);
     this.faiCielo(vento, dtCielo);
     this.piove(vento, ora, dtCielo);
     this.sporca(this.congelato ? 0 : dt);
@@ -559,7 +563,7 @@ export class Gioco {
     this.dovEra.copy(position);
     this.cielo.suolo(this.suoloNebbia);
     this.cielo.segui(position);
-    this.cielo.aggiorna(this.oraGiorno, this.meteo, vento, dt);
+    this.cielo.aggiorna(this.oraGiorno, this.meteo, vento, dt, this.turni);
     this.monti.aggiorna(this.cielo.direzione);
   }
 
@@ -611,7 +615,7 @@ export class Gioco {
     if (altro && altro.raggio > 1) vicini.push([...altro.centro.toArray(), altro.raggio * 0.7]);
     premi(vicini);
     const { x, z } = camera.position;
-    this.ombre.aggiorna(camera, this.cielo.direzione, corpi, dischi, alto, Math.max(0, this.rilievo.altezza(x, z)), dt);
+    this.ombre.aggiorna(camera, this.cielo.direzione, corpi, dischi, alto, Math.max(0, this.rilievo.altezza(x, z)), dt, this.turni);
   }
 
   avvia(): void {
@@ -721,7 +725,7 @@ export class Gioco {
     if (cronometra) this.timer.begin();
     // i contatori si azzerano da soli a ogni fotogramma: si leggono qui, appena disegnato
     const prima = { d: conta.drawCalls, t: conta.triangles };
-    this.riquadro.disegna();
+    this.riquadro.disegna(this.turni.vistaGancio);
     this.composizione.sulMondo(() => {
       renderer.render(scena, camera);
       this.lavoro = { disegni: conta.drawCalls - prima.d, triangoli: Math.round(conta.triangles - prima.t) };

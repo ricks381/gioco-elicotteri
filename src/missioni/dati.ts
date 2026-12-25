@@ -128,7 +128,7 @@ export const MISSIONI: readonly Missione[] = [
       { fa: 'raggiungi', frase: 'Riparti e torna all’aeroporto', dove: PIAZZALE, raggio: 120, succede: { radio: 'Ti vediamo sulla sabbia. Com’è l’acqua?' } },
       { fa: 'atterra', frase: 'Posati al tuo posto sul piazzale', dove: PIAZZALE, raggio: 9 },
     ],
-    tempi: [290, 400],
+    tempi: [230, 380],
   },
   {
     id: 'posta-faro',
@@ -149,7 +149,7 @@ export const MISSIONI: readonly Missione[] = [
       { fa: 'raggiungi', frase: 'Porta la cassa all’isolotto', dove: FARO, raggio: 130 },
       { fa: 'consegna', frase: 'Appoggia la cassa sulla piazzola', cosa: 'cassa', dove: FARO, raggio: 9 },
     ],
-    tempi: [210, 300],
+    tempi: [210, 330],
   },
   {
     id: 'uomo-in-mare',
@@ -170,7 +170,7 @@ export const MISSIONI: readonly Missione[] = [
       { fa: 'raggiungi', frase: 'Riportali all’aeroporto', dove: PIAZZALE, raggio: 120, succede: { radio: 'Tutti a bordo? L’ambulanza ti aspetta al piazzale' } },
       { fa: 'atterra', frase: 'Posati piano: c’è chi ti aspetta', dove: PIAZZALE, raggio: 9 },
     ],
-    tempi: [330, 480],
+    tempi: [320, 510],
   },
   {
     id: 'porto',
@@ -193,7 +193,7 @@ export const MISSIONI: readonly Missione[] = [
       { fa: 'raggiungi', frase: 'Esci dal porto, lontano dalle gru', dove: { x: -400, z: 690 }, raggio: 90 },
       { fa: 'consegna', frase: 'Portalo sulla piazzola', cosa: 'container', dove: piazzola(0, 1), raggio: 7 },
     ],
-    tempi: [420, 560],
+    tempi: [440, 700],
   },
   {
     id: 'rifugio',
@@ -215,7 +215,7 @@ export const MISSIONI: readonly Missione[] = [
       { fa: 'raggiungi', frase: 'Il tempo si guasta: sali ancora', dove: RIFUGIO, raggio: 130, aiuto: '{sali|Sali con la leva sinistra mentre vai avanti|Sali con @ mentre vai avanti}', succede: { meteo: 'pioggia', vento: { forza: 14, da: 250, raffiche: 0.3 }, radio: 'Qui piove e il vento rinforza. Vieni piano' } },
       { fa: 'consegna', frase: 'Appoggia la rete sullo spiazzo', cosa: 'rete', dove: RIFUGIO, raggio: 9, succede: { radio: 'Ti vediamo! Occhio alle raffiche sullo spiazzo' } },
     ],
-    tempi: [330, 450],
+    tempi: [270, 440],
   },
   {
     id: 'sabbia',
@@ -237,7 +237,7 @@ export const MISSIONI: readonly Missione[] = [
       { fa: 'raggiungi', frase: 'Esci dalla tempesta', dove: piazzola(2, 0), raggio: 150 },
       { fa: 'consegna', frase: 'Appoggialo sulla piazzola', cosa: 'fuoristrada-deserto', dove: piazzola(2, 0), raggio: 9 },
     ],
-    tempi: [360, 480],
+    tempi: [330, 520],
   },
   {
     id: 'gola',
@@ -258,13 +258,13 @@ export const MISSIONI: readonly Missione[] = [
       { fa: 'aggancia', frase: 'Il secondo è dove la gola si stringe', cosa: 'masso-gola', succede: { radio: 'Uno è andato. L’altro è più su, dove è stretto' } },
       { fa: 'consegna', frase: 'Portalo fuori dalla gola, nel cerchio', cosa: 'masso-gola', dove: { x: 2505, z: -1650 }, raggio: 7 },
     ],
-    tempi: [290, 400],
+    tempi: [310, 500],
   },
   {
     id: 'fratello',
     titolo: 'Fratello maggiore',
     sunto: 'Il Seahawk guasto, da riportare a casa',
-    intro: ['Il Seahawk è fermo sull’isolotto con il motore rotto: sei tonnellate, pale già ripiegate.', 'Riportalo all’aeroporto appeso al Chinook, prima che sia notte.'],
+    intro: ['Il Seahawk è fermo sull’isolotto con il motore rotto: sei tonnellate, pale già ripiegate.', 'Riportalo all’aeroporto appeso al Chinook, prima che faccia notte.'],
     elicottero: 'ch47',
     parte: { x: faro.x + 560, z: faro.z + 330, prua: 300, altezza: 55 },
     ora: 19.1,
@@ -281,7 +281,7 @@ export const MISSIONI: readonly Missione[] = [
       { fa: 'raggiungi', frase: 'Prosegui fino all’aeroporto', dove: piazzola(1, 1), raggio: 140, succede: { radio: 'Ti vediamo. Accendiamo le luci della piazzola' } },
       { fa: 'consegna', frase: 'Appoggialo sulla piazzola', cosa: 'seahawk', dove: piazzola(1, 1), raggio: 10 },
     ],
-    tempi: [400, 540],
+    tempi: [420, 680],
   },
 ];
 

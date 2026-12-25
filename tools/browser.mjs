@@ -8,7 +8,8 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 export const IPAD = { width: 1180, height: 820 };
 
 export async function apri({ webgpu = true, schermo = IPAD, densita = 1 } = {}) {
-  const server = await preview({ root: fileURLToPath(new URL('..', import.meta.url)), preview: { port: 0, host: '127.0.0.1' }, logLevel: 'error' });
+  // DIST = un'altra cartella compilata: per confrontare due versioni, o provarne una mentre l'altra è in uso
+  const server = await preview({ ...(process.env.DIST && { build: { outDir: process.env.DIST } }), root: fileURLToPath(new URL('..', import.meta.url)), preview: { port: 0, host: '127.0.0.1' }, logLevel: 'error' });
   const base = server.resolvedUrls.local[0];
   // WebGPU c'è solo nel Chromium completo, e disegna solo fuori schermo (parametro fuorischermo=1)
   const browser = await chromium.launch(

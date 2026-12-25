@@ -49,7 +49,9 @@ export function mostraVoloLibero(gioco: Gioco, volo: InterfacciaVolo, ricentra: 
     salvaImpostazioni(i);
   }, (m) => ONDE[m]);
   scrivi();
-  const pagina = el('section', 'pagina libero', el('div', 'colonne', el('div', '', elicottero, da, el('div', 'bottoni', vola, via)), el('div', '', ore, momenti, sceltaMeteo(gioco), mare)));
+  // tre righe basse, e i pulsanti di lato: il cielo che si sta scegliendo deve restare in vista
+  const righe = el('div', 'righe', el('div', '', elicottero, da), el('div', '', ore, momenti), el('div', '', sceltaMeteo(gioco), mare));
+  const pagina = el('section', 'pagina libero', righe, el('div', 'bottoni', vola, via));
   document.body.append(pagina);
   // il cielo cambia in fretta, mentre si sceglie
   gioco.sceglieTempo = true;

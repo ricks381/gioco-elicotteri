@@ -232,6 +232,24 @@ describe('voto', () => {
     expect(duro.voci[2]).toMatchObject({ stelle: 2, perche: 'hai toccato terra a 2,4 m/s: sotto 1,5 è morbido' });
     expect(vota(m, { ...base, tempo: 9999, colpo: 5, incidenti: 2 }).stelle).toBe(1);
   });
+
+  it('una cosa sola andata male lascia due stelle, due ne lasciano una', () => {
+    const [tre, due] = m.tempi;
+    const medio = [{ cosa: 'atterraggio' as const, scarto: 5, grave: 0.6 }];
+    const male = [{ cosa: 'atterraggio' as const, scarto: 9, grave: 0.95 }];
+    // il primo tentativo di una persona vera: piano, preciso, ma con un incidente
+    expect(vota(m, { ...base, tempo: (tre + due) / 2, incidenti: 1 })).toMatchObject({ stelle: 2, voci: [{ stelle: 2 }, { stelle: 3 }, { stelle: 1 }] });
+    expect(vota(m, { ...base, tempo: (tre + due) / 2, errori: medio, incidenti: 1 }).stelle).toBe(2);
+    expect(vota(m, { ...base, tempo: due + 60, errori: medio }).stelle).toBe(2);
+    expect(vota(m, { ...base, tempo: due + 60, errori: male }).stelle).toBe(1);
+    // per tre stelle basta che una voce sola sia da due
+    expect(vota(m, { ...base, errori: medio }).stelle).toBe(3);
+    expect(vota(m, { ...base, tempo: (tre + due) / 2, errori: medio }).stelle).toBe(2);
+  });
+
+  it('in ogni missione le due stelle lasciano almeno metà tempo in più delle tre', () => {
+    for (const { id, tempi: [tre, due] } of MISSIONI) expect(due / tre, id).toBeGreaterThan(1.5);
+  });
 });
 
 describe('archivio', () => {

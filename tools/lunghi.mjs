@@ -5,6 +5,8 @@ import { apri } from './browser.mjs';
 import { montaPilota, preparaMani } from './pilota.mjs';
 
 const GIRI = Number(process.argv[2] ?? 12);
+/** Da quale giro si comincia: per ripetere solo quello che si è rotto. */
+const PRIMO = Number(process.argv[3] ?? 0);
 /** I primi giri servono a caricare ciò che si prepara una volta sola. Da lì in poi quanto può crescere in tutto. */
 const RODAGGIO = 4;
 const LIMITI = { js: 1.5, wasm: 0, grafica: 1, immagini: 0, forme: 0, programmi: 0, elementi: 20, ascoltatori: 5, corpi: 0 };
@@ -110,17 +112,32 @@ await p.evaluate(async () => {
   window.__pilota.mani('dita');
   await s.vola('seahawk');
   await s.gioco.arruolata;
+  // se qualcosa si rompe a metà di mezz'ora di gioco, bisogna sapere dov'era
+  const g = s.gioco;
+  const applica = g.applica.bind(g);
+  const bene = (v) => [v.x, v.y, v.z].every(Number.isFinite);
+  g.applica = () => {
+    const c = g.motore.camera.position;
+    const prima = bene(c);
+    const racconta = (perche) => {
+      const { volo, telecamere: t, operazioni: o } = g.sessione ?? {};
+      const numeri = { telecamera: t?.tipo, prima, esterna: t?.esterna, dito: t?.dito, meta: t?.meta, riposto: o?.corda.riposto, apice: o?.corda.carico?.apice, gancio: o?.gancio, dove: volo?.adesso.posizione, prua: volo?.letture.prua, altezza: volo?.letture.altezza, velocita: volo?.letture.velocita, missione: g.incarico?.partita.missione.id, passo: g.incarico?.partita.indice, tempo: g.tempo, disegnato: g.disegnato };
+      return new Error(`${perche} ${JSON.stringify(numeri, (k, v) => (typeof v !== 'number' ? v : Number.isFinite(v) ? +v.toFixed(2) : String(v)))}`);
+    };
+    try { applica(); } catch (e) { throw racconta(String(e)); }
+    if (!bene(c)) throw racconta('posizione non valida');
+  };
   // i mondi della fisica: quello del volo
   window.__mondi = [s.gioco.sessione.mondo.rapier];
   s.finisci();
 });
 for (let i = 0; i < GIRI; i++) {
-  await giro(i);
+  await giro(i + PRIMO);
   righe.push(await pesa());
   const r = righe.at(-1);
   console.log(`giro ${i + 1}, ${minuti.toFixed(0)} min di gioco, ${((performance.now() - inizio) / 1000).toFixed(0)} s: ${Object.entries(r).map(([k, v]) => `${k} ${Number.isInteger(v) ? v : v.toFixed(1)}`).join(', ')}`);
 }
-const base = righe[Math.min(RODAGGIO, GIRI - 1) - 1];
+const base = righe[Math.max(0, Math.min(RODAGGIO, GIRI - 1) - 1)];
 const fine = righe.at(-1);
 for (const [k, limite] of Object.entries(LIMITI)) {
   const cresce = fine[k] - base[k];

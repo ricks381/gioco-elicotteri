@@ -23,7 +23,7 @@ export function cercaAllarme(s: Sessione): Allarme | null {
   // non basta `posato`: a motori spenti l'assistenza molla i comandi anche per aria, e proprio lì serve l'avviso
   const inVolo = l.appoggio < 0.1 && l.altezza > 1;
   if (v.distrutto) return null;
-  if (l.vortice > 0.25) return { testo: 'Cadi nella tua aria: {inclina|spingi avanti la leva destra|spingi avanti @}', tono: 'grave', suono: 'vortice', ogni: 1.6 };
+  if (l.vortice > 0.25) return { testo: 'Cadi nell’aria del rotore: {inclina|spingi avanti la leva destra|spingi avanti @}', tono: 'grave', suono: 'vortice', ogni: 1.6 };
   if (inVolo && v.plana) return { testo: 'Motori spenti: plana da solo, scegli dove posarti', tono: 'grave', suono: 'giriBassi', ogni: 2.4 };
   if (inVolo && v.motore.stato !== 'acceso') return { testo: 'Motori spenti: {scendi|abbassa la leva sinistra|tieni @} e plana', tono: 'grave', suono: 'giriBassi', ogni: 1.8 };
   if (inVolo && v.giri < CONFIG.volo.giriBassi) return { testo: 'Giri bassi: chiedi meno potenza', tono: 'grave', suono: 'giriBassi', ogni: 1.3, aspetta: CONFIG.volo.giriBassiPer };

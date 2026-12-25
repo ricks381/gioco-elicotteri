@@ -15,9 +15,10 @@ import { mostraSuoni } from './suoni';
 import type { InterfacciaVolo } from './volo';
 import { mostraVoloLibero } from './voloLibero';
 
-/** Spazio occupato a sinistra dal menu e, in Volo libero, in basso (stile.css), in punti. */
+/** Spazio occupato a sinistra dal menu (stile.css), in punti. */
 const LARGHEZZA_MENU = 330;
-const ALTEZZA_LIBERO = 400;
+/** In Volo libero l'elicottero sta più in basso del centro, di questa frazione dello schermo: sopra resta il cielo. */
+const CIELO_LIBERO = 0.07;
 
 const VISTE: [Vista, string][] = [['seahawk', 'Seahawk'], ['entrambi', 'Entrambi'], ['ch47', 'Chinook']];
 
@@ -40,7 +41,9 @@ export function creaMenu(gioco: Gioco, volo: InterfacciaVolo, ingressi: Ingressi
   /** In Volo libero l'elicottero sale sopra il pannello, altrimenti si sposta a destra del menu. */
   const ricentra = () => {
     if (gioco.sessione) return;
-    if (document.querySelector('.pagina.libero')) gioco.motore.spostaCentro(0, ALTEZZA_LIBERO / 2);
+    const libero = document.querySelector<HTMLElement>('.pagina.libero');
+    // l'elicottero sta subito sopra il pannello, e il cielo su tutto il resto
+    if (libero) gioco.motore.spostaCentro(0, libero.offsetHeight * 0.5 - innerHeight * CIELO_LIBERO);
     else gioco.motore.spostaCentro(LARGHEZZA_MENU / 2);
   };
 

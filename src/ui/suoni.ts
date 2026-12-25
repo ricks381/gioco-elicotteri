@@ -14,7 +14,7 @@ import { rigaCursore, rigaScelta } from './righe';
 
 /** I suoni brevi, con il nome da scrivermi se uno non convince. */
 const BREVI: readonly [string, readonly [Suono, string][]][] = [
-  ['Avvisi', [['giriBassi', 'Giri bassi'], ['sovraccarico', 'Sovraccarico'], ['terreno', 'Terreno vicino'], ['carburante', 'Carburante'], ['vortice', 'Cade nella sua aria'], ['bene', 'Fatto bene'], ['stella', 'Una stella'], ['compiuta', 'Missione compiuta'], ['attenzione', 'Attenzione'], ['grave', 'Grave']]],
+  ['Avvisi', [['giriBassi', 'Giri bassi'], ['sovraccarico', 'Sovraccarico'], ['terreno', 'Terreno vicino'], ['carburante', 'Carburante'], ['vortice', 'Aria del rotore'], ['bene', 'Fatto bene'], ['stella', 'Una stella'], ['compiuta', 'Missione compiuta'], ['attenzione', 'Attenzione'], ['grave', 'Grave']]],
   ['Gancio, urti e ruote', [['aggancio', 'Aggancio'], ['sgancio', 'Sgancio'], ['tesa', 'Corda che si tende'], ['metallo', 'Urto di metallo'], ['legno', 'Urto di legno'], ['sordo', 'Urto sordo'], ['spruzzo', 'Tuffo in acqua'], ['ruote', 'Ruote a terra'], ['fineCorsa', 'Porta che si chiude'], ['schianto', 'Schianto']]],
 ];
 const VERSI: readonly [Suono, string][] = [['gabbiano', 'Gabbiano'], ['campana', 'Campana'], ['tuono', 'Tuono'], ['sirena', 'Sirena di nave']];

@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { cameraPosition, dot, exp, float, floor, fog, fract, Fn, If, length, max, mix, normalize, pmremTexture, positionWorld, pow, smoothstep, sqrt, uniform, vec2, vec3 } from 'three/tsl';
 import { CONFIG } from '../config';
+import type { Turni } from '../fx/turni';
 import type { Coppia, Numero, Terna } from '../fx/tipi';
 import { type AriaCielo, ariaCielo, type Colore, G, mediaCielo } from './aria-cielo';
 import { luce } from './luce';
@@ -175,12 +176,12 @@ nubi.guarda(d as unknown as Terna, cameraPosition as unknown as Terna, dot(d, lu
   }
 
   /** A ogni fotogramma: le nuvole scorrono e la luce segue l'orologio. I riflessi, più cari, si rifanno solo quando la luce è cambiata. */
-  aggiorna(ora: number, meteo: Meteo, vento: THREE.Vector3, dt: number): void {
+  aggiorna(ora: number, meteo: Meteo, vento: THREE.Vector3, dt: number, turni: Turni): void {
     this.nubi.passo(vento, dt);
     this.luci(ora, meteo);
     this.attesa += dt;
     const chiave = this.chiave(ora, meteo.adesso);
-    if (chiave === this.fatti || this.attesa < CONFIG.cielo.ogniRiflessi) return;
+    if (chiave === this.fatti || this.attesa < CONFIG.cielo.ogniRiflessi || !turni.raro()) return;
     this.rifletti();
     this.fatti = chiave;
     this.attesa = 0;

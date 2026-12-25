@@ -277,7 +277,9 @@ export function montaPilota() {
     const mondo = s.visitatore.mondo;
     // così vicino c'è solo il proprio elicottero, che non è un ostacolo
     for (let t = 1; t <= 14; t += t < 6 ? 1 : 2) if (l.suolo * t > 16) sale = Math.max(sale, mondo.solido(q.x + l.velocita.x * t, l.quota + 90, q.z + l.velocita.z * t).quota - (l.quota - l.altezza) - t * 1.5);
-    const vaiAQuota = (h) => (v.su = lim((h + (l.suolo > 8 ? sale : 0) - l.altezza) * 0.45, -4, 7));
+    // da quasi fermi la montagna conta solo se sta proprio lì davanti: chi si è fermato per quello deve salire, o resta lì per sempre
+    const davanti = l.suolo > 8 || (stato.umano && sale > 25) ? sale : 0;
+    const vaiAQuota = (h) => (v.su = lim((h + davanti - l.altezza) * 0.45, -4, 7));
     const tocca = (cosa, ...a) => {
       if (stato.attesa > 0 || tenuto) return;
       const h = stato.umano;

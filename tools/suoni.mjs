@@ -87,6 +87,7 @@ async function volo(id) {
     });
     await b.vai(`heli=${id}`);
     await p.evaluate(() => window.__sim.imposta({ risoluzione: 0.5 }));
+    await p.getByRole('button', { name: 'Volo libero', exact: true }).tap();
     await p.getByRole('button', { name: /^Vola col/ }).first().tap();
     await p.waitForFunction(() => window.__sim.stato().volo && !document.body.classList.contains('in-partenza') && window.__sim.audio().pronto, null, { timeout: 60_000 });
     await p.evaluate(() => { window.__mandati.length = 0; window.__quadro = 0; });

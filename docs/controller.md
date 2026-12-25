@@ -129,7 +129,7 @@ Fatto il 24 dicembre 2026, tra la Fase 4 e la Fase 5.
 3. Il suo comando con le dita in `TOCCO`. Se è un pulsante deve avere `data-azione` con il nome dell'azione.
 4. Cosa fa, in `src/ui/azioniVolo.ts`; se a volte non si può, anche il perché.
 5. Nei suggerimenti non si scrive mai "tocca" e basta: si usa `{azione|con le dita|col controller}` (vedi `componi`).
-6. Una schermata nuova è navigabile da sola. Le servono solo `data-indietro` sul pulsante che B deve premere e, se vuole, `data-primo` e `data-schede`.
+6. Una schermata nuova è navigabile da sola. Le servono solo `data-indietro` sul pulsante che B deve premere e, se vuole, `data-primo` e `data-schede`. `data-primo="sempre"` vince anche sull'ultima voce scelta: serve quando la voce giusta cambia, come la prossima missione da fare.
 
 `npm test` fallisce se manca un comando; `node tools/controller.mjs` gioca davvero con un controller finto.
 
@@ -160,6 +160,16 @@ Segnalato dall'utente il 24 dicembre 2026, prima con RT e LT, poi (con uno scree
 - **Se il controller risultasse muto**: dalla pagina non c'è rimedio noto. Resta la schermata Home, dove non ci sono i pulsanti di Safari a prendersi il focus. Da provare.
 - **Per capire una pausa inattesa**: in fondo alla schermata di pausa c'è "Fermato da: …" con i tasti premuti e se il gioco è aperto dal browser o dalla Home. La pagina di prova dice quante volte il controller è stato tolto e se dopo "si sente ancora".
 - **Prove**: `node tools/controller.mjs cartella focus` (il controller parla) e `muto` (tace).
+
+## Menu, missioni e addestramento (Fase 7B)
+
+Nessun tasto nuovo: valgono quelli dei menu.
+
+- **Menu**: croce o levetta sinistra, A sceglie, B torna indietro, LB e RB cambiano l'elicottero in vetrina, la levetta destra gli gira attorno.
+- **Volo libero**: si parte già su "Vola". LB e RB cambiano elicottero, la croce raggiunge partenza, ora, meteo e mare.
+- **Missioni e Addestramento**: è già scelta la prossima da fare. A comincia, A salta l'introduzione.
+- **In missione** si vola con i tasti di sempre. I suggerimenti mostrano il tasto giusto dello schema in uso, anche se è stato cambiato (`{azione|con le dita|col controller con @azione}` in `src/missioni/dati.ts` e `motore.ts`). La mappa segna l'obiettivo.
+- **Menu (☰)**: pausa con "Dal punto di controllo", "Riprova da capo" ed "Esci". Alla fine A porta alla missione seguente, B al menu.
 
 ## Cosa si può sapere solo sull'iPad vero
 

@@ -57,7 +57,7 @@ export function creaMenu(gioco: Gioco, volo: InterfacciaVolo, ingressi: Ingressi
   const voci = [
     libero,
     voce('Missioni', () => mostraElenco('missioni', volo), () => `${fatte.stelle()} di ${MISSIONI.length * 3} ★`),
-    voce('Addestramento', () => mostraElenco('lezioni', volo), () => (fatte.lezioni() ? `${fatte.lezioni()} di ${LEZIONI.length} ✓` : 'comincia da qui')),
+    voce('Addestramento', () => mostraElenco('lezioni', volo), () => (fatte.lezioni() ? `${fatte.lezioni()} di ${LEZIONI.length} ✓` : 'inizia da qui')),
     voce('Impostazioni', () => mostraImpostazioni(gioco, volo, ingressi, () => {})),
     voce('Comandi', () => mostraComandi(ingressi)),
     voce('Altro', () => apri(true)),
@@ -125,7 +125,7 @@ export function creaMenu(gioco: Gioco, volo: InterfacciaVolo, ingressi: Ingressi
   // tornando da una missione si ritrova l'elenco, con le stelle appena prese
   volo.allUscita = (m) => {
     aggiorna();
-    if (m) mostraElenco(m.lezione ? 'lezioni' : 'missioni', volo);
+    if (m) mostraElenco(m.lezione ? 'lezioni' : 'missioni', volo, m);
   };
   aggiorna();
 }

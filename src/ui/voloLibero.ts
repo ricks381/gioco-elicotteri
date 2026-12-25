@@ -24,13 +24,14 @@ export function mostraVoloLibero(gioco: Gioco, volo: InterfacciaVolo, ricentra: 
   const quale = () => (gioco.vista === 'ch47' ? 'ch47' : 'seahawk');
   const chiudi = () => {
     pagina.remove();
+    gioco.sceglieTempo = false;
     ricentra();
   };
   const vola = tasto('', 'primario vola', () => {
     chiudi();
     void volo.vola(quale(), undefined, partenza);
   });
-  vola.dataset.primo = '';
+  vola.dataset.primo = 'sempre';
   const scrivi = () => (vola.textContent = `Vola col ${ELICOTTERI[quale()].nome}`);
   const via = tasto('Indietro', '', chiudi);
   via.dataset.indietro = '';
@@ -50,5 +51,7 @@ export function mostraVoloLibero(gioco: Gioco, volo: InterfacciaVolo, ricentra: 
   scrivi();
   const pagina = el('section', 'pagina libero', el('div', 'colonne', el('div', '', elicottero, da, el('div', 'bottoni', vola, via)), el('div', '', ore, momenti, sceltaMeteo(gioco), mare)));
   document.body.append(pagina);
+  // il cielo cambia in fretta, mentre si sceglie
+  gioco.sceglieTempo = true;
   ricentra();
 }

@@ -1,5 +1,5 @@
 // Gioca con un controller finto (al posto di navigator.getGamepads) e controlla che tutto si possa fare senza toccare lo schermo.
-// Uso: npm run build && node tools/controller.mjs [cartella] [classico | simulatore | menu | mezzi | pannelli | focus | muto | tempo | suoni | prova]
+// Uso: npm run build && node tools/controller.mjs [cartella] [classico | simulatore | menu | mezzi | pannelli | focus | muto | tempo | suoni | missioni | prova]
 // Senza nome le parti vanno a due a due: circa un minuto e mezzo. `prova` dura 60 secondi veri.
 import { mkdirSync } from 'node:fs';
 import { AZIONI, ID_AZIONI, TOCCO } from '../src/input/azioni.ts';
@@ -17,6 +17,8 @@ async function banco(titolo, { visibile = true, schermo } = {}) {
   await p.addInitScript((si) => {
     window.__pad = { tasti: Array(17).fill(0), assi: [0, 0, 0, 0], collegato: si, id: 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)', mapping: 'standard' };
     // come quello vero: ogni lettura dà un oggetto nuovo, e scollegato lascia un posto vuoto
+    // il nome di una voce, senza le note che ha accanto ("0 di 9 ★")
+    window.__testo = (e) => e.getAttribute('aria-label') ?? (e.matches('.voce') ? e.firstChild.textContent : e.matches('.missione') ? e.querySelector('b').textContent : e.textContent);
     Navigator.prototype.getGamepads = () => {
       const x = window.__pad;
       return [x.collegato ? { index: 0, id: x.id, mapping: x.mapping, connected: true, axes: [...x.assi], buttons: x.tasti.map((v) => ({ pressed: v > 0.1, touched: v > 0, value: v })) } : null, null, null, null];
@@ -53,11 +55,11 @@ async function banco(titolo, { visibile = true, schermo } = {}) {
     },
     dito: (tipo, punti) => cdp.send('Input.dispatchTouchEvent', { type: tipo, touchPoints: punti.map(([x, y], id) => ({ x, y, id })) }),
     tocca: (nome) => p.getByRole('button', { name: nome, exact: true }).first().tap(),
-    scelto: () => p.evaluate(() => { const e = document.querySelector('.scelto'); return e ? (e.getAttribute('aria-label') ?? e.textContent) : null; }),
+    scelto: () => p.evaluate(() => { const e = document.querySelector('.scelto'); return e && window.__testo(e); }),
     /** Sposta la selezione fino alla voce voluta, come farebbe una persona: solo con la croce. */
     vaiA: async (nome) => {
       const dove = () => p.evaluate((n) => {
-        const testo = (e) => e.getAttribute('aria-label') ?? e.textContent;
+        const testo = window.__testo;
         const vive = [...document.querySelectorAll('button, input[type=range], a[href], .maniglia')].filter((e) => e.getClientRects().length);
         const s = document.querySelector('.scelto');
         const m = vive.filter((e) => testo(e) === n).at(-1);
@@ -83,6 +85,8 @@ async function banco(titolo, { visibile = true, schermo } = {}) {
       throw new Error(`${titolo}: con la croce non si arriva a "${nome}" (fermo su "${await banco.scelto()}")`);
     },
     scegli: async (nome) => { await banco.vaiA(nome); await banco.premi('A', 0.05); },
+    /** Dal menu al volo libero con l'elicottero scelto. */
+    vola: async (nome) => { await banco.scegli('Volo libero'); await vivi(0.05); await banco.scegli(nome); await banco.scegli(`Vola col ${nome}`); },
     volo: () => p.evaluate(() => {
       const g = window.__sim.gioco;
       const s = g.sessione;
@@ -140,9 +144,9 @@ async function provaClassico() {
     await k.b.vai('');
     await vivi(0.1);
     await premi('X');
-    verifica('in vetrina il controller sceglie subito "Vola"', /^Vola/.test(await k.scelto()), await k.scelto());
+    verifica('in vetrina il controller sceglie subito "Volo libero"', (await k.scelto()) === 'Volo libero', await k.scelto());
     await foto('vetrina');
-    await k.scegli('Vola col Seahawk');
+    await k.vola('Seahawk');
     await p.waitForFunction(() => window.__sim.gioco.sessione && !document.body.classList.contains('in-partenza'), null, { timeout: 60_000 });
     await p.evaluate(() => window.__sim.imposta({ risoluzione: 0.6 }));
     await vivi(0.3);
@@ -439,7 +443,7 @@ async function provaClassico() {
     verifica('Menu: pausa', (await volo()).pausa && (await k.scelto()) === 'Riprendi', await k.scelto());
     await foto('pausa');
     await k.scegli('Torna al menu');
-    verifica('dalla pausa si torna al menu', (await volo()) === null && (await p.getByRole('button', { name: 'Vola col Chinook' }).isVisible()));
+    verifica('dalla pausa si torna al menu', (await volo()) === null && (await p.getByRole('button', { name: 'Volo libero' }).isVisible()));
     k.finito();
   } finally {
     await k.b.chiudi();
@@ -972,6 +976,7 @@ async function provaPannelli() {
   };
   try {
     await k.b.vai('');
+    await tocca('Volo libero');
     await tocca('Vola col Seahawk');
     await p.waitForFunction(() => window.__sim.gioco.sessione && !document.body.classList.contains('in-partenza'), null, { timeout: 60_000 });
     await p.evaluate(async () => { window.__sim.imposta({ risoluzione: 0.5 }); await window.__sim.gioco.arruolata; });
@@ -1025,6 +1030,7 @@ async function provaPannelli() {
     await tocca('Chiudi');
     await tocca('Torna al menu');
     await vivi(0.05);
+    await tocca('Volo libero');
     await tocca('Chinook');
     await tocca('Vola col Chinook');
     await p.waitForFunction(() => window.__sim.gioco.sessione?.attivo === 'ch47' && !document.body.classList.contains('in-partenza'), null, { timeout: 60_000 });
@@ -1300,6 +1306,80 @@ async function provaSuoni() {
   }
 }
 
+/** Elenchi, introduzione, pausa, voto e lezione seguente, senza mai toccare lo schermo. */
+async function provaMissioni() {
+  const k = await banco('missioni');
+  const { p, verifica, vivi, premi, giu, su, scegli, vaiA, foto } = k;
+  const aperta = (s) => p.locator(s).isVisible();
+  const stato = () => p.evaluate(() => { const i = window.__sim.gioco.incarico; return i && { id: i.missione.id, indice: i.partita.indice, tempo: i.partita.misure.tempo }; });
+  const arrivata = async (id) => {
+    await p.waitForFunction((n) => window.__sim.gioco.incarico?.missione.id === n && !document.body.classList.contains('in-partenza'), id, { timeout: 60_000 });
+    await p.waitForSelector('.presenta');
+    await vivi(0.1);
+  };
+  try {
+    await k.b.vai('');
+    await p.evaluate(() => window.__sim.imposta({ risoluzione: 0.5 }));
+    await premi('X');
+    await scegli('Missioni');
+    await vivi(0.05);
+    verifica('Missioni: è già scelta la prossima da fare', (await k.scelto()) === 'Primo volo', await k.scelto());
+    for (const n of ['Uomo in mare', 'Posta per il faro']) await vaiA(n);
+    await foto('missioni');
+    await premi('B');
+    await vivi(0.05);
+    verifica('B torna alla voce di prima', !(await aperta('.elenco')) && (await k.scelto()) === 'Missioni', await k.scelto());
+    await scegli('Addestramento');
+    await vivi(0.05);
+    await scegli('Decollo');
+    await arrivata('decollo');
+    verifica('introduzione: "Comincia" già scelto', (await k.scelto()) === 'Comincia', await k.scelto());
+    await foto('introduzione');
+    await premi('A');
+    await vivi(0.5);
+    const obiettivo = () => p.evaluate(() => { const c = document.querySelector('.compito'); return { testo: c.innerText, tasti: c.querySelectorAll('svg').length }; });
+    let o = await obiettivo();
+    verifica('A la salta, e l’aiuto mostra il tasto del controller', !(await aperta('.presenta')) && /tieni premuto/i.test(o.testo) && o.tasti > 0 && /RT/.test(o.testo), JSON.stringify(o));
+    await foto('obiettivo');
+    await giu('RT');
+    const salito = await finche({ volo: stato, vivi }, (s) => s.indice > 0, 12);
+    await su('RT');
+    verifica('tenendo RT il passo è fatto', salito, JSON.stringify(await stato()));
+    await vivi(1);
+    await premi('Menu');
+    verifica('Menu: pausa della missione', (await k.scelto()) === 'Riprendi' && (await aperta('.pausa')), await k.scelto());
+    await scegli('Riprova da capo');
+    await vivi(0.3);
+    verifica('Riprova da capo, subito', (await stato()).indice === 0 && !(await aperta('.presenta')), JSON.stringify(await stato()));
+    // fino al voto: ultimo passo, e si posa
+    await p.evaluate(() => { const { partita } = window.__sim.gioco.incarico; partita.indice = partita.missione.passi.length - 1; });
+    await giu('RT');
+    await vivi(2);
+    await su('RT');
+    await giu('LT', 0.5);
+    for (let i = 0; i < 20 && !(await aperta('.carta.esito')); i++) await vivi(1);
+    await su('LT');
+    await vivi(0.1);
+    verifica('lezione finita: la prossima è già scelta', /^Avanti: Traslazione/.test(await k.scelto()), await k.scelto());
+    await foto('lezione_finita');
+    await premi('A');
+    await arrivata('traslazione');
+    verifica('A porta alla lezione seguente', (await stato()).id === 'traslazione');
+    await premi('A');
+    await vivi(0.3);
+    await premi('Menu');
+    await scegli('Esci dalla lezione');
+    await vivi(0.1);
+    verifica('uscendo c’è l’elenco delle lezioni', (await aperta('.elenco')) && /Fatta/.test(await p.locator('.elenco').innerText()) && (await k.scelto()) === 'Traslazione', await k.scelto());
+    await premi('B');
+    await vivi(0.05);
+    verifica('e B porta al menu', !(await aperta('.elenco')) && (await aperta('.principali')));
+    k.finito();
+  } finally {
+    await k.b.chiudi();
+  }
+}
+
 /** Cambia ora e meteo. */
 async function provaTempo() {
   const k = await banco('tempo');
@@ -1309,14 +1389,25 @@ async function provaTempo() {
     await k.b.vai('');
     await p.evaluate(() => window.__sim.imposta({ risoluzione: 0.4 }));
     await premi('Giu');
-    await scegli('Ora e meteo');
+    await scegli('Volo libero');
     await scegli('Alba');
     await scegli('Nuvoloso');
     let c = await cielo();
     verifica('menu: ora e meteo con la croce e A', c.ora === 7.25 && c.meteo === 'nuvoloso', JSON.stringify(c));
     await foto('tempo_menu');
+    await scegli('Agitato');
     await premi('B');
-    verifica('menu: B chiude', !(await p.$('.pagina.tempo')));
+    verifica('menu: B chiude', !(await p.$('.pagina.libero')));
+    await scegli('Volo libero');
+    await vivi(0.05);
+    verifica('Volo libero: si parte da "Vola"', /^Vola col/.test(await k.scelto()), await k.scelto());
+    await premi('RB');
+    await vivi(0.05);
+    verifica('Volo libero: LB e RB cambiano elicottero', (await p.locator('.libero .vola').innerText()) === 'Vola col Chinook', await p.locator('.libero .vola').innerText());
+    const nomi = await p.$$eval('.libero .tasto', (x) => x.map((e) => e.textContent));
+    let guai = '';
+    for (const n of nomi) await vaiA(n).catch((e) => (guai += e.message));
+    verifica(`Volo libero: con la croce si arriva a tutte le ${nomi.length} voci`, !guai, guai);
     await scegli('Vola col Chinook');
     await p.waitForFunction(() => window.__sim.stato().volo, null, { timeout: 60_000 });
     await vivi(7, 30);
@@ -1341,7 +1432,7 @@ async function provaTempo() {
   }
 }
 
-const prove = { classico: provaClassico, mezzi: provaMezzi, menu: provaMenu, focus: provaFocus, muto: provaMuto, simulatore: provaSimulatore, pannelli: provaPannelli, suoni: provaSuoni, tempo: provaTempo, prova: provaProva };
+const prove = { classico: provaClassico, missioni: provaMissioni, mezzi: provaMezzi, menu: provaMenu, focus: provaFocus, muto: provaMuto, simulatore: provaSimulatore, pannelli: provaPannelli, suoni: provaSuoni, tempo: provaTempo, prova: provaProva };
 const ignote = solo.filter((n) => !prove[n]);
 if (ignote.length) throw new Error(`parti sconosciute: ${ignote.join(', ')}`);
 // due browser alla volta: di più si rallentano a vicenda

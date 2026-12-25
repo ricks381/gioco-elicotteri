@@ -17,6 +17,7 @@ import { paese } from './paese';
 import { porto } from './porto';
 import type { Rilievo } from './rilievo';
 import { Rocce } from './rocce';
+import { Persone } from './persone';
 import { Segnalatore } from './segnalatore';
 import { strade, Torrente } from './strade';
 import type { Superfici } from './superfici';
@@ -65,6 +66,7 @@ export class Costruzioni {
   private readonly traffico: Traffico;
   private readonly gabbiani: Gabbiani;
   readonly segnalatore: Segnalatore;
+  readonly persone: Persone;
   private readonly aria: Aria;
 
   constructor(superfici: Superfici, terreno: Superfici, campo: Campo, rilievo: Rilievo) {
@@ -110,8 +112,9 @@ export class Costruzioni {
     this.traffico = new Traffico(this.muratura, rilievo);
     this.gabbiani = new Gabbiani(rilievo);
     this.segnalatore = new Segnalatore(this.muratura, rilievo);
+    this.persone = new Persone(this.muratura);
     this.aria = new Aria(this.camini, this.aste, this.muratura.grana, this.muratura.notte);
-    this.gruppo.add(this.barche.gruppo, this.traffico.mobili.mesh, this.gabbiani.mesh, this.segnalatore.mobili.mesh, this.aria.gruppo);
+    this.gruppo.add(this.barche.gruppo, this.traffico.mobili.mesh, this.gabbiani.mesh, this.segnalatore.mobili.mesh, this.persone.mobili.mesh, this.aria.gruppo);
     this.ostacoli.forEach((o) => this.pavimenti.ostacolo(o));
     this.luci = new Luci(luci, this.muratura.notte);
     this.gruppo.add(this.luci.mesh);
@@ -144,6 +147,7 @@ export class Costruzioni {
     this.gabbiani.aggiorna(camera, dt, chi);
     const { x, z } = this.segnalatore.posto;
     this.segnalatore.aggiorna(camera, dt, chi && { ...chi, vento: chi.soffio(x, z) });
+    this.persone.aggiorna(camera, dt, chi);
     this.aria.aggiorna(vento, tempo);
   }
 }

@@ -3,14 +3,15 @@ import type { Sessione } from '../src/core/sessione';
 import { Allarmi, cercaAllarme } from '../src/ui/allarmi';
 
 /** Un volo con solo ciò che gli allarmi leggono: 60 m sopra una pianura, tutto a posto. */
-function volo(cambi: { posato?: boolean; altezza?: number; appoggio?: number; giri?: number; motore?: string; vy?: number; distrutto?: boolean } = {}) {
-  const { posato = false, altezza = 60, appoggio = 0, giri = 1, motore = 'acceso', vy = 0, distrutto = false } = cambi;
+function volo(cambi: { posato?: boolean; altezza?: number; appoggio?: number; giri?: number; motore?: string; vy?: number; distrutto?: boolean; plana?: boolean } = {}) {
+  const { posato = false, altezza = 60, appoggio = 0, giri = 1, motore = 'acceso', vy = 0, distrutto = false, plana = false } = cambi;
   const v = {
     controllo: { posato },
     letture: { altezza, appoggio, vortice: 0, quota: altezza, velocita: { x: 0, y: vy, z: 0 }, potenza: 0.6 },
     motore: { stato: motore },
     giri,
     distrutto,
+    plana,
     adesso: { posizione: { x: 0, y: altezza, z: 0 } },
     consumaCarburante: false,
   };
@@ -31,6 +32,10 @@ describe('avvisi di pericolo', () => {
 
   it('a motori spenti in aria avvisa anche quando l’assistenza ha mollato i comandi', () => {
     expect(cercaAllarme(volo({ posato: true, motore: 'spegnimento', giri: 0.86 }))?.testo).toMatch(/Motori spenti/);
+  });
+
+  it('se plana da solo non chiede di abbassare la leva', () => {
+    expect(cercaAllarme(volo({ motore: 'spegnimento', plana: true }))?.testo).toMatch(/plana da solo/);
   });
 
   it('i giri che calano per mezzo secondo al decollo non sono un pericolo, se durano sì', () => {

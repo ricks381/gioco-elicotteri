@@ -42,15 +42,30 @@ export function risultati(): Archivio {
   return memoria;
 }
 
+function scrivi(tutti: Archivio): void {
+  try {
+    localStorage.setItem(CHIAVE, JSON.stringify(tutti));
+    // si chiede a Safari di non buttare via i dati quando fa pulizia: può dire di no
+    void globalThis.navigator?.storage?.persist?.().catch(() => false);
+  } catch {
+    // memoria piena o navigazione privata
+  }
+}
+
+/** Aggiunge i risultati di un salvataggio: di ogni missione restano le stelle e il tempo migliori. */
+export function unisci(altri: Archivio): void {
+  const tutti = risultati();
+  for (const [id, r] of Object.entries(altri)) tutti[id] = migliore(tutti[id], r);
+  scrivi(tutti);
+}
+
+const migliore = (era: Risultato | undefined, r: Risultato): Risultato => ({ stelle: Math.max(r.stelle, era?.stelle ?? 1) as Stelle, tempo: Math.min(r.tempo, era?.tempo ?? Infinity) });
+
 /** Tiene il meglio: stelle e tempo contano ognuno per sé. Dice se è un primato. */
 export function segna(id: string, stelle: Stelle, tempo: number): { stelle: boolean; tempo: boolean } {
   const tutti = risultati();
   const era = tutti[id];
-  tutti[id] = { stelle: Math.max(stelle, era?.stelle ?? 1) as Stelle, tempo: Math.min(tempo, era?.tempo ?? Infinity) };
-  try {
-    localStorage.setItem(CHIAVE, JSON.stringify(tutti));
-  } catch {
-    // memoria piena o navigazione privata
-  }
+  tutti[id] = migliore(era, { stelle, tempo });
+  scrivi(tutti);
   return { stelle: !!era && stelle > era.stelle, tempo: !!era && tempo < era.tempo };
 }

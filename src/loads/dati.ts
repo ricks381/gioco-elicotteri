@@ -54,4 +54,9 @@ export const CARICHI = {
 } as const satisfies Record<string, DatiCarico>;
 
 export type IdCarico = keyof typeof CARICHI;
+/** Come lo si chiama nei suggerimenti delle missioni, con il suo articolo. */
+export const DETTI: Record<IdCarico, string> = {
+  barile: 'il barile', cassa: 'la cassa', aereo: 'l’aereo', rete: 'la rete', auto: 'l’auto', tronchi: 'i tronchi', gommone: 'il gommone', container: 'il container',
+  fuoristrada: 'il fuoristrada', masso: 'il masso', furgone: 'il furgone', camion: 'il camion', containerPieno: 'il container', autobus: 'l’autobus', caccia: 'il caccia',
+};
 export const ID_CARICHI = Object.keys(CARICHI) as IdCarico[];

@@ -156,7 +156,7 @@ export class ComandiGancio {
       const sale = !o.staSalendo;
       o.portaABordo(sale);
       suona('tocco');
-      this.avvisa(sale ? { testo: 'Il cavo si recupera da solo: tieni fermo l’elicottero', tono: 'normale', dura: 5 } : { testo: 'Cavo fermo', tono: 'normale' });
+      this.avvisa(sale ? { testo: 'Il cavo sale da solo: resta fermo', tono: 'normale', dura: 5 } : { testo: 'Cavo fermo', tono: 'normale' });
       return true;
     }
     if (c.carico) {
@@ -177,7 +177,7 @@ export class ComandiGancio {
       else if (!o.aggancia()) this.avvisa({ testo: 'La corda non arriva: scendi un po’', tono: 'attenzione' });
     } else {
       suona('tocco');
-      this.avvisa({ testo: o.alVerricello ? `Nessuno a portata: porta il gancio entro ${numero(CONFIG.corda.portata, 1)} m dalla persona` : o.fissoVicino ? 'Questo è fisso a terra: non si può sollevare' : `Niente a portata: porta il gancio entro ${numero(CONFIG.corda.portata, 1)} m da un oggetto`, tono: 'attenzione', dura: 3.5 });
+      this.avvisa({ testo: o.alVerricello ? 'Troppo lontano: porta il gancio alla persona' : o.fissoVicino ? 'Questo è fisso a terra: non si può sollevare' : 'Troppo lontano: porta il gancio sull’oggetto', tono: 'attenzione', dura: 3.5 });
     }
     return true;
   }

@@ -19,6 +19,7 @@ import { mostraAlbum } from './album';
 import { Allarmi } from './allarmi';
 import { AzioniVolo } from './azioniVolo';
 import { mostraComandi } from './comandi';
+import { Consigli } from './consigli';
 import { el, tasto } from './dom';
 import { mostraFoto, type SchermoFoto } from './foto';
 import { avviso } from './avviso';
@@ -31,6 +32,7 @@ import { mostraMappa, type SchermoMappa } from './mappa';
 import { accendiStelle, cartaEsito, cartaIntro, Compito, numeroDi } from './missione';
 import { mostraOraMeteo, type SchermoTempo } from './oraMeteo';
 import { Radio } from './radio';
+import { Turno } from './turno';
 import { Ruota } from './ruota';
 import { Scritta } from './scritte';
 import { Segnali } from './segnali';
@@ -63,23 +65,6 @@ function tastoVolo(contenuto: string | Node, nome: string, classe: string, tocco
   return b;
 }
 
-/** Suggerimenti del primo volo: ognuno sparisce appena fatto. */
-interface Consiglio {
-  testo: (realistica: boolean) => string;
-  fatto: (s: Sessione) => boolean;
-  /** Se manca, il consiglio si mostra subito. */
-  quando?: (s: Sessione) => boolean;
-}
-const vicinoAgliOggetti = (s: Sessione) => s.operazioni.oggetti.some((o) => Math.hypot(o.carico.adesso.posizione.x - s.volo.adesso.posizione.x, o.carico.adesso.posizione.z - s.volo.adesso.posizione.z) < 30);
-const CONSIGLI: readonly Consiglio[] = [
-  { testo: (r) => (r ? '{sali|Alza piano la leva sinistra: è|Tieni @ per alzare} il collettivo' : '{sali|Spingi in su la leva sinistra|Tieni premuto @} per decollare'), fatto: (s) => s.volo.letture.altezza > 4 },
-  { testo: () => '{inclina|Con la leva destra inclini l’elicottero: spingila avanti per partire|Con @ inclini l’elicottero: spingi avanti per partire}', fatto: (s) => s.volo.letture.suolo > 9 },
-  { testo: () => '{hovering|Tocca Hovering} per fermarti sul posto', fatto: (s) => s.volo.comandi.hovering },
-  { testo: () => 'Per sollevare un oggetto {gancio|tocca Cala gancio|cala il gancio con @}', fatto: (s) => !s.operazioni.corda.riposto, quando: (s) => s.volo.letture.suolo < 5 && s.volo.letture.altezza > 6 && vicinoAgliOggetti(s) },
-  { testo: () => 'Porta il gancio sopra l’oggetto: quando si illumina, {gancio|tocca Aggancia}', fatto: (s) => s.operazioni.corda.carico !== null, quando: (s) => !s.operazioni.corda.riposto },
-];
-const CHIAVE_CONSIGLI = 'elicotteri.consigli';
-
 /** Azioni del pannello "Motore ed elicottero", nell'ordine: compaiono solo quelle che si possono fare adesso. */
 const PANNELLO: readonly IdAzione[] = ['motore', 'portellone', 'porta', 'faiScendere', 'verricello', 'emergenza', 'pieghe', 'riquadro', 'riordina', 'rifornisci', 'fini', 'cambia', 'oraMeteo', 'riparti'];
 
@@ -96,6 +81,7 @@ export class InterfacciaVolo {
   private readonly ascolto: Ascolto;
   private readonly allarmi = new Allarmi();
   private readonly radio: Radio;
+  private readonly turno = new Turno();
   private readonly corpo: HTMLElement;
   private readonly hovering: HTMLButtonElement;
   private readonly gancio: ComandiGancio;
@@ -117,8 +103,7 @@ export class InterfacciaVolo {
   private foto: SchermoFoto | null = null;
   private mappa: SchermoMappa | null = null;
   private tempo: SchermoTempo | null = null;
-  private restaMessaggio = 0;
-  private consiglio = this.leggiConsiglio();
+  private readonly consigli = new Consigli();
   private primaDellaFoto: Telecamera = 'esterna';
   private statoPannello = '';
   private inFaro = false;
@@ -202,12 +187,12 @@ export class InterfacciaVolo {
   }
 
   /** Comincia una missione o una lezione. */
-  comincia(m: Missione, presenta = true): Promise<void> {
+  comincia(m: Missione, presenta = true, elicottero?: IdElicottero): Promise<void> {
     return this.entra(async () => {
-      const i = await Incarico.comincia(this.gioco, m);
+      const i = await Incarico.comincia(this.gioco, m, elicottero);
       i.alEvento = (e) => this.succede(i, e);
       this.compito.azzera();
-      if (presenta) this.mostraCarta(cartaIntro(m, () => this.chiudiCarta()));
+      if (presenta) this.mostraCarta(cartaIntro(i, () => this.chiudiCarta(), () => this.riparte()));
       else this.chiudiCarta();
     });
   }
@@ -241,7 +226,8 @@ export class InterfacciaVolo {
       this.leve.collega(s.volo, s.telecamere);
       this.pilota.fini = false;
       this.allarmi.azzera();
-      this.radio.zitta();
+      this.turno.azzera();
+      this.radio.daCapo(this.gioco.incarico);
       this.corpo.hidden = false;
       document.body.classList.add('in-volo');
       this.gioco.leggiComandi = (dt) => this.leggi(dt);
@@ -273,7 +259,7 @@ export class InterfacciaVolo {
     this.gioco.atterra();
     this.corpo.hidden = true;
     document.body.classList.remove('in-volo');
-    this.restaMessaggio = 0;
+    this.turno.azzera();
     this.radio.zitta();
     this.veglia.lascia();
     this.allUscita?.(missione);
@@ -289,6 +275,7 @@ export class InterfacciaVolo {
       this.segnali.bagliore('bene');
       if (!i.partita.finita) suona('acceso');
     } else if (e.tipo === 'finita') suona('compiuta');
+    else if (e.tipo === 'radio') this.radio.dici(e);
     else if (e.tipo === 'perso') {
       this.avvisa({ testo: `${e.perche}: si riprova`, tono: 'grave', dura: 4 });
       suona('grave');
@@ -321,7 +308,8 @@ export class InterfacciaVolo {
     if (!incarico || !s) return;
     incarico.daCapo();
     this.riparte();
-    this.restaMessaggio = 0;
+    this.turno.azzera();
+    this.radio.daCapo(incarico);
     this.chiudiCarta();
     this.togliPausa();
     suona('tocco');
@@ -504,19 +492,31 @@ export class InterfacciaVolo {
     if (this.tastoLuci.dataset.acceso !== luce) this.tastoLuci.dataset.acceso = luce;
     this.tastoLuci.hidden = !s.elicottero.haLuci;
     if (!this.gioco.congelato) {
-      this.restaMessaggio -= dt;
-      if (this.restaMessaggio <= 0) this.suggerisci(s);
+      if (this.turno.libero) this.suggerisci(s);
       this.segnalaPericoli(dt, s);
-      this.radio.passo(dt, this.gioco, s, !this.allarme.adesso && this.messaggio.corpo.dataset.tono !== 'grave');
+      this.unaAllaVolta(dt, s);
     }
     if (this.menu?.dataset.tipo === 'pannello' && this.statoPannello !== this.descriviPannello(s)) this.apri('pannello', true);
+  }
+
+  /** Pericolo, messaggio, radio o consiglio: a schermo ce n'è uno solo, e sotto l'obiettivo prende il posto dell'aiuto. */
+  private unaAllaVolta(dt: number, s: Sessione): void {
+    const { adesso } = this.allarmi;
+    const allarme = adesso ? (adesso.tono === 'grave' ? 'grave' : 'altro') : null;
+    this.radio.passo(dt, this.gioco, s, this.turno.puoParlare(allarme));
+    const parla = this.radio.parlante && this.gioco.impostazioni.hud !== 'spento';
+    const voce = this.turno.passo(dt, allarme, parla, this.turno.libero && !!this.messaggio.adesso);
+    this.allarme.corpo.hidden = voce !== 'allarme';
+    this.messaggio.corpo.hidden = voce !== 'messaggio' && voce !== 'consiglio';
+    this.radio.corpo.hidden = voce !== 'radio';
+    this.compito.corpo.classList.toggle('coperto', voce !== null);
   }
 
   private avvisa({ testo, tono, dura = 2.8, guida }: Avviso): void {
     if (guida && this.gioco.incarico) return;
     this.messaggio.scrivi(testo);
     this.messaggio.corpo.dataset.tono = tono;
-    this.restaMessaggio = dura;
+    this.turno.messaggio(dura);
   }
 
   /** Pericoli che restano a schermo, e si sentono, finché durano. */
@@ -532,31 +532,11 @@ export class InterfacciaVolo {
     s.telecamere.scuoti(CONFIG.controller.scosse.sovraccarico);
   }
 
-  private leggiConsiglio(): number {
-    try {
-      return Number(localStorage.getItem(CHIAVE_CONSIGLI)) || 0;
-    } catch {
-      return 0;
-    }
-  }
-
   private suggerisci(s: Sessione): void {
-    const c = this.gioco.incarico ? undefined : CONSIGLI[this.consiglio];
-    let testo = '';
-    if (c && !s.volo.distrutto && s.volo.motore.stato === 'acceso' && (c.quando?.(s) ?? true) && !s.operazioni.alVerricello) {
-      if (c.fatto(s)) {
-        this.consiglio++;
-        try {
-          localStorage.setItem(CHIAVE_CONSIGLI, String(this.consiglio));
-        } catch {
-          // senza memoria i consigli ricompaiono alla prossima partita
-        }
-      } else testo = c.testo(s.volo.controllo.modalita === 'realistica');
-    }
-    if (this.messaggio.adesso !== testo) {
-      this.messaggio.scrivi(testo);
-      this.messaggio.corpo.dataset.tono = 'normale';
-    }
+    const testo = this.gioco.incarico ? '' : this.consigli.adesso(s);
+    if (this.messaggio.adesso === testo) return;
+    this.messaggio.scrivi(testo);
+    this.messaggio.corpo.dataset.tono = 'normale';
   }
 
   // --- pannelli a schermo

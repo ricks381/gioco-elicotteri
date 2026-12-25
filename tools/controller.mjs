@@ -648,10 +648,10 @@ async function provaMenu() {
     await vivi(1.2);
     await su('Su');
     verifica('tenendo premuto la selezione scorre da sola', !(await evidente()) && (await k.scelto()) !== 'Sensibilità', `${await evidente()} ${await k.scelto()}`);
-    // nessuna voce irraggiungibile, in tutte e tre le schede
-    for (const scheda of ['Gioco', 'Suoni', 'Controller']) {
+    // nessuna voce irraggiungibile, in tutte le schede
+    for (const scheda of ['Gioco', 'Suoni', 'Controller', 'Salvataggio']) {
       if (scheda !== 'Gioco') await premi('RB');
-      const nomi = await p.$$eval('.corpo-scheda :is(button, input)', (x) => x.map((e) => e.getAttribute('aria-label') ?? e.textContent));
+      const nomi = await p.$$eval('.corpo-scheda :is(button, input)', (x) => x.filter((e) => e.checkVisibility()).map((e) => e.getAttribute('aria-label') ?? e.textContent));
       let guai = '';
       for (const n of [...new Set(nomi)]) {
         await k.vaiA(n).catch((e) => (guai += e.message));
@@ -659,6 +659,15 @@ async function provaMenu() {
       }
       verifica(`Impostazioni, ${scheda}: con la croce si arriva a tutte le ${nomi.length} voci, sempre in vista`, !guai, guai);
     }
+    // senza un dito il file si scarica, e Safari non apre la scelta dei file: va detto
+    const [copia] = await Promise.all([p.waitForEvent('download', { timeout: 10_000 }), k.scegli('Esporta')]);
+    verifica('Esporta funziona anche dal controller', /^elicotteri-.*\.json$/.test(copia.suggestedFilename()), copia.suggestedFilename());
+    // qui Playwright fa credere al browser che ci sia stato un tocco: col controller in Safari non c'è
+    await p.evaluate(() => Object.defineProperty(navigator, 'userActivation', { value: { isActive: false }, configurable: true }));
+    await k.scegli('Importa');
+    verifica('Importa chiede il dito che serve a Safari', /tocca Importa/.test(await p.locator('body').innerText()));
+    await foto('impostazioni_salvataggio');
+    await premi('LB');
     await foto('impostazioni_controller_sotto');
     await k.scegli('Prova del controller');
     await vivi(0.2);
@@ -1374,6 +1383,20 @@ async function provaMissioni() {
     await premi('B');
     await vivi(0.05);
     verifica('e B porta al menu', !(await aperta('.elenco')) && (await aperta('.principali')));
+    // al Rifugio si sceglie con quale elicottero salire
+    await scegli('Missioni');
+    await vivi(0.05);
+    await scegli('Rifugio');
+    await arrivata('rifugio');
+    const chi = () => p.evaluate(() => window.__sim.gioco.sessione.attivo);
+    const primo = await chi();
+    await scegli('Chinook');
+    await vivi(0.2);
+    verifica('Rifugio: con la croce si sceglie il Chinook, e l’introduzione resta', primo === 'seahawk' && (await chi()) === 'ch47' && (await aperta('.presenta')), await chi());
+    await foto('scelta_elicottero');
+    await scegli('Comincia');
+    await vivi(0.5);
+    verifica('e si comincia con quello', (await chi()) === 'ch47' && !(await aperta('.presenta')) && (await stato()).id === 'rifugio');
     k.finito();
   } finally {
     await k.b.chiudi();

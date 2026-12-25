@@ -1,5 +1,5 @@
 // Prova l'interfaccia con tocchi simulati su uno schermo da iPad e salva gli screenshot.
-// Uso: npm run build && node tools/interfaccia.mjs [cartella] [menu | missioni | volo | scelte | impianti | rampa | corda | soccorso | mappa | tempo | suoni | ascolto]
+// Uso: npm run build && node tools/interfaccia.mjs [cartella] [menu | missioni | scritte | salvataggio | volo | scelte | impianti | rampa | corda | soccorso | mappa | tempo | suoni | ascolto]
 import { mkdirSync } from 'node:fs';
 import { apri, IPAD } from './browser.mjs';
 
@@ -138,7 +138,7 @@ async function provaMissioni() {
     await p.evaluate(() => window.__sim.imposta({ risoluzione: 0.6 }));
     await premuto(/^Missioni/);
     let male = await storti('.pagina.elenco button');
-    verifica('elenco delle missioni: righe grandi e dentro lo schermo', !male.length && (await p.locator('.missione').count()) === 3, JSON.stringify(male));
+    verifica('elenco delle missioni: righe grandi e dentro lo schermo', !male.length && (await p.locator('.missione').count()) === 8, JSON.stringify(male));
     await foto('missioni');
     await tocca('Indietro');
     await premuto(/^Addestramento/);
@@ -207,7 +207,131 @@ async function provaMissioni() {
     await tocca('Esci dalla missione');
     verifica('uscendo si ritrova l’elenco, con le stelle', (await p.locator('.missione .piena').count()) > 0);
     await tocca('Indietro');
-    verifica('e nel menu quante sono', /[1-9] di 9/.test(await p.locator('.principali').innerText()), await p.locator('.principali').innerText());
+    verifica('e nel menu quante sono', /[1-9] di 24/.test(await p.locator('.principali').innerText()), await p.locator('.principali').innerText());
+    verifica('nessun errore in console', b.errori.length === 0, b.errori.join(' | '));
+  } finally {
+    await b.chiudi();
+  }
+}
+
+/** In volo si legge una cosa alla volta, mai sotto i pollici, e si legge anche sulla sabbia chiara e di notte. */
+async function provaScritte() {
+  const { b, p, verifica, foto } = await banco('scritte');
+  const vivi = (s) => p.evaluate((x) => window.__sim.vivi(x, { fps: 20, disegna: false }), s);
+  /** Le scritte che si vedono, e quali di loro finiscono sopra comandi o strumenti. */
+  const guarda = () => p.evaluate(() => {
+    const viste = [...document.querySelectorAll('.messaggi > .messaggio, .messaggi > .radio, .compito > p')].filter((e) => e.checkVisibility() && e.textContent);
+    const comandi = [...document.querySelectorAll('.volo .tasto, .volo .leva, .bussola, .velocita, .altezza > div, .motore > div')].filter((e) => e.checkVisibility()).map((e) => {
+      if (!e.matches('.leva')) return e.getBoundingClientRect();
+      const m = new DOMMatrix(getComputedStyle(e).transform);
+      return new DOMRect(m.m41 - 96, m.m42 - 96, 192, 192);
+    });
+    const c = document.querySelector('.messaggi').getBoundingClientRect();
+    const sotto = [...document.querySelectorAll('.messaggi > *')].filter((e) => e.checkVisibility()).filter((e) => { const r = e.getBoundingClientRect(); return comandi.some((k) => k.width && r.left < k.right && r.right > k.left && r.top < k.bottom && r.bottom > k.top); });
+    return { testi: viste.map((e) => `${e.className || 'aiuto'}: ${e.textContent}`), sotto: sotto.map((e) => e.className), alto: Math.round(c.height) };
+  });
+  try {
+    await b.vai('');
+    await p.evaluate(() => window.__sim.imposta({ risoluzione: 0.6 }));
+    await p.evaluate(() => window.__sim.missione('sabbia'));
+    await p.evaluate(() => window.__sim.pausa(true));
+    const viste = new Set();
+    let [insieme, coperte, alto] = [0, new Set(), 0];
+    const segui = async (secondi) => {
+      for (let t = 0; t < secondi; t += 0.5) {
+        await vivi(0.5);
+        const g = await guarda();
+        g.testi.forEach((x) => viste.add(x));
+        insieme = Math.max(insieme, g.testi.length);
+        g.sotto.forEach((x) => coperte.add(x));
+        alto = Math.max(alto, g.alto);
+      }
+      return (await guarda()).testi.join();
+    };
+    let ora = await segui(1);
+    verifica('la radio comincia da sola, e mentre parla l’aiuto si fa da parte', /^radio: Pattuglia/.test(ora), ora);
+    await foto('radio');
+    ora = await segui(9);
+    verifica('poi torna l’aiuto', /^aiuto: /.test(ora), ora);
+    await p.evaluate(() => window.__sim.gioco.sessione.avvisa({ testo: 'Atterraggio perfetto', tono: 'bene' }));
+    ora = await segui(0.5);
+    verifica('un messaggio prende il posto dell’aiuto', ora === 'messaggio: Atterraggio perfetto', ora);
+    await p.evaluate(() => window.__sim.gioco.sessione.volo.motore.spegni());
+    ora = await segui(2);
+    verifica('un pericolo copre tutto', /allarme: Motori spenti/.test(ora), ora);
+    await foto('pericolo');
+    await segui(14);
+    verifica('mai due scritte insieme, in tutta la prova', insieme === 1 && viste.size >= 4, [...viste].join(' / '));
+    verifica('mai sopra comandi e strumenti', !coperte.size && alto < 200, `${[...coperte].join()} ${alto} punti`);
+    // contrasto tra lettere e fondo, con dietro la sabbia al sole (quasi bianca) e la notte (nera)
+    const contrasto = await p.evaluate(() => {
+      const luce = (c) => { const [r, g, z] = c.map((x) => (x / 255 <= 0.03928 ? x / 255 / 12.92 : ((x / 255 + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * z; };
+      const numeri = (s) => s.match(/[\d.]+/g).map(Number);
+      const minimo = [];
+      const prova = (e, nome) => {
+        const s = getComputedStyle(e);
+        const [r, g, z, a = 1] = numeri(getComputedStyle(e.closest('.messaggio, .radio, .compito')).backgroundColor);
+        for (const dietro of [240, 0]) {
+          const f = luce([r, g, z].map((x) => x * a + dietro * (1 - a)));
+          const t = luce(numeri(s.color));
+          minimo.push([Math.round((10 * (Math.max(f, t) + 0.05)) / (Math.min(f, t) + 0.05)) / 10, nome]);
+        }
+      };
+      const m = document.querySelector('.messaggi > .messaggio:not(.allarme)');
+      for (const tono of ['normale', 'bene', 'attenzione', 'grave']) { m.dataset.tono = tono; prova(m, tono); }
+      prova(document.querySelector('.radio'), 'radio');
+      prova(document.querySelector('.compito p'), 'aiuto');
+      return minimo.sort((a, z) => a[0] - z[0]);
+    });
+    verifica('si leggono sulla sabbia al sole e di notte (contrasto almeno 4,5)', contrasto[0][0] >= 4.5, contrasto.slice(0, 3).join(' '));
+    verifica('nessun errore in console', b.errori.length === 0, b.errori.join(' | '));
+  } finally {
+    await b.chiudi();
+  }
+}
+
+/** Il salvataggio esce in un file e rientra, e un file sbagliato si rifiuta senza toccare nulla. */
+async function provaSalvataggio() {
+  const { b, p, verifica, foto, tocca, storti } = await banco('salvataggio');
+  const premuto = (nome) => p.getByRole('button', { name: nome }).first().tap();
+  const memoria = () => p.evaluate(() => JSON.parse(localStorage.getItem('elicotteri.missioni') ?? '{}'));
+  try {
+    await p.addInitScript(() => localStorage.getItem('elicotteri.missioni') ?? localStorage.setItem('elicotteri.missioni', JSON.stringify({ 'primo-volo': { stelle: 2, tempo: 250 }, porto: { stelle: 1, tempo: 500 }, decollo: { stelle: 1, tempo: 50 } })));
+    await b.vai('');
+    await premuto(/^Impostazioni/);
+    await tocca('Salvataggio');
+    const male = await storti('.pagina.impostazioni .tasto');
+    const testo = await p.locator('.salvataggio').innerText();
+    verifica('dice che cosa è salvato, con tasti grandi', !male.length && /3 di 24/.test(testo) && /1 di 5/.test(testo) && /mai/.test(testo), JSON.stringify(male) + testo.replaceAll('\n', ' '));
+    const [d] = await Promise.all([p.waitForEvent('download', { timeout: 10_000 }), tocca('Esporta')]);
+    const file = `${cartella}/copia.json`;
+    await d.saveAs(file);
+    verifica('Esporta scrive un file con la data nel nome', /^elicotteri-\d{4}-\d\d-\d\d\.json$/.test(d.suggestedFilename()), d.suggestedFilename());
+    const { readFileSync, writeFileSync } = await import('node:fs');
+    const scegli = async (contenuto) => {
+      writeFileSync(`${cartella}/prova.json`, contenuto);
+      await p.locator('input[type=file]').setInputFiles(`${cartella}/prova.json`);
+      await p.waitForTimeout(200);
+      return p.locator('.conferma').innerText();
+    };
+    const buono = readFileSync(file, 'utf8');
+    const prima = JSON.stringify(await memoria());
+    const no = [await scegli('una foto, non un salvataggio'), await scegli(buono.replace('250', '20')), await scegli(buono.slice(0, 300))];
+    verifica('un file estraneo, modificato o tagliato si rifiuta e dice perché', /non è un salvataggio/.test(no[0]) && /modificato/.test(no[1]) && /incompleto/.test(no[2]) && JSON.stringify(await memoria()) === prima, no.join(' / '));
+    await foto('salvataggio_rifiutato');
+    // su un iPad dove intanto si è fatto meglio in una missione e peggio in un'altra
+    await p.evaluate(() => { localStorage.setItem('elicotteri.missioni', JSON.stringify({ 'primo-volo': { stelle: 3, tempo: 200 } })); localStorage.removeItem('elicotteri.impostazioni'); });
+    await b.vai('');
+    await premuto(/^Impostazioni/);
+    await tocca('Salvataggio');
+    const chiede = await scegli(buono);
+    verifica('prima di usarlo dice che cosa contiene', /3 stelle e 1 lezione\./.test(chiede), chiede.replaceAll('\n', ' '));
+    await foto('salvataggio');
+    await tocca('Usa questo');
+    const dopo = await memoria();
+    verifica('restano le stelle e i tempi migliori', dopo['primo-volo'].stelle === 3 && dopo['primo-volo'].tempo === 200 && dopo.porto.stelle === 1 && !!dopo.decollo, JSON.stringify(dopo));
+    await tocca('Chiudi');
+    verifica('e il menu lo sa subito', /4 di 24/.test(await p.locator('.principali').innerText()), await p.locator('.principali').innerText());
     verifica('nessun errore in console', b.errori.length === 0, b.errori.join(' | '));
   } finally {
     await b.chiudi();
@@ -381,7 +505,8 @@ async function provaScelte() {
 
     await p.setViewportSize({ width: 820, height: 1180 });
     await vivi(0.05);
-    verifica('girato in verticale va in pausa', (await volo()).congelato && (await p.locator('.ruota').isVisible()));
+    const girato = { fermo: (await volo()).congelato, avviso: await p.locator('.ruota').isVisible(), schermo: await p.evaluate(() => [innerWidth, innerHeight]) };
+    verifica('girato in verticale va in pausa', girato.fermo && girato.avviso, JSON.stringify(girato));
     await p.setViewportSize(IPAD);
     await tocca('Torna al menu');
     await vivi(0.1);
@@ -1069,7 +1194,7 @@ async function provaAscolto() {
   }
 }
 
-const prove = { menu: provaMenu, missioni: provaMissioni, volo: provaVolo, scelte: provaScelte, impianti: provaImpianti, rampa: provaRampa, corda: provaCorda, soccorso: provaSoccorso, mappa: provaMappa, tempo: provaTempo, suoni: provaSuoni, ascolto: provaAscolto };
+const prove = { menu: provaMenu, missioni: provaMissioni, scritte: provaScritte, salvataggio: provaSalvataggio, volo: provaVolo, scelte: provaScelte, impianti: provaImpianti, rampa: provaRampa, corda: provaCorda, soccorso: provaSoccorso, mappa: provaMappa, tempo: provaTempo, suoni: provaSuoni, ascolto: provaAscolto };
 const ignote = solo.filter((n) => !prove[n]);
 if (ignote.length) throw new Error(`parti sconosciute: ${ignote.join(', ')}`);
 // due browser alla volta: di più si rallentano a vicenda

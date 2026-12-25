@@ -26,6 +26,12 @@ export const CONFIG = {
     atterraggio: { perfetto: 1.5, duro: 3, danni: 6 },
     /** Anello di vortice nella modalità realistica: quanta spinta si perde, quanto scuote, e quanto ne resta con l'hovering acceso, che se ne tira fuori da solo. */
     vortice: { perdita: 0.5, scossa: 0.5, conHovering: 0.3 },
+    /**
+     * Motori spenti in volo con l'Assistita: l'elicottero plana da solo. `avanti` = velocità a cui avanza (m/s), `giri` = quanti ne tiene;
+     * vicino a terra frena la discesa di tanti m/s² (`frena`) e tocca a `tocca` m/s, il carico appeso a `toccaCarico`; per ogni metro di quota ha ancora `richiama` m/s in avanti, e ne lascia `arriva`.
+     * `riserva` = quante volte più a lungo del vero le pale si tengono i giri: 1 = come nella realtà, dove da pochi metri ci si fa male.
+     */
+    planata: { avanti: 30, giri: 1.07, frena: 3.2, tocca: 0.8, toccaCarico: 1.6, richiama: 0.5, arriva: 1.5, lascia: 5, scendeMassimo: 24, riserva: 7 },
     /** Carburante consumato, in kg per kWh, e rifornimento in kg al secondo. */
     consumo: 0.3,
     rifornimento: 15,
@@ -234,6 +240,7 @@ export const CONFIG = {
       'camion-deserto': ['camion', 3444, 3240, 62],
       'barile-deserto': ['barile', 3551, 3243, 0],
       'masso-montagna': ['masso', 2737, -2594, 20],
+      'masso-gola': ['masso', 2572, -1874, 70],
       'barile-rifugio': ['barile', 2722, -2603, 0],
     },
   },
@@ -266,9 +273,16 @@ export const CONFIG = {
     segnale: { alto: 300, largo: 1.1, lontano: 0.011, parete: [0.2, 1.3, 14], giorno: 4, notte: 1.4 },
     /** Un carico è perso quando è sotto il pelo dell'acqua di questi metri. */
     affonda: 2.5,
+    /** Quando il vento cambia a metà missione: secondi con cui rinforza o gira. */
+    cambiaVento: 6,
     /** Dopo l'ultimo passo: secondi per godersi l'arrivo prima del voto. */
-    respiro: 2.2,
+    respiro: 2.6,
+    /** La radio reagisce: danni al carico in un colpo, gradi e secondi di corda storta, metri da terra a cui dire "ci sei". */
+    radio: { colpo: 0.04, storta: 24, storta_per: 1.5, sopra: 7, pausa: 7 },
   },
+  /** Scritte del volo, una alla volta: secondi che un messaggio o la radio aspettano mentre c'è un pericolo, prima di lasciar perdere. */
+  scritte: { attesa: 3.5 },
+
   /** Mappa a schermo intero. Le grandezze sono in punti dello schermo per metro di terreno. */
   mappa: {
     /** Appena aperta, attorno all'elicottero; e il massimo ingrandimento. */
@@ -757,6 +771,9 @@ export const CONFIG = {
     vista: 900,
   },
 
+  /** Persone a terra che salutano, in metri: da dove si vedono, da dove salutano (con due braccia se lontano, in missione), sotto quanto si riparano e basta. Salutano per tanti secondi ogni tanti. */
+  persone: { vista: 380, vede: 300, chiama: 70, zitto: 16, per: 4.5, ogni: 7 },
+
   confini: {
     /** A quanti metri dal bordo della mappa compare l'avviso, e da dove una mano invisibile riporta indietro. */
     avviso: 700,
@@ -801,6 +818,8 @@ export const CONFIG = {
     occhioNotte: 4.5,
     /** Luce diffusa che non manca mai quando il sole è basso o appena tramontato. */
     luceMinima: 3.6,
+    /** Sotto le nuvole della pioggia l'occhio si abitua: la luce diffusa conta di tanto in più, altrimenti i monti diventano neri contro un cielo chiaro. */
+    occhioPioggia: 1.2,
     /** Lo stesso all'alba e al tramonto, per sole e cielo; a mezzogiorno invece si stringe, altrimenti tutto è slavato. */
     occhioSera: 1.9,
     occhioMezzogiorno: 0.72,

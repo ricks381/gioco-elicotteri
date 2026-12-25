@@ -6,7 +6,7 @@ import { Vento, densitaRelativa } from './atmosfera';
 import { inversaMassa } from './carico';
 import { creaRuote, type Ruota } from './carrello';
 import { Controllo, Disco, comandiFermi, type Carattere, type Comandi, type Strumenti } from './controllo';
-import { SCAFI, type MondoFisico } from './mondo';
+import { SCAFI, SCAFI_APPESI, type MondoFisico } from './mondo';
 import { GRAVITA, gradino, insegui, limita, rumore1 } from './numeri';
 import { ARIA, anelloDiVortice, passoPerSpinta, potenza, spinta, type Flusso } from './rotore';
 import { Turbina } from './turbina';
@@ -122,6 +122,8 @@ export class Volo {
   private readonly baricentro = new Vector3();
   private readonly scafo: RAPIER.Collider[] = [];
   private spintaCoda = 0;
+  /** Vedi `Strumenti.sostegno`. */
+  private sostegno = 0;
   private fase = 0;
   private faseCoda = 0;
   private massaAttuale = 0;
@@ -201,6 +203,16 @@ export class Volo {
 
   get giri(): number {
     return this.motore.giri;
+  }
+
+  /** In aria senza motori, con il pilota automatico che fa planare l'elicottero. */
+  get plana(): boolean {
+    return !this.distrutto && !this.parcheggiato && !this.controllo.posato && this.motore.stato !== 'acceso' && this.motore.giri > 0.3 && (this.controllo.modalita === 'assistita' || this.comandi.hovering);
+  }
+
+  /** Planando, il carico è arrivato a terra: va lasciato lì, o l'elicottero gli cadrebbe addosso. */
+  get lasciaCarico(): boolean {
+    return this.plana && this.traino !== null && this.traino.altezza !== null && this.traino.altezza < 0.25;
   }
 
   private pesa(): void {
@@ -315,11 +327,17 @@ export class Volo {
   /** Lascia l'elicottero dov'è, con il motore che si spegne, oppure riprende i comandi. */
   parcheggia(si: boolean): void {
     this.trasportato = false;
+    this.appeso(false);
     if (!si) this.vuoto = false;
     this.parcheggiato = si;
     this.corpo.setBodyType(si ? RAPIER.RigidBodyType.Fixed : RAPIER.RigidBodyType.Dynamic, true);
     if (si) this.motore.spegni();
     Object.assign(this.comandi, comandiFermi());
+  }
+
+  /** Pende da una corda: chi lo porta non deve prenderlo per il suolo. */
+  appeso(si: boolean): void {
+    for (const s of this.scafo) s.setCollisionGroups(si ? SCAFI_APPESI : SCAFI);
   }
 
   /** Diventa un carico, oppure torna parcheggiato dov'è. */
@@ -329,6 +347,16 @@ export class Volo {
     this.motore.spegni();
     this.trasportato = si;
     this.pesa();
+  }
+
+  /** Messo a mezz'aria, dritto e fermo: serve ad appenderlo subito al gancio dell'altro. */
+  sospeso(p: Vector3, prua: number): void {
+    this.riparti({ x: p.x, z: p.z });
+    this.corpo.setTranslation(p, true);
+    this.corpo.setRotation(new Quaternion().setFromEuler(new Euler(0, -prua, 0, 'YXZ')), true);
+    this.adesso = this.posa();
+    this.prima = this.posa();
+    this.leggi();
   }
 
   /** Metri tra un punto e la fusoliera. */
@@ -375,6 +403,7 @@ export class Volo {
       pende: this.traino?.sotto ?? 0,
       davanti: (t) => this.mondo.superficie(posizione.x + l.velocita.x * t, posizione.z + l.velocita.z * t),
       pronto: !this.distrutto && this.motore.giri > 0.88 && (this.motore.stato === 'acceso' || l.appoggio < 0.2),
+      sostegno: this.distrutto || this.motore.stato === 'acceso' || l.appoggio > 0.2 || this.motore.giri < 0.3 ? null : this.sostegno,
     };
     const ordini = this.controllo.passo(dt, s, this.comandi);
 
@@ -413,7 +442,7 @@ export class Volo {
     const quote = this.rotori.map(() => totale / this.rotori.length);
     // il tiro della corda fa ruotare la fusoliera: i comandi lo compensano mentre succede
     vuole.sub(this.tiro.momento.clone().applyQuaternion(inversa));
-    const protezione = ordini.spinta === null ? 1 : limita(1 - (0.965 - giri) * 3, 0.6, 1);
+    const protezione = ordini.spinta === null || ordini.tutto ? 1 : limita(1 - (0.965 - giri) * 3, 0.6, 1);
     if (this.rotori.length === 2) {
       const [a, p] = this.rotori as [RotoreVivo, RotoreVivo];
       const la = this.baricentro.z - a.centro.z;
@@ -513,7 +542,10 @@ export class Volo {
     momento.addScaledVector(l.omega.clone().multiply(new Vector3(...(c.inerzia as [number, number, number]))), -0.25);
 
     // --- motore e carburante
-    this.motore.passo(dt, richiesta, l.appoggio > 0.2);
+    const regge = Math.max(this.rotori.reduce((t, r) => t + r.spinta, 0), 0.3 * this.massaAttuale * GRAVITA);
+    this.sostegno = (richiesta + 2 * this.dati.volo.energia * (CONFIG.volo.planata.giri - giri)) / regge;
+    // in Assistita le pale si tengono i giri più a lungo del vero: anche da pochi metri si arriva a terra interi
+    this.motore.passo(dt, ordini.tutto && richiesta > 0 ? richiesta / CONFIG.volo.planata.riserva : richiesta, l.appoggio > 0.2);
     l.potenza = insegui(l.potenza, richiesta / this.motore.massima, 0.25, dt);
     l.passo = this.rotori.reduce((t, r) => t + r.passo, 0) / this.rotori.length;
     if (this.consumaCarburante && this.carburante > 0) {

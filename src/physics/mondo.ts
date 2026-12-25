@@ -27,6 +27,8 @@ export const APPESI = 0x0008_ffff;
 /** Le persone poggiano su terreno, tetti e piazzole, ma l'elicottero non le urta mai. */
 export const PERSONE = 0x0010_0003;
 export const SCAFI = 0xffff_ffef;
+/** Un elicottero appeso all'altro: come gli altri carichi appesi, non conta come suolo per chi lo porta. */
+export const SCAFI_APPESI = 0x0008_ffef;
 const SOLO_OGGETTI = 0xffff_0006;
 const SOLO_FISSI = 0xffff_0002;
 
@@ -81,7 +83,8 @@ export class MondoFisico {
 
   /** Dove si posa ciò che si mette in un punto della mappa: piazzale, molo o strada se ce n'è uno appena sopra il terreno, altrimenti terreno o acqua. */
   appoggio(x: number, z: number, escludi?: RAPIER.RigidBody): Appoggio {
-    return this.sotto(x, this.rilievo.altezza(x, z) + 4, z, escludi);
+    // in fondo a un molo il fondale è profondo: si parte sempre da sopra il pelo dell'acqua
+    return this.sotto(x, this.superficie(x, z) + 4, z, escludi);
   }
 
   /** Superficie solida sotto un punto: terreno, oppure piazzola o tetto se ce n'è uno in mezzo. */

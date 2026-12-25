@@ -55,6 +55,8 @@ export interface Strumenti {
   /** Quota del terreno lungo la rotta, tra tot secondi. */
   davanti: (secondi: number) => number;
   pronto: boolean;
+  /** In aria senza motori: di quanti m/s bisogna scendere in più perché l'aria tenga il rotore a regime (negativo = se ne può scendere di meno). Null = i motori vanno. */
+  sostegno: number | null;
 }
 
 /** Cosa chiede ai rotori: spinta totale (o passo diretto) e momento, assi dell'elicottero. */
@@ -64,6 +66,8 @@ export interface Ordini {
   momento: Vector3;
   /** Compensa da solo la coppia del rotore con quello di coda. */
   compensaCoppia: boolean;
+  /** Anche a giri bassi si dà tutto il passo: è l'ultimo istante prima di toccare. */
+  tutto?: boolean;
 }
 
 /** Legge di pilotaggio: trasforma i movimenti delle dita in richieste ai rotori. */
@@ -136,7 +140,8 @@ export class Controllo {
 
   private assistita(dt: number, s: Strumenti, k: Comandi): Ordini {
     const c = this.c;
-    if (!s.pronto) {
+    const plana = s.sostegno !== null && !this.posato;
+    if (!s.pronto && !plana) {
       this.azzera();
       return { spinta: 0, passo: 0, momento: new Vector3(), compensaCoppia: true };
     }
@@ -190,14 +195,20 @@ export class Controllo {
         this.quotaFissa = null;
       }
     }
-    const ay = limita((vy - s.velocita.y) * 1.6, -c.spintaVerticale, c.spintaVerticale);
+    let ay = limita((vy - s.velocita.y) * 1.6, -c.spintaVerticale, c.spintaVerticale);
+    let rotta: number | null = null;
+    if (plana) ({ ay, rotta } = this.planata(s, k, vf));
 
     // --- velocità richiesta
     const veloce = gradino(vf, 9, 20);
     let tf: number;
     let tr: number;
     const fine = k.hovering ? CONFIG.comandi.hoveringMassimo : Infinity;
-    if (fermeDita) {
+    if (rotta !== null) {
+      this.puntoFisso = this.quotaFissa = null;
+      tf = rotta;
+      tr = k.destra * c.lato * 0.5;
+    } else if (fermeDita) {
       if (!this.puntoFisso && piano < 1.2) this.puntoFisso = { x: s.posizione.x + s.velocita.x * 0.9, z: s.posizione.z + s.velocita.z * 0.9 };
       if (this.puntoFisso) {
         const dx = (this.puntoFisso.x - s.posizione.x) * c.tienePosizione;
@@ -216,8 +227,8 @@ export class Controllo {
     const tira = gradino(-k.avanti, 0.1, 0.8);
     // quando la potenza è al limite, prima viene la quota e poi la velocità
     const sforzo = 1 - 0.75 * gradino(s.potenza, 0.88, 1.02);
-    const spinge = g * Math.tan(c.acceleraGradi * RAD) * (k.hovering ? 0.35 : mescola(0.3, 1, Math.abs(k.avanti))) * sforzo;
-    const frena = g * Math.tan(mescola(k.hovering ? c.tiraGradi * 0.75 : c.frenaGradi, c.tiraGradi, tira) * RAD);
+    const spinge = plana ? g * Math.tan(c.tiraGradi * RAD) : g * Math.tan(c.acceleraGradi * RAD) * (k.hovering ? 0.35 : mescola(0.3, 1, Math.abs(k.avanti))) * sforzo;
+    const frena = g * Math.tan((plana ? mescola(c.tiraGradi, 8, gradino(s.altezza, 60, 110)) : mescola(k.hovering ? c.tiraGradi * 0.75 : c.frenaGradi, c.tiraGradi, tira)) * RAD);
     const guadagno = c.frenaVelocita * mescola(1, 0.6, veloce);
     let af = limita((tf - vf) * guadagno, -frena, Math.max(spinge, 1.2));
     const laterale = g * Math.tan(c.acceleraGradi * 0.8 * RAD);
@@ -238,16 +249,19 @@ export class Controllo {
     // --- assetto richiesto: beccheggio (muso su positivo) e rollio (destra giù positivo)
     let becch = Math.atan2(-af, g) + s.albero;
     const bassa = gradino(s.altezza, 1, 9);
-    becch = limita(becch, -mescola(7, c.acceleraGradi + 8, bassa) * RAD, mescola(9, c.tiraGradi + 4, bassa) * RAD);
+    becch = limita(becch, -mescola(7, (plana ? c.tiraGradi : c.acceleraGradi) + 8, bassa) * RAD, mescola(9, c.tiraGradi + 4, bassa) * RAD);
     const daFermo = Math.atan2(ar, g);
     const inVirata = k.destra * c.virataGradi * RAD - (Math.abs(k.destra) < 0.05 ? limita(vr * 0.02, -0.12, 0.12) : 0);
-    const roll = limita(mescola(daFermo, inVirata, veloce), -mescola(6, c.virataGradi, bassa) * RAD, mescola(6, c.virataGradi, bassa) * RAD);
+    // planando ci si raddrizza molto prima: all'ultimo non c'è potenza per rimediare
+    const inclina = mescola(6, c.virataGradi, plana ? gradino(s.altezza, 8, 40) : bassa) * RAD;
+    const roll = limita(mescola(daFermo, inVirata, veloce), -inclina, inclina);
     const passoAssetto = c.rapidita * RAD * dt;
     this.becch = avvicina(this.becch, becch, passoAssetto * mescola(0.4, 1, limita(Math.abs(becch - this.becch) / 0.08, 0, 1)));
     this.roll = avvicina(this.roll, roll, passoAssetto * 1.7 * mescola(0.4, 1, limita(Math.abs(roll - this.roll) / 0.08, 0, 1)));
 
     // --- prua: ferma da soli, coordinata in virata
-    const vRuota = k.gira * c.ruota * RAD;
+    // planando, a un passo da terra non si gira più: toccando di traverso ci si ribalta
+    const vRuota = k.gira * c.ruota * RAD * (plana ? gradino(s.altezza, 2, 15) : 1);
     let giro: number;
     if (veloce < 0.15 && k.gira === 0) {
       this.pruaFissa ??= angolo(s.prua - s.omega.y * 0.35);
@@ -270,7 +284,25 @@ export class Controllo {
     a.multiplyScalar(1 - Math.min(1, s.appoggio * 1.3));
 
     const su = Math.max(0.5, new Vector3(0, 1, 0).applyQuaternion(s.rotazione).y);
-    return { spinta: Math.max(0, (s.massa * (g + ay) - Math.min(0, s.trazione.y)) / su), passo: 0, momento: this.momento(a), compensaCoppia: true };
+    return { spinta: Math.max(0, (s.massa * (g + ay) - Math.min(0, s.trazione.y)) / su), passo: 0, momento: this.momento(a), compensaCoppia: true, tutto: plana };
+  }
+
+  /**
+   * Motori spenti: si scende quanto basta perché l'aria tenga il rotore a regime, avanzando. Vicino a terra si alza il muso
+   * per frenare, e l'energia rimasta nelle pale attutisce l'arrivo. Il pilota sceglie solo dove andare.
+   */
+  private planata(s: Strumenti, k: Comandi, vf: number): { ay: number; rotta: number } {
+    const p = CONFIG.volo.planata;
+    const h = Math.max(0, Math.min(s.altezza, s.suolo + s.altezza - s.davanti(1.2)) - 1);
+    const vy = s.velocita.y;
+    // la discesa più veloce che da qui si riesce ancora a fermare: per sé, e per il carico che tocca prima
+    const daFermare = (tocca: number, metri: number) => -Math.sqrt(tocca ** 2 + 2 * p.frena * Math.max(0, metri));
+    const ferma = Math.max(daFermare(p.tocca, h), s.sottoCarico === null ? -Infinity : daFermare(p.toccaCarico, s.sottoCarico - 0.3));
+    const regime = Math.max(vy - s.sostegno! * 0.8, -p.scendeMassimo);
+    const ay = regime > ferma ? limita((regime - vy) * 1.6, -p.lascia, this.c.spintaVerticale) : limita(p.frena * limita(-vy / 4, 0, 1) + (ferma - vy) * 2.2, -p.lascia, 12);
+    const vuole = p.avanti * (1 + k.avanti * (k.avanti > 0 ? 0.35 : 0.8));
+    // da poca quota non c'è il tempo di prendere velocità; e quella che c'è si perde prima di toccare
+    return { ay, rotta: Math.min(vuole, p.arriva + Math.max(0, h - 3) * p.richiama, Math.max(vf, (h - 10) * 0.5)) };
   }
 }
 

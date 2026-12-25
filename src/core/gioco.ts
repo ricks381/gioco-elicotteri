@@ -549,6 +549,11 @@ export class Gioco {
     this.monti.aggiorna(this.cielo.direzione);
   }
 
+  /** Elicotteri puliti e asciutti: la sabbia di una missione non si porta nella prossima. */
+  lava(): void {
+    for (const e of this.elicotteri.values()) e.stato.polvere.value = e.stato.bagnato.value = 0;
+  }
+
   /** Polvere, spruzzi e pioggia restano addosso all'elicottero che ci vola dentro. */
   private sporca(dt: number): void {
     const c = CONFIG.sporco;

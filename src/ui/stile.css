@@ -113,7 +113,7 @@ a { color: inherit; }
 .pagina.elenco { background: rgb(18 24 29 / 0.88); }
 body:has(> :is(.elenco, .libero)) .interfaccia { visibility: hidden; }
 .missioni { border-top: 1px solid var(--riga); }
-.missione { display: grid; grid-template-columns: 54px 1fr 290px 132px; align-items: center; gap: 16px; width: 100%; min-height: 84px; padding: 10px 14px 10px 0; border: 0; border-bottom: 1px solid var(--riga); background: none; color: inherit; font: inherit; text-align: left; touch-action: manipulation; }
+.missione { display: grid; grid-template-columns: 54px 1fr 300px 132px; align-items: center; gap: 16px; width: 100%; min-height: 78px; padding: 8px 14px 8px 0; border: 0; border-bottom: 1px solid var(--riga); background: none; color: inherit; font: inherit; text-align: left; touch-action: manipulation; }
 .missione:active { background: rgb(255 255 255 / 0.08); }
 .missione:focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
 .missione .numero { justify-self: center; font-size: 34px; font-weight: 700; color: var(--segnale); font-variant-numeric: tabular-nums; }
@@ -139,6 +139,10 @@ body:has(> :is(.elenco, .libero)) .interfaccia { visibility: hidden; }
 /* l'introduzione sta in basso: si vede già dove si va */
 .carta.presenta { place-content: end center; padding-bottom: calc(var(--fondo) + 34px); background: linear-gradient(transparent 45%, rgb(18 24 29 / 0.55)); }
 .carta.presenta .tasto { margin-top: 8px; min-width: 220px; min-height: 64px; font-size: 20px; }
+.carta .riga { gap: 18px; min-height: 0; padding: 4px 0; border: 0; }
+.carta .riga > div:first-child > span:first-child { font-weight: 650; }
+.carta .citazione { font-size: 17px; font-style: italic; color: #a8e6c4; }
+.carta .citazione b { margin-right: 8px; font-style: normal; }
 .carta > div > .stelle { gap: 10px; margin: 2px 0 6px; }
 .carta > div > .stelle .stella { width: 62px; height: 62px; stroke-width: 1; }
 .carta > div > .stelle .piena { animation: stella 420ms backwards cubic-bezier(0.2, 1.6, 0.4, 1); }
@@ -215,6 +219,11 @@ body:has(> :is(.elenco, .libero)) .interfaccia { visibility: hidden; }
 .crediti li { padding: 14px 0; border-bottom: 1px solid var(--riga); }
 .crediti h2 { color: inherit; }
 .crediti .nota { margin-top: 2px; }
+
+.salvataggio .bottoni { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.salvataggio .bottoni .tasto { min-width: 150px; }
+.salvataggio .conferma { margin-top: 22px; font-size: 17px; line-height: 1.4; }
+.salvataggio .sbagliato { padding: 12px 16px; border-radius: 12px; background: #b3271a; font-weight: 600; }
 
 /* --- avvisi --- */
 .avvio, .ruota { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; background: var(--notte); font-size: 20px; }
@@ -312,7 +321,7 @@ body:has(> :is(.elenco, .libero)) .interfaccia { visibility: hidden; }
 .buio { position: absolute; inset: 0; background: var(--notte); opacity: 0; pointer-events: none; }
 
 /* --- strumenti: bianchi con ombra leggera, attorno all'elicottero e mai sotto i pollici --- */
-.strumenti { position: absolute; inset: 0; pointer-events: none; color: #fff; text-shadow: 0 0 2px rgb(0 0 0 / 0.8), 0 0 7px rgb(0 0 0 / 0.6), 0 1px 1px rgb(0 0 0 / 0.5); font-size: 16px; font-weight: 600; }
+.strumenti { position: absolute; inset: 0; pointer-events: none; color: #fff; /* un filo scuro attorno alle lettere: servono anche sulla sabbia chiara */ text-shadow: 0 0 1.5px #000, 0 0 3px rgb(0 0 0 / 0.85), 0 0 9px rgb(0 0 0 / 0.55), 0 1px 1px rgb(0 0 0 / 0.6); font-size: 16px; font-weight: 650; }
 .strumenti b { font-weight: 650; letter-spacing: -0.02em; }
 .strumenti span { display: block; }
 
@@ -350,7 +359,7 @@ body:has(> :is(.elenco, .libero)) .interfaccia { visibility: hidden; }
 
 .motore { position: absolute; left: 50%; bottom: calc(var(--fondo) + 8px); translate: -50% 0; display: flex; gap: 22px; font-size: 15px; }
 .motore > div { width: 104px; }
-.motore .nome { font-weight: 500; font-size: 14px; }
+.motore .nome { font-weight: 600; font-size: 14px; }
 .motore .valore, .vento > div { font-size: 18px; }
 .fondo { height: 5px; margin-top: 5px; border-radius: 3px; background: rgb(18 24 29 / 0.5); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.45); overflow: hidden; }
 .fondo i { display: block; height: 100%; background: #fff; transform-origin: 0 50%; }
@@ -365,13 +374,14 @@ body:has(> :is(.elenco, .libero)) .interfaccia { visibility: hidden; }
 .mirino::after { width: 2px; height: 34px; }
 .mirino b { position: absolute; top: 128px; left: 50%; translate: -50% 0; white-space: nowrap; font-size: 20px; }
 
-/* destinazione: tacca sulla bussola, nome e distanza sotto */
-.nastro > .tacca-meta { position: absolute; top: 0; width: 0; height: 0; padding: 0; margin-left: -9px; border: solid transparent; border-width: 13px 9px 0; border-top-color: var(--segnale); }
+/* destinazione: tacca sulla bussola (bassa: non deve coprire le cifre), nome e distanza sotto */
+.nastro > .tacca-meta { position: absolute; top: 0; width: 0; height: 0; padding: 0; margin-left: -10px; border: solid transparent; border-width: 10px 10px 0; border-top-color: var(--segnale); }
+.nastro > .tacca-meta::before { content: none; }
 .meta { position: absolute; top: calc(max(20px, env(safe-area-inset-top)) + 70px); left: 50%; translate: -50% 0; padding: 3px 14px; border-radius: 10px; background: rgb(18 24 29 / 0.6); color: var(--segnale); font-size: 16px; font-weight: 700; white-space: nowrap; }
 .strumenti:has(.meta:not([hidden])) ~ .messaggi { margin-top: 26px; }
 
 /* --- l'obiettivo della missione: che cosa, da che parte, quanto manca, come --- */
-.compito { max-width: 470px; padding: 9px 18px 10px; border-radius: 14px; background: rgb(18 24 29 / 0.8); text-align: center; }
+.compito { max-width: min(540px, 100vw - 540px); padding: 9px 18px 10px; border-radius: 14px; background: rgb(18 24 29 / 0.82); text-align: center; }
 .capo-compito { display: flex; align-items: center; justify-content: center; gap: 11px; }
 .compito b { font-size: 19px; font-weight: 650; line-height: 1.25; text-wrap: balance; }
 .compito p { margin-top: 3px; font-size: 16px; line-height: 1.35; color: #d5dadd; text-wrap: balance; }
@@ -387,10 +397,12 @@ body:has(> :is(.elenco, .libero)) .interfaccia { visibility: hidden; }
 [data-livello='spento'] > :not(.mirino) { display: none; }
 
 .messaggi { position: absolute; top: calc(max(20px, env(safe-area-inset-top)) + 84px); left: 50%; translate: -50% 0; width: min(560px, calc(100vw - 520px)); display: grid; justify-items: center; gap: 8px; pointer-events: none; }
-.messaggio { max-width: 400px; padding: 10px 20px; border-radius: 14px; background: rgb(18 24 29 / 0.72); font-size: 18px; font-weight: 600; text-align: center; text-wrap: balance; }
+.messaggio { max-width: min(540px, 100vw - 540px); padding: 10px 20px; border-radius: 14px; background: rgb(18 24 29 / 0.82); font-size: 18px; font-weight: 600; text-align: center; text-wrap: balance; }
 .messaggio:empty { display: none; }
-/* chi parla alla radio: più piccola degli avvisi, che contano di più */
-.radio { max-width: 440px; margin: 0; padding: 8px 16px; border-radius: 12px; background: rgb(18 24 29 / 0.72); border-left: 4px solid #7fd0a4; font-size: 16px; text-align: center; text-wrap: balance; }
+/* una scritta alla volta: finché parla qualcun altro l'aiuto lascia il posto */
+.compito.coperto > p { display: none; }
+/* chi parla alla radio */
+.radio { max-width: min(540px, 100vw - 540px); margin: 0; padding: 8px 16px; border-radius: 14px; background: rgb(18 24 29 / 0.82); border-left: 4px solid #7fd0a4; font-size: 17px; text-align: center; text-wrap: balance; }
 .radio b { margin-right: 8px; color: #a8e6c4; }
 .messaggio[data-tono='bene'] { background: #1f6b43; }
 .messaggio[data-tono='attenzione'] { background: var(--segnale); color: #1c1503; }

@@ -11,7 +11,7 @@ const DT = 1 / 10;
 
 /** Un volo finto: si sposta dove gli si dice, senza fisica. */
 function finto(m: Missione) {
-  const cose = new Map<string, StatoOggetto>((m.oggetti ?? []).map((o) => [o.id, { x: o.x, z: o.z, altezza: 0, fermo: true, salute: 1, affondato: false }]));
+  const cose = new Map<string, StatoOggetto>([...(m.oggetti ?? []), ...(m.trasporta ? [{ id: 'seahawk', ...m.trasporta }] : [])].map((o) => [o.id, { x: o.x, z: o.z, altezza: 0, fermo: true, salute: 1, affondato: false, detto: o.id === 'cassa' ? 'la cassa' : 'il carico' }]));
   const l: Lettura = {
     x: m.parte.x, z: m.parte.z, altezza: m.parte.altezza ?? 0, suolo: 0, prua: (m.parte.prua * Math.PI) / 180, posato: !m.parte.altezza, motore: 'acceso', hovering: false, distrutto: false, senzaCarburante: false,
     appeso: null, calato: false, vicino: false, inclinazione: 0, oggetto: (id) => cose.get(id) ?? null, verricello: { vuole: false, pronto: false, persona: false, sale: false }, aBordo: 0, prossima: m.naufraghi?.[0] ?? null,
@@ -28,6 +28,7 @@ function finto(m: Missione) {
     if (q.fa === 'sali') vai(l, q.altezza!);
     else if (q.fa === 'hovering') l.hovering = true;
     else if (q.fa === 'raggiungi') vai(q.dove!, 20);
+    else if (q.fa === 'cerca') vai(cose.get(q.cosa!)!, 30);
     else if (q.fa === 'fermo') vai(q.dove ?? l, 10);
     else if (q.fa === 'gira') l.prua = Math.atan2(q.dove!.x - l.x, l.z - q.dove!.z);
     else if (q.fa === 'atterra') vai(q.dove ?? l, 0);
@@ -56,7 +57,7 @@ describe('dati delle missioni', () => {
       for (const o of m.oggetti ?? []) expect(OGGETTI.some((k) => k.id === o.id), `${id}: ${o.id}`).toBe(true);
       for (const p of m.passi) {
         if (['raggiungi', 'consegna', 'gira'].includes(p.fa)) expect(p.dove, `${id}: ${p.frase}`).toBeDefined();
-        if (['aggancia', 'consegna'].includes(p.fa)) expect(m.oggetti?.some((o) => o.id === p.cosa), `${id}: ${p.frase}`).toBe(true);
+        if (['aggancia', 'consegna', 'cerca'].includes(p.fa)) expect(m.oggetti?.some((o) => o.id === p.cosa) || (p.cosa === 'seahawk' && !!m.trasporta), `${id}: ${p.frase}`).toBe(true);
         if (p.fa === 'recupera') expect(m.naufraghi?.length, id).toBeGreaterThan(0);
         if (p.dove) expect(Math.max(Math.abs(p.dove.x), Math.abs(p.dove.z)), id).toBeLessThan(mezzo - 600);
         expect(p.frase.length, `${id}: ${p.frase}`).toBeLessThan(46);
@@ -140,6 +141,47 @@ describe('motore delle missioni', () => {
       expect(v.p.finita).toBe(true);
       expect(vota(v.p.missione, v.p.misure).voci[2].stelle).toBe(1);
     }
+  });
+
+  it('più carichi di fila: ognuno al suo posto, e quello sbagliato va posato', () => {
+    const v = finto(trovaMissione('porto')!);
+    v.l.appeso = 'container';
+    v.passa(2);
+    expect(v.p.indice).toBe(0);
+    expect(v.p.obiettivo(v.l)).toMatchObject({ frase: 'Hai agganciato un’altra cosa' });
+    expect(v.p.obiettivo(v.l).aiuto).toContain('posalo');
+    v.l.appeso = null;
+    v.fai();
+    // posato il primo non si pretende più di averlo appeso
+    v.fai();
+    expect(v.p.indice).toBe(2);
+    expect(v.p.obiettivo(v.l).frase).toBe('L’altro è in fondo al molo');
+  });
+
+  it('nella tempesta si cerca a orecchio, senza freccia, e la voce dice il vero', () => {
+    const v = finto(trovaMissione('sabbia')!);
+    v.fai();
+    const o = v.cose.get('fuoristrada-deserto')!;
+    const senti = (dx: number, dz: number, prua: number) => {
+      Object.assign(v.l, { x: o.x + dx, z: o.z + dz, prua: (prua * Math.PI) / 180, altezza: 40 });
+      const k = v.p.obiettivo(v.l);
+      expect(k.dove).toBeNull();
+      return k.aiuto;
+    };
+    expect(senti(0, 420, 0)).toBe('“Siamo davanti a te, a circa 400 metri”');
+    expect(senti(-300, 0, 0)).toBe('“Siamo alla tua destra, a circa 300 metri”');
+    expect(senti(0, -200, 10)).toBe('“Siamo dietro di te, a destra, a circa 200 metri”');
+    expect(senti(0, 80, 40)).toBe('“Siamo davanti, un po’ a sinistra, vicinissimi: guarda in basso”');
+    v.passa(1);
+    expect(v.p.indice).toBe(1);
+    // sopra, ma troppo in alto per vederlo
+    Object.assign(v.l, { x: o.x, z: o.z + 20, altezza: 90 });
+    v.passa(1);
+    expect(v.p.indice).toBe(1);
+    expect(v.p.obiettivo(v.l).aiuto).toContain('Scendi');
+    v.l.altezza = 40;
+    v.passa(0.2);
+    expect(v.p.indice).toBe(2);
   });
 
   it('conta le persone, e un incidente non fa perdere quelle già salvate', () => {

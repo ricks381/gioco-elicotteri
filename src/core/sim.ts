@@ -57,7 +57,7 @@ function statoVolo(gioco: Gioco) {
 }
 
 /** Interfaccia di prova `window.__sim`: permette agli script di comandare il gioco a tempo fermo. */
-export function creaSim(gioco: Gioco, volo: { comincia: (m: Missione, presenta?: boolean) => Promise<void> } | null = null) {
+export function creaSim(gioco: Gioco, volo: { comincia: (m: Missione, presenta?: boolean, elicottero?: IdElicottero) => Promise<void> } | null = null) {
   return {
     versione: __VERSIONE__,
     gioco,
@@ -87,12 +87,12 @@ export function creaSim(gioco: Gioco, volo: { comincia: (m: Missione, presenta?:
       if (s.ora !== undefined) gioco.ora(s.ora);
       if (s.parti !== undefined) gioco.mostraParti(s.parti);
     },
-    /** Comincia una missione o una lezione (gli `id` di `src/missioni/dati.ts`), con o senza introduzione. Quella in corso è `gioco.incarico`. */
-    missione: async (id: string, presenta = false) => {
+    /** Comincia una missione o una lezione (gli `id` di `src/missioni/dati.ts`), con o senza introduzione, e con l'elicottero scelto dove si può. Quella in corso è `gioco.incarico`. */
+    missione: async (id: string, presenta = false, elicottero?: IdElicottero) => {
       const m = trovaMissione(id);
       if (!m) throw new Error(`Missione sconosciuta: ${id}`);
-      if (volo) await volo.comincia(m, presenta);
-      else await Incarico.comincia(gioco, m);
+      if (volo) await volo.comincia(m, presenta, elicottero);
+      else await Incarico.comincia(gioco, m, elicottero);
     },
     missioni: TUTTE,
     /** Luoghi con un nome sulla mappa. */

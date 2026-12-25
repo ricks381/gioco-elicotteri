@@ -7,12 +7,13 @@ import { schedaController } from './controller';
 import { el, numero, tasto, tastoChiudi } from './dom';
 import { posto, type NomeComando } from './leve';
 import { rigaCursore, rigaScelta } from './righe';
+import { schedaSalvataggio } from './salvataggio';
 import { Scritta } from './scritte';
 import { schedaSuoni } from './suoni';
 import type { InterfacciaVolo } from './volo';
 
 /** Scheda aperta l'ultima volta: riaprendo si riparte da lì. */
-let ultima: 'Gioco' | 'Suoni' | 'Controller' = 'Gioco';
+let ultima: 'Gioco' | 'Suoni' | 'Controller' | 'Salvataggio' = 'Gioco';
 
 /** Pagina delle impostazioni: ogni scelta vale subito e resta salvata su questo iPad. */
 export function mostraImpostazioni(gioco: Gioco, volo: InterfacciaVolo, ingressi: Ingressi, cambiate: () => void): void {
@@ -48,9 +49,9 @@ export function mostraImpostazioni(gioco: Gioco, volo: InterfacciaVolo, ingressi
   const apri = (quale: typeof ultima) => {
     ultima = quale;
     for (const b of schede.children) b.setAttribute('aria-pressed', String(b.textContent === quale));
-    corpo.replaceChildren(...(quale === 'Gioco' ? [schedaGioco()] : quale === 'Suoni' ? schedaSuoni(gioco, salva) : schedaController(ingressi, () => apri('Controller'))));
+    corpo.replaceChildren(...(quale === 'Gioco' ? [schedaGioco()] : quale === 'Suoni' ? schedaSuoni(gioco, salva) : quale === 'Controller' ? schedaController(ingressi, () => apri('Controller')) : schedaSalvataggio(gioco, ingressi, () => apri('Salvataggio'))));
   };
-  schede.append(...(['Gioco', 'Suoni', 'Controller'] as const).map((n) => tasto(n, '', () => {
+  schede.append(...(['Gioco', 'Suoni', 'Controller', 'Salvataggio'] as const).map((n) => tasto(n, '', () => {
     apri(n);
     pagina.scrollTop = 0;
   })));

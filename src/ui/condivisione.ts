@@ -6,18 +6,20 @@ const comeFile = (b: Blob, data = new Date()) => new File([b], `elicottero-${dat
 
 export const nomeCondividi = (): string => (navigator.canShare?.({ files: [comeFile(new Blob(['x']))] }) ? 'Condividi' : 'Scarica');
 
-/** Passa la foto al menu di condivisione di iPadOS. Safari lo permette solo dopo un tocco vero dello schermo. */
-export async function condividi(b: Blob, data?: Date): Promise<void> {
-  const file = comeFile(b, data);
+export const condividi = (b: Blob, data?: Date): Promise<boolean> => condividiFile(comeFile(b, data), 'Condividi');
+
+/** Passa un file al menu di condivisione di iPadOS. Safari lo permette solo dopo un tocco vero dello schermo. Dice se è uscito dal gioco. */
+export async function condividiFile(file: File, nomeTasto: string): Promise<boolean> {
   if (navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file] });
+      return true;
     } catch (e) {
       const { name } = e as Error;
-      if (name === 'NotAllowedError') avviso(['Per condividere Safari vuole un dito: tocca Condividi sullo schermo'], 6);
+      if (name === 'NotAllowedError') avviso([`Per condividere Safari vuole un dito: tocca ${nomeTasto} sullo schermo`], 6);
       else if (name !== 'AbortError') registraErrore(e);
     }
-    return;
+    return false;
   }
   const indirizzo = URL.createObjectURL(file);
   const a = el('a');
@@ -25,4 +27,5 @@ export async function condividi(b: Blob, data?: Date): Promise<void> {
   a.download = file.name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(indirizzo), 10_000);
+  return true;
 }

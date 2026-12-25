@@ -23,13 +23,15 @@ export function cercaAllarme(s: Sessione): Allarme | null {
   // non basta `posato`: a motori spenti l'assistenza molla i comandi anche per aria, e proprio lì serve l'avviso
   const inVolo = l.appoggio < 0.1 && l.altezza > 1;
   if (v.distrutto) return null;
-  if (l.vortice > 0.25) return { testo: 'Cadi nella tua stessa aria: {inclina|spingi avanti la leva destra|spingi avanti @}', tono: 'grave', suono: 'vortice', ogni: 1.6 };
+  if (l.vortice > 0.25) return { testo: 'Cadi nella tua aria: {inclina|spingi avanti la leva destra|spingi avanti @}', tono: 'grave', suono: 'vortice', ogni: 1.6 };
+  if (inVolo && v.plana) return { testo: 'Motori spenti: plana da solo, scegli dove posarti', tono: 'grave', suono: 'giriBassi', ogni: 2.4 };
   if (inVolo && v.motore.stato !== 'acceso') return { testo: 'Motori spenti: {scendi|abbassa la leva sinistra|tieni @} e plana', tono: 'grave', suono: 'giriBassi', ogni: 1.8 };
   if (inVolo && v.giri < CONFIG.volo.giriBassi) return { testo: 'Giri bassi: chiedi meno potenza', tono: 'grave', suono: 'giriBassi', ogni: 1.3, aspetta: CONFIG.volo.giriBassiPer };
   const p = v.adesso.posizione;
   const pericolo = inVolo && terrenoVicino({ x: p.x, z: p.z, quota: l.quota, altezza: l.altezza, vx: l.velocita.x, vy: l.velocita.y, vz: l.velocita.z }, (x, z) => s.rilievo.altezza(x, z));
   if (pericolo) return { testo: pericolo === 'giu' ? 'Scendi troppo in fretta: {sali|leva sinistra in su|tieni @}' : 'Terreno davanti: {sali|leva sinistra in su|tieni @}', tono: 'grave', suono: 'terreno', ogni: 1.4 };
   if (corda.troppo && corda.tensione > corda.capacita * 3) return { testo: `Troppo pesante: il gancio regge ${numero(corda.capacita)} kg`, tono: 'grave', suono: 'sovraccarico', ogni: 2.6 };
+  if (v.consumaCarburante && v.carburante <= 0 && !inVolo && !s.sulPiazzale) return { testo: 'Serbatoio vuoto: {riparti|dal pannello, Riparti dalla base}', tono: 'attenzione' };
   if (v.consumaCarburante && v.carburante < v.carattere.carburante * 0.08) return { testo: 'Carburante quasi finito: torna alla base', tono: 'grave', suono: 'carburante', ogni: 20 };
   if (s.rifornisce) return { testo: 'Rifornimento in corso', tono: 'bene' };
   return null;

@@ -65,7 +65,7 @@ export class AzioniVolo {
       fai: (s) => {
         const acceso = this.pilota.hovering(s.volo);
         suona(acceso ? 'acceso' : 'spento');
-        this.dico(acceso ? 'Hovering attivo: resta fermo, spostamenti lenti e precisi' : 'Hovering spento');
+        this.dico(acceso ? 'Hovering: resta fermo, si sposta piano' : 'Hovering spento');
       },
       perche: (s) => (s.volo.distrutto ? 'Elicottero distrutto' : null),
     },
@@ -82,9 +82,9 @@ export class AzioniVolo {
       perche: (s) => {
         const v = s.volo;
         if (v.distrutto) return 'Elicottero distrutto';
-        if (!gira(s)) return s.elicottero.impianti.prontoAlVolo ? null : 'Prima apri pale e coda {pieghe|dal pannello|con @}';
+        if (!gira(s)) return !s.elicottero.impianti.prontoAlVolo ? 'Prima apri pale e coda {pieghe|dal pannello|con @}' : v.consumaCarburante && v.carburante <= 0 ? 'Il serbatoio è vuoto' : null;
         // in volo si spengono solo in modalità realistica, per provare l'autorotazione
-        return v.controllo.posato || v.controllo.modalita === 'realistica' ? null : 'In volo i motori si spengono solo in modalità Realistica';
+        return v.controllo.posato || v.controllo.modalita === 'realistica' ? null : 'In volo si spengono solo in Realistica';
       },
       fai: (s) => {
         if (!gira(s)) return s.accendi();
@@ -99,7 +99,7 @@ export class AzioniVolo {
         const i = this.gioco.impostazioni;
         i.modalita = i.modalita === 'assistita' ? 'realistica' : 'assistita';
         this.salva();
-        this.dico(i.modalita === 'assistita' ? 'Assistita: se lasci tutto si ferma e tiene la quota' : 'Realistica: nessun aiuto, il collettivo resta dove lo lasci', 'normale', 5);
+        this.dico(i.modalita === 'assistita' ? 'Assistita: se lasci tutto si ferma da solo' : 'Realistica: nessun aiuto, il collettivo resta lì', 'normale', 5);
       },
     },
 
@@ -108,7 +108,7 @@ export class AzioniVolo {
       perche: (s) => {
         const { corda, soccorso } = s.operazioni;
         if (!corda.carico) return 'Niente da sganciare';
-        return corda.carico.persona && !soccorso!.puoSganciare ? 'Una persona appesa si sgancia solo quando tocca terra' : null;
+        return corda.carico.persona && !soccorso!.puoSganciare ? 'Una persona si sgancia solo a terra' : null;
       },
       nome: () => 'Sgancia la persona',
       fai: (s) => this.gancio.sgancia(s),

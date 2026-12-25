@@ -199,7 +199,7 @@ export const MISSIONI: readonly Missione[] = [
     id: 'rifugio',
     titolo: 'Rifugio',
     sunto: 'Viveri a 850 metri, con il vento forte',
-    intro: ['Al rifugio sono finiti i viveri, e tra poco arriva il brutto tempo.', 'Porta su la rete: il vento cresce con la quota, e sullo spiazzo si balla.'],
+    intro: ['Al rifugio sono finiti i viveri, e tra poco arriva il brutto tempo.', 'Porta su la rete: il vento cresce con la quota, e in cima passa gli 80 all’ora.'],
     elicottero: 'seahawk',
     scelta: true,
     parte: { x: 1590, z: -455, prua: 35, altezza: 30 },

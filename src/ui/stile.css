@@ -374,8 +374,9 @@ body:has(> :is(.elenco, .libero)) .interfaccia { visibility: hidden; }
 .mirino::after { width: 2px; height: 34px; }
 .mirino b { position: absolute; top: 128px; left: 50%; translate: -50% 0; white-space: nowrap; font-size: 20px; }
 
-/* destinazione: tacca sulla bussola, nome e distanza sotto */
-.nastro > .tacca-meta { position: absolute; top: 0; width: 0; height: 0; padding: 0; margin-left: -9px; border: solid transparent; border-width: 13px 9px 0; border-top-color: var(--segnale); }
+/* destinazione: tacca sulla bussola (bassa: non deve coprire le cifre), nome e distanza sotto */
+.nastro > .tacca-meta { position: absolute; top: 0; width: 0; height: 0; padding: 0; margin-left: -10px; border: solid transparent; border-width: 10px 10px 0; border-top-color: var(--segnale); }
+.nastro > .tacca-meta::before { content: none; }
 .meta { position: absolute; top: calc(max(20px, env(safe-area-inset-top)) + 70px); left: 50%; translate: -50% 0; padding: 3px 14px; border-radius: 10px; background: rgb(18 24 29 / 0.6); color: var(--segnale); font-size: 16px; font-weight: 700; white-space: nowrap; }
 .strumenti:has(.meta:not([hidden])) ~ .messaggi { margin-top: 26px; }
 

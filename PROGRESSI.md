@@ -269,7 +269,11 @@ Controlli: 281 test superati; prove con le dita 147 su 147 e con il controller 1
 
 ### Prove
 
-ESITI
+- **Pilota automatico** (`node tools/missioni.mjs`): finisce tutte le 5 lezioni e le 8 missioni con le dita e col controller in Assistita, e le 8 missioni con dita e controller anche in Realistica. Nell'ultimo giro nessun incidente. Missioni nuove in Assistita: da 3 minuti (gola, rifugio) a 5 e mezzo (porto).
+- **Casi brutti**: container sbagliato, container in mare, Seahawk caduto, incidente nel maltempo, uscita dalla tempesta e rientro, oltre a quelli della 7B (carico perso, carburante finito, pausa, uscita e ritorno, persona lasciata in mare). Nessuna missione si blocca.
+- **Dita** 181 controlli, **controller** 196, tutti superati (`interfaccia` e `controller` completi); test veloci 350 superati, 1 saltato.
+- **`tools/fluido.mjs`**: zero ricostruzioni, anche con la gente sul piazzale e col Seahawk appeso. Disegni nelle missioni: 59-94.
+- **WebGPU e WebGL2** uguali: differenze tra 0,47 e 1,51 su 255.
 
 ### Difetti trovati giocando e corretti
 
@@ -278,6 +282,13 @@ ESITI
 3. **Al Rifugio, sotto la pioggia, i monti erano quasi neri** contro un cielo chiaro. Ora con la pioggia la luce diffusa conta di più (`cielo.occhioPioggia`), come fa l'occhio.
 4. **Obiettivi e messaggi troppo lunghi** andavano a capo e coprivano la vista: accorciati, e il riquadro è un po' più largo.
 5. **La potenza mostrava "-0%"** scendendo veloci.
+
+Rigiocando si sono visti anche questi, corretti:
+
+- **Al porto la freccia per uscire portava dritti contro la prima gru.** Ora si esce a nord delle gru, e il cerchio sul piazzale è più lontano da loro.
+- **Sulla bussola "300" sembrava "600"**: una lineetta bianca sotto il triangolo dell'obiettivo cadeva sulla prima cifra.
+- **Rifugio**: l'elenco diceva 40 km/h di vento e in cima ce ne sono più di 80. Ora l'introduzione lo dice.
+- **Tempi per tre stelle** allargati a rifugio, gola e Seahawk appeso: li sfiorava perfino il pilota automatico.
 
 Altri, trovati dal pilota automatico: il Chinook misurava l'altezza dal Seahawk appeso invece che dal suolo; le consegne all'aeroporto passavano contro la torre; la rotta del Seahawk appeso sfiorava le gru.
 

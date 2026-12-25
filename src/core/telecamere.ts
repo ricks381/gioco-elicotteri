@@ -20,11 +20,14 @@ export class Telecamere {
   tipo: Telecamera = 'esterna';
   /** Sguardo scelto col dito: giro e altezza in radianti, zoom come moltiplicatore. */
   private readonly dito = { giro: 0, alto: 0, zoom: 1, fermo: 0, tocca: false, rientra: false };
-  private readonly esterna = { prua: 0, distanza: 1, alto: 0, pende: 0, scavalca: 0, corta: 1, bersaglio: new THREE.Vector3(), pronta: false };
+  private readonly esterna = { prua: 0, distanza: 1, alto: 0, pende: 0, scavalca: 0, corta: 1, meta: 0, bersaglio: new THREE.Vector3(), pronta: false };
   private readonly fissa = { posizione: new THREE.Vector3(), numero: 0, da: 0, fov: 40, coperta: 0 };
   private readonly libera = { posizione: new THREE.Vector3(), giro: 0, alto: 0, rollio: 0, fov: 45 };
   private tempo = 0;
   private scossa = 0;
+
+  /** Punto a terra da tenere in vista quando ci si arriva sopra (l'obiettivo di una missione). */
+  meta: { x: number; z: number } | null = null;
 
   constructor(private readonly motore: Motore, private readonly mondo: MondoFisico) {}
 
@@ -167,7 +170,7 @@ export class Telecamere {
         // guarda un po' verso dove si va, non solo dove punta il muso
         const verso = l.prua + limita(angolo(muove - l.prua), -0.5, 0.5) * gradino(l.suolo, 5, 20) * 0.6;
         if (!e.pronta) {
-          Object.assign(e, { prua: verso, distanza: lontano, alto: 0, pende, scavalca: 0, corta: 1 });
+          Object.assign(e, { prua: verso, distanza: lontano, alto: 0, pende, scavalca: 0, corta: 1, meta: 0 });
           e.bersaglio.copy(p);
         }
         e.prua += angolo(verso - e.prua) * (1 - Math.exp(-dt / c.ritardoPrua));
@@ -181,10 +184,15 @@ export class Telecamere {
           d.alto = insegui(d.alto, 0, 0.9, dt);
         }
         const giro = e.prua + d.giro;
-        const alto = c.elevazione * RAD + d.alto;
+        // sopra il punto dove posarsi sale e guarda in basso: altrimenti il cerchio sparisce sotto l'elicottero
+        const g = c.guardaMeta;
+        const m = this.meta;
+        const metri = m ? Math.hypot(m.x - p.x, m.z - p.z) : Infinity;
+        e.meta = insegui(e.meta, m && corda.riposto ? gradino(l.altezza, g.altezza[0]!, g.altezza[1]!) * (1 - gradino(metri, g.distanza[1]!, g.distanza[0]!)) : 0, 0.9, dt);
+        const alto = c.elevazione * RAD + d.alto + e.meta * g.gradi * RAD;
         // con la corda calata si allontana e guarda più in basso, fino a tenere insieme elicottero e carico
         e.pende = insegui(e.pende, pende, 0.9, dt);
-        const r = (e.distanza + e.pende * c.allarga) * d.zoom;
+        const r = (e.distanza * (1 + e.meta * g.allarga) + e.pende * c.allarga) * d.zoom;
         const bersaglio = e.bersaglio.clone();
         bersaglio.y += 1.1 + r * 0.03 - e.pende * c.segueCarico;
         const da = (su: number, quanto = 1) => {
@@ -211,6 +219,13 @@ export class Telecamere {
         pos.y = Math.max(pos.y + e.alto, this.mondo.superficie(pos.x, pos.z) + 1);
         camera.position.copy(pos);
         camera.up.set(0, 1, 0);
+        if (e.meta > 0.001) {
+          // a metà tra l'elicottero e il suolo che ha sotto
+          const via = Math.hypot(bersaglio.x - pos.x, bersaglio.z - pos.z);
+          const giu = (y: number) => Math.atan2(pos.y - y, via);
+          const mezzo = mescola(giu(bersaglio.y), giu(p.y - l.altezza), g.giu * e.meta);
+          bersaglio.y = pos.y - Math.tan(Math.min(mezzo, 1.45)) * via;
+        }
         camera.lookAt(bersaglio);
         fov = c.campoVisivo + 7 * corre;
         break;

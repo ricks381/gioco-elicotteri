@@ -97,8 +97,11 @@ export class Cortile {
     this.posato(p);
   }
 
+  /** Durante una missione gli oggetti sono i suoi: i posti scelti in Volo libero restano salvati come erano. */
+  sospeso = false;
+
   salva(): void {
-    salvaPosti(new Map(this.pezzi.map((p) => [p.id, p.posto])));
+    if (!this.sospeso) salvaPosti(new Map(this.pezzi.map((p) => [p.id, p.posto])));
   }
 
   /** Riporta tutto ai posti di partenza. */

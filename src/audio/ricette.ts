@@ -25,6 +25,9 @@ export const RICETTE = {
   spento: interfaccia([bip(620, 0, 0.12, 0.11), bip(415, 0.07, 0.16, 0.11)]),
   bene: interfaccia([bip(660, 0, 0.24, 0.12), bip(880, 0.1, 0.24, 0.12), bip(1320, 0.2, 0.5, 0.11)]),
   attenzione: interfaccia([bip(520, 0, 0.2, 0.16), bip(520, 0.18, 0.2, 0.16)]),
+  /** Una stella che si accende, e la missione compiuta. */
+  stella: interfaccia([bip(1047, 0, 0.45, 0.1), bip(1568, 0.05, 0.7, 0.09)]),
+  compiuta: interfaccia([bip(523, 0, 0.3, 0.18), bip(659, 0.13, 0.3, 0.18), bip(784, 0.26, 0.35, 0.18), bip(1047, 0.42, 1, 0.19)]),
   grave: interfaccia([bip(300, 0, 0.35, 0.22, 0.5), bip(230, 0.22, 0.55, 0.22, 0.5)]),
 
   // --- avvisi di volo: ognuno ha un suo ritmo e un suo disegno, si riconoscono senza leggere

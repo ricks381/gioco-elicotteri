@@ -20,7 +20,7 @@ export class Vento {
   /** Raffiche in più del maltempo, da sommare a quelle di sempre. */
   raffiche = 0;
   /** Direzione da cui soffia, in gradi: 0 = nord, 90 = est. */
-  da = 270;
+  da: number = CONFIG.vento.da;
   /** Quanto si sentono gli scossoni dietro il faro: 1 in Realistica, meno in Assistita. */
   scossoni = 1;
   /** Il faro dell'isolotto, se c'è: base e altezza della torre. */

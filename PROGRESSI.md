@@ -2,7 +2,7 @@
 
 ## A che punto siamo
 
-**Fase 6 (Effetti) approvata dall'utente il 24 dicembre 2026**, con la prova sull'iPad (sotto). La Fase 7 si fa in tre parti, e dopo ognuna si aspetta l'ok dell'utente: **7A Suoni è finita e pubblicata, da approvare**; poi 7B (menu, addestramento, missioni 1-3) e 7C (missioni 4-8, salvataggio). La richiesta completa è in `docs/fase7.md`.
+La Fase 7 si fa in tre parti, e dopo ognuna si aspetta l'ok dell'utente. **7A Suoni approvata il 24 dicembre 2026** ("ok procedi con la 7B"). **7B Menu, addestramento e missioni 1-3: finita e pubblicata, da approvare.** Poi la 7C (missioni 4-8, salvataggio). La richiesta completa è in `docs/fase7.md`.
 
 | Fase | Stato |
 |---|---|
@@ -14,19 +14,22 @@
 | Controller Xbox | fatto e approvato |
 | 5. Mondo | fatta e approvata, 60 fps su iPad |
 | 6. Effetti | fatta e approvata, 60 fps su iPad |
-| 7A. Suoni | fatta, da approvare |
-| 7B. Menu, addestramento, prime missioni | da fare |
+| 7A. Suoni | fatta e approvata |
+| 7B. Menu, addestramento, prime missioni | fatta, da approvare |
 | 7C. Altre missioni e salvataggio | da fare |
 | 8. Rifinitura | da fare |
 
-## Per chi comincia la 7B
+## Per chi comincia la 7C
 
-- **Da leggere**: `docs/fase7.md` (la richiesta dell'utente, parola per parola) e in `PROMPT.md` §16 (interfaccia e missioni), §19 (quando la fase è finita).
-- **Prima cosa: che cosa ha detto l'utente dei suoni.** Io non posso ascoltarli: il giudice è lui, dalla pagina `?suoni=1`. I valori da toccare sono tutti in `CONFIG.suoni`; dopo ogni modifica `node tools/suoni.mjs cartella` (misure) e `npm test`.
-- **Dove attaccarsi**: gli avvisi stanno in `src/ui/allarmi.ts`, la radio in `src/ui/radio.ts` (`Centralino` decide chi parla; `Radio.dici` fa dire una frase: le missioni useranno quella), gli eventi del volo in `Sessione.alEvento`. Le missioni vanno in `src/missioni`.
-- **Da sistemare per i "casi brutti" della 7C**: in modalità assistita, se i motori si spengono in volo (carburante finito) e i giri scendono sotto l'88%, l'assistenza molla i comandi e l'elicottero cade invece di planare (`Controllo.assistita`, ramo `!s.pronto`). L'avviso invece adesso resta acceso.
-- **Spazio per la grafica**: nelle viste peggiori si è vicini a 200 disegni e a 1,3 milioni di triangoli; la nuvola di sabbia usava 16,6 ms sui 16,7 disponibili prima di essere alleggerita. Indicatori e obiettivi: uno o due disegni in tutto. Il materiale del terreno usa già tutte le 16 immagini permesse.
-- **Attenzioni di Three.js**: in `CLAUDE.md`, "Tecnologia". A ogni modifica della grafica lanciare `node tools/fluido.mjs`.
+- **Da leggere**: `docs/fase7.md` (la richiesta dell'utente, parola per parola) e in `PROMPT.md` §16 (tabella delle missioni) e §19.
+- **Prima cosa: che cosa ha detto l'utente della 7B** (menu, lezioni, missioni 1-3, tempi delle stelle).
+- **Aggiungere una missione**: una voce in `MISSIONI` (`src/missioni/dati.ts`): luogo, ora, meteo, vento, mare, oggetti, naufraghi, passi, tempi. I verbi sono in `src/missioni/tipi.ts`. Elenco, mappa, segnale nel mondo, voto e pilota automatico la trovano da soli; un test controlla che i dati abbiano senso (`test/missioni.test.ts`).
+- **Tempi per le stelle**: il pilota automatico dice quanto ci mette (`node tools/missioni.mjs dita id`); tre stelle a circa una volta e mezza quel tempo, due a circa il doppio.
+- **Manca ancora nel motore, per le missioni 4-8**: elicottero "a scelta" (rifugio), il Seahawk come carico (fratello maggiore), meteo che cambia a metà, più consegne nello stesso cerchio (tre container).
+- **Da sistemare per i "casi brutti"**: in modalità assistita, se i motori si spengono in volo e i giri scendono sotto l'88%, l'assistenza molla i comandi e l'elicottero cade invece di planare (`Controllo.assistita`, ramo `!s.pronto`). Oggi in missione il carburante finito fa ripartire dal punto di controllo col pieno, quindi non blocca nulla.
+- **Salvataggio**: le stelle stanno in `elicotteri.missioni` (`src/missioni/archivio.ts`), gli oggetti in `elicotteri.oggetti`, impostazioni e controller nelle loro chiavi. Mancano esporta e importa.
+- **Radio**: `Radio.dici` in `src/ui/radio.ts` fa dire una frase.
+- **Spazio per la grafica**: nelle viste peggiori si è vicini a 200 disegni. Il segnale dell'obiettivo ne usa uno solo. Il materiale del terreno usa già tutte le 16 immagini permesse. A ogni modifica della grafica `node tools/fluido.mjs`.
 - **Blender** non è nel repository e in una macchina nuova può mancare. Versioni usate finora: Python 3.13, `bpy` 5.3.1, `numpy` 2.5.5, `scipy` 1.18.1, `pillow` 13.0.0, `scikit-image` 0.26.0. Serve anche a `npm run mondo` e `npm run piante`.
 - **Controller**: ogni funzione nuova ha bisogno di un comando su controller e touch (`docs/controller.md`, "Aggiungere una funzione nuova"). `npm test` lo controlla.
 
@@ -196,6 +199,36 @@ Controlli: 281 test superati; prove con le dita 147 su 147 e con il controller 1
 - "Giri bassi" suonava a ogni decollo a tutta leva del Seahawk, per un calo di mezzo secondo che è normale: ora avvisa solo se dura (`giriBassiPer`).
 - All'inizio di ogni volo si sentivano una decina di colpi: erano gli oggetti della mappa che si assestavano di qualche centimetro.
 
+## Fase 7B: cosa c'è
+
+- **Menu nuovo**: a sinistra Volo libero, Missioni, Addestramento, Impostazioni, Comandi, Altro; l'elicottero scelto resta al centro.
+- **Volo libero in una schermata**: elicottero, partenza, ora, meteo e mare, con il cielo che cambia mentre si sceglie.
+- **Motore di missioni unico** (`src/missioni/motore.ts`): una missione è una lista di passi in `dati.ts`. Nove verbi: sali, raggiungi, hovering, fermo, gira, aggancia, consegna, recupera, atterra.
+- **Le missioni preparano da sole** luogo, ora, meteo, vento, mare, oggetti e persone. Alla fine il mondo torna com'era, compresi gli oggetti spostati in Volo libero.
+- **Obiettivo**: una frase, un aiuto che cambia con ciò che si sta facendo (diverso per dita e controller), freccia e distanza, tacca sulla bussola, cerchio e colonna di luce nel mondo (un disegno solo), segno sulla mappa. Vicino al punto dove posarsi la telecamera sale e guarda in basso, così il cerchio non sparisce sotto l'elicottero.
+- **Punti di controllo** a ogni passo, "Riprova da capo" immediato, introduzione di due righe che si salta con un tocco o con A.
+- **Stelle** per tempo, precisione e delicatezza, con il perché di ogni voto e un consiglio. Record salvati.
+- **Addestramento in cinque lezioni**: decollo, traslazione, hovering, gancio, isolotto. Il pilota automatico le finisce in 17-61 secondi l'una.
+- **Missioni**: Primo volo, Posta per il faro, Uomo in mare. In quest'ultima tre persone col giubbotto galleggiano sulle onde vere, e salgono col verricello una alla volta.
+- Indirizzo: `?missione=uomo-in-mare` parte dall'introduzione di quella missione.
+
+### Prove
+
+- **`node tools/missioni.mjs`**: un pilota automatico muove davvero le leve sullo schermo o un controller finto, leggendo solo l'obiettivo e gli strumenti, e finisce lezioni e missioni con dita e controller, in Assistita e (le missioni) in Realistica.
+- **Casi brutti**: carico perso in mare e a terra, incidente (anche con una persona sul cavo e subito dopo l'arrivo), carburante finito, pausa a metà, uscita e ritorno, persona lasciata in mare. Nessuno blocca la missione.
+
+- Esiti: missioni 48 controlli su 48; test veloci 299 superati, 1 saltato; prove con le dita e con il controller tutte riuscite; WebGPU e WebGL2 uguali (differenze tra 0,47 e 1,51 su 255); `tools/fluido.mjs` a posto anche in missione: con il segnale e le persone in mare non si ricostruisce nulla.
+
+### Difetti trovati giocando e corretti
+
+- **Hovering in Realistica faceva cadere l'elicottero**: scendeva a 4 m/s mentre frenava e finiva nell'anello di vortice, che è vero ma dal pilota automatico non ci si aspetta. Ora scende più piano e se ne tira fuori.
+- **Una cassa appena sganciata si riagganciava mentre cadeva.** Ora ciò che precipita non si riprende.
+- **Il cerchio dove posarsi spariva** sotto l'elicottero negli ultimi metri.
+- **La colonna dell'obiettivo da lontano quasi non si vedeva**: ora è più larga.
+- **Sulla bussola due triangoli uguali** (prua e obiettivo): la prua ora è bianca.
+- Il cartellino "Persona da soccorrere" copriva il naufrago; alcune frasi andavano su due righe; il voto diceva "Perfetto" anche con una stella in meno.
+- In Volo libero il meteo cambiava troppo piano per vederlo mentre si sceglie.
+
 ## Richieste dell'utente da ricordare
 
 - Il suo controller è un Xbox Bluetooth. Il gioco deve essere giocabile al 100% da lì, nessuna azione esclusa.
@@ -249,7 +282,6 @@ Memoria grafica 230-254 MB, WebGPU attivo, nessun errore. Per i 60 fps ogni foto
 ## Problemi aperti
 
 - Seahawk: ripiegato è lungo 13,15 m contro i 12,5 veri, perché il modello ha la torretta sul muso. Il tessuto dei sedili è sfocato da meno di mezzo metro.
-- **Il costo vero degli effetti sull'iPad non è ancora misurato**: serve la prova di 60 secondi.
 - Vista da molto lontano, a bassa risoluzione, la nuvola di polvere ha una sagoma un po' squadrata.
 - Sul cemento i pezzetti di carta sollevati dal rotore, da vicino, sono semplici rombi bianchi.
 - Da lontano gli alberi sono figure piatte: girandoci attorno molto da vicino si nota il passaggio.
@@ -258,7 +290,6 @@ Memoria grafica 230-254 MB, WebGPU attivo, nessun errore. Per i 60 fps ogni foto
 - Se la corda tesa incontra uno spigolo (per esempio di un hangar) la si vede appoggiarsi, ma il tiro continua in linea retta: non si impiglia e non si arrotola.
 - Chinook: con la rampa chiusa resta aperta la parte alta del portello, come nei Chinook veri in volo con il portello superiore riposto. Dei tre ganci lavora quello centrale.
 - Chinook: guardando dritto in basso dall'abitacolo, le maniche del pilota sono tagliate.
-- Il volo è ancora muto: i suoni arrivano nella Fase 7.
 - Se la scheda video si interrompe compare un messaggio con "Riprova". Il recupero automatico è rimandato alla Fase 8.
 
 ## Decisioni
@@ -269,6 +300,8 @@ Memoria grafica 230-254 MB, WebGPU attivo, nessun errore. Per i 60 fps ogni foto
 - **Corda in due parti**: una fisica semplice (due estremi, una molla) che muove elicottero e carico, e una di 32 punti solo per l'aspetto. Così la corda non trema e non esplode mai.
 - **Calata con un tocco solo**: *Gancio* fa scendere la corda da solo fin quasi a terra, al massimo 15 m; il resto si cala con la freccia.
 - **Il caccia è solo un oggetto parcheggiato**: niente combattimento.
+- **Ora e meteo non sono più una voce del menu iniziale**: stanno in Volo libero, con tutto il resto. In volo il pannello c'è ancora.
+- **Un incidente in missione non fa ricominciare**: si riparte in aria dall'ultimo passo fatto, col pieno. Costa le stelle della delicatezza.
 
 - **Parti riconosciute da posizione e forma**, non dai nomi: nei file i nomi non sono utili. Le regole stanno in `tools/parti.mjs`.
 - **Texture in KTX2** per il Seahawk, con tre livelli di dettaglio. Dalla Fase 3 anche per il Chinook.

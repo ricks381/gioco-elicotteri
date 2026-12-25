@@ -26,6 +26,8 @@ export class Persona implements Agganciabile {
   readonly apice = new Vector3(0, ANELLO, 0);
   corda: Corda | null = null;
   altezza = 0;
+  /** Con il giubbotto di salvataggio galleggia più in alto. */
+  giubbotto = false;
   /** Prua, in radianti in senso orario visti da sopra, e velocità con cui gira. */
   giro = 0;
   gira = 0;
@@ -49,6 +51,10 @@ export class Persona implements Agganciabile {
     this.corpo.setEnabled(true);
     this.corpo.setTranslation({ x, y: this.mondo.sotto(x, sopra, z, this.corpo).quota + 0.01, z }, true);
     this.corpo.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    // in acqua comincia già a galla, non in piedi sulla superficie
+    const livello = this.mondo.acqua?.(x, z) ?? null;
+    if (livello !== null && livello - this.mondo.rilievo.altezza(x, z) > ALTA) this.corpo.setTranslation({ x, y: livello - CONFIG.soccorso.immersa[this.giubbotto ? 1 : 0]!, z }, true);
+    this.livello = livello;
     this.giro = prua;
     this.gira = 0;
     this.prima = this.adesso = this.posa();
@@ -80,17 +86,24 @@ export class Persona implements Agganciabile {
   }
 
   /** In acqua resta a galla con la testa fuori. */
-  private nuota(): void {
+  private nuota(dt: number): void {
     const p = this.corpo.translation();
     const livello = this.mondo.acqua?.(p.x, p.z) ?? null;
     const sotto = livello === null ? 0 : livello - p.y;
     this.inAcqua = sotto > 0.4;
-    if (sotto <= 0) return;
+    if (sotto <= 0) {
+      this.livello = null;
+      return;
+    }
     const v = this.corpo.linvel();
     const m = this.massa;
-    this.forza.add(new Vector3(-v.x * m * 0.8, m * 9.81 * Math.min(1.25, sotto / 1.35) - v.y * m * 2.5, -v.z * m * 0.8));
+    // sale e scende con l'onda, non contro
+    const sale = this.livello === null ? 0 : limita((livello! - this.livello) / dt, -3, 3);
+    this.livello = livello;
+    this.forza.add(new Vector3(-v.x * m * 0.8, m * 9.81 * Math.min(1.25, sotto / (this.giubbotto ? CONFIG.soccorso.immersa[1]! : CONFIG.soccorso.immersa[0]!)) - (v.y - sale) * m * 2.5, -v.z * m * 0.8));
   }
   inAcqua = false;
+  private livello: number | null = null;
 
   /** `verso` = prua a cui l'addetto la fa voltare quando è quasi arrivata; altrimenti gira piano da sola. */
   passo(dt: number, verso: number | null): void {
@@ -98,7 +111,7 @@ export class Persona implements Agganciabile {
     const c = this.corpo;
     if (!c.isEnabled()) return;
     if (!this.corda && c.isSleeping() && !this.inAcqua) return;
-    this.nuota();
+    this.nuota(dt);
     const volo = this.corda?.volo;
     if (volo) {
       this.tempo += dt;

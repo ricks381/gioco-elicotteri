@@ -1,37 +1,33 @@
 import type { Gioco, Vista } from '../core/gioco';
-import { ELICOTTERI, ID_ELICOTTERI, type IdElicottero } from '../vehicles/dati';
 import type { Ingressi } from '../input/ingressi';
+import { LEZIONI, MISSIONI } from '../missioni/dati';
+import { ELICOTTERI, ID_ELICOTTERI } from '../vehicles/dati';
 import { mostraAlbum } from './album';
 import { mostraComandi } from './comandi';
 import { mostraCrediti } from './crediti';
 import { mostraDiagnosi } from './diagnosi';
 import { el, numero, tasto, testoVersione } from './dom';
+import { fatte, mostraElenco } from './elenco';
 import { mostraImpostazioni } from './impostazioni';
-import { mostraOraMeteo } from './oraMeteo';
 import { avviaProva } from './prova';
 import { mostraProvaController } from './provaController';
 import { mostraSuoni } from './suoni';
 import type { InterfacciaVolo } from './volo';
+import { mostraVoloLibero } from './voloLibero';
 
-/** Spazio occupato a sinistra dalla scheda (stile.css), in punti. */
-const LARGHEZZA_SCHEDA = 350;
+/** Spazio occupato a sinistra dal menu e, in Volo libero, in basso (stile.css), in punti. */
+const LARGHEZZA_MENU = 330;
+const ALTEZZA_LIBERO = 400;
 
 const VISTE: [Vista, string][] = [['seahawk', 'Seahawk'], ['entrambi', 'Entrambi'], ['ch47', 'Chinook']];
 
-/** Menu della vetrina: scelta dell'elicottero, decollo, impostazioni; il resto sta sotto "Altro". */
+/** Menu della vetrina: a sinistra che cosa fare, al centro l'elicottero scelto. */
 export function creaMenu(gioco: Gioco, volo: InterfacciaVolo, ingressi: Ingressi): void {
-  const scheda = el('aside', 'scheda');
+  const targa = el('div', 'targa');
   const scelta = el('div', 'scelta');
   scelta.setAttribute('role', 'group');
   scelta.dataset.schede = '';
   scelta.setAttribute('aria-label', 'Elicottero da guardare');
-
-  const parti = tasto('Parti mobili', '', () => {
-    // l'elenco riguarda un elicottero alla volta
-    if (!gioco.partiVisibili && gioco.vista === 'entrambi') gioco.guarda('seahawk');
-    gioco.mostraParti(!gioco.partiVisibili);
-  });
-
   const tasti = VISTE.map(([vista, nome]) => {
     const b = tasto(nome, '', () => {
       gioco.guarda(vista);
@@ -41,30 +37,81 @@ export function creaMenu(gioco: Gioco, volo: InterfacciaVolo, ingressi: Ingressi
     return [vista, b] as const;
   });
 
-  const decolli = ID_ELICOTTERI.map((id: IdElicottero) => [id, tasto(`Vola col ${ELICOTTERI[id].nome}`, 'primario vola', () => void volo.vola(id))] as const);
-  for (const [, b] of decolli) b.dataset.primo = '';
+  /** In Volo libero l'elicottero sale sopra il pannello, altrimenti si sposta a destra del menu. */
+  const ricentra = () => {
+    if (gioco.sessione) return;
+    if (document.querySelector('.pagina.libero')) gioco.motore.spostaCentro(0, ALTEZZA_LIBERO / 2);
+    else gioco.motore.spostaCentro(LARGHEZZA_MENU / 2);
+  };
+
+  /** Voce del menu, con a destra quanto si è già fatto. */
+  const voce = (testo: string, tocco: () => void, nota?: () => string) => {
+    const b = tasto(testo, 'voce', tocco);
+    const n = el('small');
+    b.append(n);
+    return Object.assign(b, { scrivi: () => (n.textContent = nota?.() ?? '') });
+  };
+  const libero = voce('Volo libero', () => mostraVoloLibero(gioco, volo, ricentra));
+  libero.classList.add('primario');
+  libero.dataset.primo = '';
+  const voci = [
+    libero,
+    voce('Missioni', () => mostraElenco('missioni', volo), () => `${fatte.stelle()} di ${MISSIONI.length * 3} ★`),
+    voce('Addestramento', () => mostraElenco('lezioni', volo), () => (fatte.lezioni() ? `${fatte.lezioni()} di ${LEZIONI.length} ✓` : 'inizia da qui')),
+    voce('Impostazioni', () => mostraImpostazioni(gioco, volo, ingressi, () => {})),
+    voce('Comandi', () => mostraComandi(ingressi)),
+    voce('Altro', () => apri(true)),
+  ];
+  const principali = el('div', 'principali', ...voci);
+
+  const indietro = (tocco: () => void) => {
+    const b = voce('Indietro', tocco);
+    b.dataset.indietro = '';
+    return b;
+  };
+  const altre = el(
+    'div',
+    'altre',
+    indietro(() => apri(false)),
+    voce('Parti mobili', () => {
+      // l'elenco riguarda un elicottero alla volta
+      if (gioco.vista === 'entrambi') gioco.guarda('seahawk');
+      gioco.mostraParti(true);
+    }),
+    voce('Le mie foto', () => void mostraAlbum()),
+    voce('Ascolta i suoni', () => mostraSuoni(gioco)),
+    voce('Prova del controller', () => mostraProvaController(ingressi)),
+    voce('Diagnosi', () => void mostraDiagnosi(gioco)),
+    voce('Prova 60 s', () => void avviaProva(gioco)),
+    voce('Crediti', mostraCrediti),
+  );
+  altre.hidden = true;
+  const parti = el('div', 'parti');
+  parti.hidden = true;
+  const apri = (si: boolean) => {
+    altre.hidden = !si;
+    principali.hidden = si;
+  };
 
   function aggiorna(): void {
-    gioco.motore.spostaCentro(gioco.vista === 'entrambi' ? 0 : LARGHEZZA_SCHEDA / 2);
+    ricentra();
+    for (const v of voci) v.scrivi();
     for (const [vista, b] of tasti) b.setAttribute('aria-pressed', String(vista === gioco.vista));
-    parti.setAttribute('aria-pressed', String(gioco.partiVisibili));
-    scheda.replaceChildren();
     const id = ID_ELICOTTERI.find((x) => x === gioco.vista);
-    for (const [quale, b] of decolli) b.hidden = !!id && quale !== id;
-    scheda.hidden = !id;
-    if (!id) return;
-    const d = ELICOTTERI[id];
-    scheda.append(el('h1', '', `${d.sigla} ${d.nome}`));
-    if (!gioco.partiVisibili) {
-      const r = d.reale;
-      scheda.append(
-        el('p', '', `Peso a vuoto ${numero(r.pesoVuoto)} kg, massimo ${numero(r.pesoMassimo)} kg. Al gancio solleva ${numero(r.gancio)} kg. Rotore da ${numero(d.rotori[0]!.diametro, 2)} m.`),
-      );
-      return;
+    targa.hidden = !id;
+    if (id) {
+      const { reale: r, sigla, nome, rotori } = ELICOTTERI[id];
+      targa.replaceChildren(el('h1', '', `${sigla} ${nome}`), el('p', '', `Al gancio solleva ${numero(r.gancio)} kg. Pesa ${numero(r.pesoVuoto)} kg a vuoto, ha ${id === 'ch47' ? 'due rotori' : 'un rotore'} da ${numero(rotori[0]!.diametro, 1)} m.`));
     }
-    scheda.append(el('p', '', 'Scegli una parte: la telecamera ci va e la mostra.'));
-    scheda.append(
-      el('div', 'elenco-parti', ...d.parti.map((g) => {
+    const conParti = gioco.partiVisibili && !!id;
+    if (!parti.hidden && !conParti) apri(true);
+    parti.hidden = !conParti;
+    if (!conParti) return;
+    altre.hidden = principali.hidden = true;
+    parti.replaceChildren(
+      indietro(() => gioco.mostraParti(false)),
+      el('p', '', 'Scegli una parte: la telecamera ci va e la mostra.'),
+      el('div', 'elenco-parti', ...ELICOTTERI[id].parti.map((g) => {
         const b = tasto(g.nome, 'parte', () => gioco.provaParte(id, g));
         b.style.setProperty('--colore', `#${g.colore.toString(16).padStart(6, '0')}`);
         return b;
@@ -72,37 +119,14 @@ export function creaMenu(gioco: Gioco, volo: InterfacciaVolo, ingressi: Ingressi
     );
   }
 
-  const altre = el(
-    'div',
-    'altre',
-    parti,
-    tasto('Le mie foto', '', () => void mostraAlbum()),
-    tasto('Ascolta i suoni', '', () => mostraSuoni(gioco)),
-    tasto('Prova del controller', '', () => mostraProvaController(ingressi)),
-    tasto('Diagnosi', '', () => void mostraDiagnosi(gioco)),
-    tasto('Prova 60 s', '', () => void avviaProva(gioco)),
-    tasto('Crediti', '', mostraCrediti),
-  );
-  altre.hidden = true;
-  const apri = (si: boolean) => {
-    altre.hidden = !si;
-    altro.setAttribute('aria-expanded', String(si));
-  };
-  const altro = tasto('Altro', '', () => apri(!!altre.hidden));
-  altro.setAttribute('aria-expanded', 'false');
-
-  const barra = el('nav', 'barra', scelta, ...decolli.map(([, b]) => b));
-  const alto = el('nav', 'alto', tasto('Comandi', '', () => mostraComandi(ingressi)), tasto('Ora e meteo', '', () => mostraOraMeteo(gioco)), tasto('Impostazioni', '', () => mostraImpostazioni(gioco, volo, ingressi, () => {})), altro, altre);
-  const interfaccia = el('div', 'interfaccia', scheda, alto, barra, el('p', 'versione', testoVersione()), el('p', 'invito-controller', 'Hai un controller? Premi un tasto del controller'));
-  // B chiude prima l'elenco delle parti, poi il menu Altro
-  interfaccia.addEventListener('indietro', (e) => {
-    if (gioco.partiVisibili) gioco.mostraParti(false);
-    else if (!altre.hidden) apri(false);
-    else return;
-    e.preventDefault();
-  });
+  const interfaccia = el('div', 'interfaccia', el('nav', 'menu', principali, altre, parti, el('p', 'versione', testoVersione())), el('div', 'barra', targa, scelta), el('p', 'invito-controller', 'Hai un controller? Premi un tasto del controller'));
   document.body.append(interfaccia);
   gioco.alCambio = aggiorna;
+  // tornando da una missione si ritrova l'elenco, con le stelle appena prese
+  volo.allUscita = (m) => {
+    aggiorna();
+    if (m) mostraElenco(m.lezione ? 'lezioni' : 'missioni', volo, m);
+  };
   aggiorna();
 }
 

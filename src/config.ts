@@ -24,8 +24,8 @@ export const CONFIG = {
     acqua: { regge: 4, reggeAvanti: 14, affonda: 90, affondaRotto: 9 },
     /** Limiti di velocità verticale all'atterraggio, in m/s: perfetto, duro, con danni; oltre è un incidente. */
     atterraggio: { perfetto: 1.5, duro: 3, danni: 6 },
-    /** Anello di vortice nella modalità realistica: quanta spinta si perde e quanto scuote. */
-    vortice: { perdita: 0.5, scossa: 0.5 },
+    /** Anello di vortice nella modalità realistica: quanta spinta si perde, quanto scuote, e quanto ne resta con l'hovering acceso, che se ne tira fuori da solo. */
+    vortice: { perdita: 0.5, scossa: 0.5, conHovering: 0.3 },
     /** Carburante consumato, in kg per kWh, e rifornimento in kg al secondo. */
     consumo: 0.3,
     rifornimento: 15,
@@ -130,6 +130,8 @@ export const CONFIG = {
     /** Entro quanti metri dal gancio un oggetto è a portata, e quanti secondi dura l'aggancio. */
     portata: 2.5,
     tempoAggancio: 0.8,
+    /** Un oggetto che cade più veloce di così, in m/s, non si può agganciare. */
+    cade: 3,
     /** Modalità assistita: quanto resta dell'oscillazione a ogni giro (0,5 = si dimezza). */
     restaAssistita: 0.5,
     /** Oltre il peso massimo di questa frazione il limitatore non lascia salire l'elicottero. */
@@ -162,12 +164,19 @@ export const CONFIG = {
     passo: 0.8,
     /** Secondi per salire a bordo e per scendere a terra. */
     aBordo: 3,
+    /** In acqua: metri sotto la superficie, senza e con il giubbotto di salvataggio (è alta 1,75), e di quanti gradi il giubbotto la tiene sdraiata all'indietro. */
+    immersa: [1.35, 1.25],
+    sdraiata: 16,
+    /** Colori di giacca e berretto delle tre persone: la prima è quella del piazzale. */
+    abiti: [['#1a5aa3', '#bd3817'], ['#c99a14', '#24304a'], ['#2f6b47', '#8d8f8c']],
     /** Quanto si agita la mano di chi saluta, in metri, e quanti saluti al secondo. */
     saluto: 0.13,
     saluti: 1.15,
     /** Entro quanti metri si usa il modello completo; più lontano, quello leggero; oltre la seconda distanza, quello minimo. */
     dettaglio: 16,
     lontano: 60,
+    /** Oltre questi metri una persona è meno di un puntino: non si disegna. */
+    sparisce: 800,
   },
   /** Il Seahawk ripiegato appeso al Chinook: le cinghie si legano alla testa del rotore, come nei recuperi veri, e si riuniscono sul gancio a `apice` metri. Rispetto all'elicottero. */
   trasporto: {
@@ -228,6 +237,38 @@ export const CONFIG = {
       'barile-rifugio': ['barile', 2722, -2603, 0],
     },
   },
+  /** Missioni e addestramento: i valori normali dei passi (`src/missioni/dati.ts` può cambiarli uno per uno) e il voto. */
+  missioni: {
+    /** Raggio del cerchio, e di quello attorno a un oggetto o a una persona da raggiungere, in metri. */
+    raggio: 12,
+    raggioOggetto: 4,
+    raggioPersona: 3,
+    /** "Resta fermo": secondi, velocità massima in m/s e altezza massima dal suolo. */
+    secondi: 3,
+    fermo: 1.3,
+    altezza: 40,
+    /** Gradi entro cui il muso guarda il segnale. */
+    prua: 12,
+    /** Si consiglia di frenare quando mancano questi secondi al cerchio. */
+    frenata: 5,
+    /** Voto per la precisione: errore medio, come parte del raggio, per tre stelle e per due. */
+    precisione: { bene: 0.4, medio: 0.7 },
+    /** Gradi di inclinazione del cavo, con una persona appesa, che valgono l'errore massimo. */
+    cavoStorto: 34,
+    /** Danni al carico che costano una sola stella. */
+    danniLievi: 0.25,
+    /** Ripartenza dal punto di controllo: altezza minima dal suolo, e metri d'aria sotto il carico appeso. */
+    ripartenza: { altezza: 12, sottoCarico: 6 },
+    /**
+     * Segnale nel mondo. Colonna di luce: altezza, larghezza in metri, e quanta parte della distanza resta larga da lontano perché si veda.
+     * Attorno al cerchio una parete sfumata, alta una parte del raggio tra un minimo e un massimo. Forza della luce di giorno e di notte.
+     */
+    segnale: { alto: 300, largo: 1.1, lontano: 0.011, parete: [0.2, 1.3, 14], giorno: 4, notte: 1.4 },
+    /** Un carico è perso quando è sotto il pelo dell'acqua di questi metri. */
+    affonda: 2.5,
+    /** Dopo l'ultimo passo: secondi per godersi l'arrivo prima del voto. */
+    respiro: 2.2,
+  },
   /** Mappa a schermo intero. Le grandezze sono in punti dello schermo per metro di terreno. */
   mappa: {
     /** Appena aperta, attorno all'elicottero; e il massimo ingrandimento. */
@@ -262,6 +303,8 @@ export const CONFIG = {
     fini: 0.4,
     /** Con l'hovering acceso la velocità richiesta non supera questi m/s. */
     hoveringMassimo: 4.5,
+    /** In realistica, con l'hovering acceso, non si scende da fermi più in fretta di così (m/s): oltre c'è l'anello di vortice. */
+    hoveringScende: 2.8,
   },
 
   /** Controller Xbox (e simili). Ciò che si può cambiare anche dal menu parte da qui. */
@@ -390,6 +433,8 @@ export const CONFIG = {
     /** Se un edificio copre l'elicottero la telecamera esterna si avvicina, ma mai a meno di questi metri. */
     vicinissima: 9,
     segueCarico: 0.5,
+    /** Sopra un punto da raggiungere l'esterna sale e guarda in basso, per tenerlo in vista: gradi in più, quanto si allontana (0,4 = 40% in più), quanto guarda verso terra (0 = solo l'elicottero, 1 = solo il suolo), e tra quali metri di altezza e di distanza. */
+    guardaMeta: { gradi: 34, allarga: 0.4, giu: 0.4, altezza: [5, 30], distanza: [90, 35] },
     /** Secondi di ritardo dietro alla posizione e alla prua. */
     ritardo: 0.045,
     ritardoPrua: 0.45,
@@ -539,6 +584,8 @@ export const CONFIG = {
   },
 
   vento: {
+    /** Da dove soffia di solito, in gradi: 0 = nord, 270 = ovest, dal mare. */
+    da: 270,
     /** Quanto le raffiche cambiano la velocità media (0,35 = ±35%) e ogni quanti secondi. */
     raffiche: 0.35,
     periodoRaffiche: 7,

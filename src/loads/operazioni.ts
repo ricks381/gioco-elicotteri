@@ -13,10 +13,17 @@ import { Cinghie, type DatiImbraco } from './cinghie';
 import type { Cortile, Pezzo } from './cortile';
 import type { IdCarico } from './dati';
 import { vistoDa, type Imbraco } from './imbraco';
+import type { Posto } from './posti';
 import { Soccorso, type EventoSoccorso } from './soccorso';
 import { Squadra } from './squadra';
 
 export type EventoCarico = { tipo: 'aggancio'; chi: Agganciabile } | { tipo: 'sgancio'; chi: Agganciabile } | { tipo: 'botta'; chi: Agganciabile; velocita: number; salute: number } | { tipo: 'tesa' };
+
+/** Dove sta un oggetto e quanto è intatto. */
+export interface StatoOggetto {
+  posto: Posto;
+  salute: number;
+}
 
 interface Oggetto {
   pezzo: Pezzo;
@@ -73,10 +80,10 @@ export class Operazioni {
     return t.volo.trasportato ? t : null;
   }
 
-  private posa(p: Pezzo, c: Carico): void {
+  /** `appoggia` = si mette su ciò che c'è davvero lì sotto (molo, strada o prato), come al posto di partenza. */
+  private posa(p: Pezzo, c: Carico, appoggia = false): void {
     const { posizione, rotazione } = p.posto;
-    // al posto di partenza si appoggia a ciò che c'è davvero lì sotto: molo, strada o prato
-    const inizio = p.posto === p.inizio;
+    const inizio = appoggia || p.posto === p.inizio;
     c.metti(posizione, inizio ? undefined : posizione.y, rotazione);
     // e lì si disegna da subito, senza doversi assestare quando comincia il volo
     if (inizio) {
@@ -191,8 +198,13 @@ export class Operazioni {
   }
 
   /** Appende subito un oggetto, per cominciare già in volo con il carico. */
-  appendiSubito(id: IdCarico, metri: number): void {
-    const o = this.oggetti.find((x) => x.pezzo.cosa === id)!;
+  appendiSubito(cosa: IdCarico, metri: number): void {
+    this.appendi(this.oggetti.find((x) => x.pezzo.cosa === cosa)!.pezzo.id, metri);
+  }
+
+  /** Appende subito proprio quell'oggetto. */
+  appendi(id: string, metri: number): void {
+    const o = this.oggetti.find((x) => x.pezzo.id === id)!;
     this.corda.cala(Math.max(metri, CONFIG.corda.minima));
     o.carico.appendi(this.corda);
     this.attrezzo.stendi();
@@ -212,6 +224,38 @@ export class Operazioni {
       const p = o.carico.adesso.posizione;
       if (Math.hypot(p.x - x, p.z - z) < raggio) this.aCasa(o);
     }
+  }
+
+  /** Come stanno adesso tutti gli oggetti, per poterli rimettere così. */
+  fotografa(): Map<string, StatoOggetto> {
+    return new Map(this.oggetti.map(({ pezzo, carico }) => {
+      const { posizione, rotazione } = carico.adesso;
+      return [pezzo.id, { posto: pezzo.vivo ? { posizione: posizione.clone(), rotazione: rotazione.clone() } : pezzo.posto, salute: carico.salute }];
+    }));
+  }
+
+  rimetti(stati: ReadonlyMap<string, StatoOggetto>): void {
+    for (const o of this.oggetti) {
+      const s = stati.get(o.pezzo.id);
+      if (s) this.sposta(o, s.posto, false, s.salute);
+    }
+  }
+
+  /** Tutti gli oggetti ai posti di partenza, tranne quelli indicati, che si appoggiano dove si vuole. */
+  disponi(altrove: readonly { id: string; x: number; z: number; prua: number }[]): void {
+    for (const o of this.oggetti) {
+      const a = altrove.find((k) => k.id === o.pezzo.id);
+      if (!a) this.aCasa(o);
+      else this.sposta(o, { posizione: new THREE.Vector3(a.x, 0, a.z), rotazione: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(-a.prua)) }, true, 1);
+    }
+  }
+
+  private sposta(o: Oggetto, posto: Posto, appoggia: boolean, salute: number): void {
+    o.pezzo.posto = posto;
+    o.pezzo.imbraco.posa();
+    this.posa(o.pezzo, o.carico, appoggia);
+    this.cortile.posato(o.pezzo);
+    o.carico.salute = salute;
   }
 
   riordina(): void {

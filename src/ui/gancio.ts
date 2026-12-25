@@ -234,7 +234,8 @@ export class ComandiGancio {
   private indicaPersona(s: Sessione): boolean {
     const { operazioni: o } = s;
     const r = o.soccorso;
-    if (!r || !o.alVerricello || !r.vuole || r.fase !== 'terra' || r.salva || o.corda.presa) return false;
+    // in missione bastano la freccia e la colonna dell'obiettivo
+    if (!r || s.obiettivo || !o.alVerricello || !r.vuole || r.fase !== 'terra' || r.salva || o.corda.presa) return false;
     const { camera } = this.gioco.motore;
     const t = r.persona.adesso.posizione;
     const q = t.clone().setY(t.y + 2.3).applyMatrix4(camera.matrixWorldInverse);

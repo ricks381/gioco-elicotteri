@@ -576,13 +576,13 @@
   },
   "persone": {
     "triangoli": {
-      "lod0": 28645,
-      "lod1": 11992,
-      "lod2": 2852
+      "lod0": 30145,
+      "lod1": 12654,
+      "lod2": 2995
     },
     "texture": {
-      "persone-colore": 1.6,
-      "persone-normali": 2.04,
+      "persone-colore": 1.62,
+      "persone-normali": 2.05,
       "persone-orm": 0.43
     }
   }

@@ -11,7 +11,7 @@ export function schermata(): HTMLElement | null {
     if (e) return e;
   }
   const pagine = document.querySelectorAll<HTMLElement>('.pagina:not([hidden])');
-  return pagine[pagine.length - 1] ?? document.querySelector<HTMLElement>('.pausa');
+  return pagine[pagine.length - 1] ?? document.querySelector<HTMLElement>('.pausa') ?? document.querySelector<HTMLElement>('.carta');
 }
 
 /** Dice agli ingressi quale schermata è viva: da questo dipende cosa fa ogni tasto. */

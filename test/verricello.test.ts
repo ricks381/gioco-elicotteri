@@ -31,7 +31,7 @@ function scena(altezza: number) {
   const s = new Soccorso(mondo, v, impianti);
   const eventi: EventoSoccorso['tipo'][] = [];
   s.alEvento = (e) => eventi.push(e.tipo);
-  pulisci = [() => gancio.libera(), () => s.corda.libera(), () => s.persona.togli(), () => v.libera()];
+  pulisci = [() => gancio.libera(), () => s.corda.libera(), () => s.persone.forEach((p) => p.togli()), () => v.libera()];
   const fai = (secondi: number, basta?: () => boolean) => {
     for (let i = 0; i < Math.round(secondi / DT); i++) {
       impianti.passo(DT);
@@ -88,6 +88,69 @@ describe('il verricello', () => {
     const p = s.persona.adesso.posizione;
     expect(p.y - mondo.sotto(p.x, p.y + 1, p.z, s.persona.corpo).quota).toBeLessThan(0.1);
     s.azzera();
+    expect(s.persona.adesso.posizione.x).toBeCloseTo(PX, 1);
+  });
+
+  it('tre naufraghi col giubbotto galleggiano sulle onde e salgono uno alla volta', () => {
+    let tempo = 0;
+    // onde di un metro ogni sei secondi, sopra un fondale di otto metri
+    mondo.acqua = (x) => 8 + 0.5 * Math.sin((tempo * 2 * Math.PI) / 6 + x / 8);
+    const { v, s, eventi, fai, pronti } = scena(20);
+    pulisci.push(() => (mondo.acqua = null));
+    s.prepara({ fuori: [{ x: 0, z: 0 }, { x: 14, z: 5 }, { x: -6, z: 16 }], dentro: 0 });
+    const passa = (secondi: number, basta?: () => boolean) => {
+      for (let i = 0; i < secondi * 20; i++) {
+        tempo += 0.05;
+        if (fai(0.05, basta)) return true;
+      }
+      return false;
+    };
+    passa(6);
+    const [vx, , vz] = v.dati.volo.verricello!;
+    for (let i = 0; i < 40; i++) {
+      passa(0.25);
+      for (const p of s.persone) {
+        const { x, y, z } = p.adesso.posizione;
+        expect(Math.abs(mondo.acqua!(x, z)! - y - CONFIG.soccorso.immersa[1]!), 'segue l’onda').toBeLessThan(0.3);
+        expect(p.inAcqua).toBe(true);
+      }
+    }
+    pronti();
+    for (let n = 1; n <= 3; n++) {
+      const chi = s.fuori[0]!;
+      const { x, z } = chi.adesso.posizione;
+      v.riparti({ x: x - vx, z: z - vz, altezza: 12 });
+      v.comandi.hovering = true;
+      passa(1.2);
+      expect(s.persona, 'si occupa della più vicina').toBe(chi);
+      s.corda.comando = 1;
+      expect(passa(20, () => s.corda.vicino === chi), `${n}: a portata`).toBe(true);
+      s.corda.comando = 0;
+      expect(s.corda.attacca(chi)).toBe(true);
+      passa(1);
+      s.corda.comando = -1;
+      expect(passa(25, () => s.aBordo === n && s.fase !== 'sale'), `${n}: a bordo`).toBe(true);
+      expect(s.fuori.length).toBe(3 - n);
+      expect(v.passeggeri).toBe(80 * n);
+      passa(3);
+    }
+    expect(s.fase).toBe('bordo');
+    expect(eventi.filter((e) => e === 'aBordo').length).toBe(3);
+    // al punto di controllo: due già salve, una ancora in acqua
+    s.prepara({ fuori: [{ x: 0, z: 0 }], dentro: 2 });
+    expect([s.aBordo, s.fuori.length, s.fase, v.passeggeri]).toEqual([2, 1, 'terra', 160]);
+    // a terra scendono una dopo l'altra, e poi torna la persona del piazzale
+    mondo.acqua = null;
+    s.prepara({ fuori: [], dentro: 3 });
+    v.riparti({ x: 60, z: 0 });
+    s.faiScendere();
+    expect(passa(20, () => s.aBordo === 0)).toBe(true);
+    expect(v.passeggeri).toBe(0);
+    passa(1);
+    const [a, b, c] = s.fuori.map((p) => p.adesso.posizione);
+    expect(Math.min(a!.distanceTo(b!), b!.distanceTo(c!))).toBeGreaterThan(0.5);
+    s.prepara(null);
+    expect(s.dove).toHaveLength(1);
     expect(s.persona.adesso.posizione.x).toBeCloseTo(PX, 1);
   });
 

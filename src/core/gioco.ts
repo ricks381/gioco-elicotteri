@@ -30,6 +30,9 @@ import type { Rilievo } from '../world/rilievo';
 import type { Suolo } from '../world/suolo';
 import { caricaSuperfici, FILE_SUPERFICI } from '../world/superfici';
 import { Terreno } from '../world/terreno';
+import type { Incarico } from '../missioni/incarico';
+import { Segnale } from '../missioni/segnale';
+import type { Partenza } from '../physics/volo';
 import { CicloFisso } from './ciclo';
 import { registraErrore, scarica } from './errori';
 import { caricaImpostazioni } from './impostazioni';
@@ -116,6 +119,11 @@ export class Gioco {
   /** Gli oggetti da sollevare: arrivano subito dopo l'avvio, per non far aspettare la prima immagine. */
   cortile: Cortile | null = null;
   private inArrivo: Promise<Cortile> | null = null;
+  /** La missione in corso, con il vento e il mare che vuole lei. */
+  incarico: Incarico | null = null;
+  imposto: { vento: { vento: number; raffiche: number; da: number }; mare: number } | null = null;
+  /** Cerchio e colonna di luce dove bisogna andare. */
+  private readonly segnale = new Segnale();
   private tempo = 0;
   private disegnato = 0;
   /** Vista dal gancio in un angolo. */
@@ -196,7 +204,7 @@ export class Gioco {
     this.superficie = this.leggiSuolo(terraVera);
     this.effetti = new Effetti(await sbuffi, this.composizione, this.superficie, this.terreno.quota);
     this.pioggia = new Pioggia(this.terreno.quota);
-    scena.add(this.effetti.granelli.mesh, this.pioggia.gruppo);
+    scena.add(this.effetti.granelli.mesh, this.pioggia.gruppo, this.segnale.mesh);
     this.riquadro.superflui = ['granelli', 'pioggia', 'erba', 'orizzonte', 'gabbiani', 'aria', 'maniche', 'barche-largo'].map((n) => scena.getObjectByName(n)!);
     for (const id of ID_ELICOTTERI) scena.add(this.elicotteri.get(id)!.radice);
     this.alPosto();
@@ -274,7 +282,7 @@ export class Gioco {
   /** Le persone del verricello arrivano dopo, senza far aspettare. Senza rete si riprova al volo seguente. */
   arruolata: Promise<void> | null = null;
 
-  private arruola(s: Sessione): Promise<void> {
+  arruola(s: Sessione): Promise<void> {
     return (this.arruolata ??= (async () => {
       try {
         const { Squadra } = await import('../loads/squadra');
@@ -291,7 +299,7 @@ export class Gioco {
   }
 
   /** Comincia a volare: dal posto sul piazzale, o da un punto preciso. */
-  async vola(id: IdElicottero, dove?: { x: number; z: number; altezza: number; prua: number }): Promise<Sessione> {
+  async vola(id: IdElicottero, dove?: Partenza): Promise<Sessione> {
     const s = await this.prepara();
     void this.arruola(s);
     this.fermaProva();
@@ -315,6 +323,8 @@ export class Gioco {
     this.congelato = false;
     this.rallenta = 1;
     s.finisci();
+    this.incarico?.chiudi();
+    this.incarico = null;
     // senza volo nessuno la fa avanzare: resterebbe ferma a mezz'aria nella vetrina
     this.effetti.svuota();
     this.alPosto();
@@ -421,11 +431,12 @@ export class Gioco {
   private passo(dt: number): void {
     this.tempo += dt;
     // il vento della tempesta alza il mare anche se nelle impostazioni è calmo
-    this.onde.voluto = Math.max(CONFIG.mare.scelte[this.impostazioni.mare], this.meteo.adesso.vento * CONFIG.mare.colVento);
+    this.onde.voluto = this.imposto?.mare ?? Math.max(CONFIG.mare.scelte[this.impostazioni.mare], this.meteo.adesso.vento * CONFIG.mare.colVento);
     this.onde.passo(dt);
     if (this.sessione) {
-      this.sessione.soffia(this.meteo.adesso);
+      this.sessione.soffia(this.imposto?.vento ?? this.meteo.adesso);
       this.sessione.passo(dt);
+      this.incarico?.passo(dt);
       this.effetti.passo(dt, this.sessione.volo, this.sessione.elicottero.radice, this.cielo.direzione);
       return;
     }
@@ -492,6 +503,7 @@ export class Gioco {
     this.faiCielo(vento, dtCielo);
     this.piove(vento, ora, dtCielo);
     this.sporca(this.congelato ? 0 : dt);
+    this.segna(ora, dt);
     this.faiOmbre(alto, dt);
     this.terreno.aggiorna(camera);
     this.mare.aggiorna(camera, this.cielo.sole, this.cielo.direzione);
@@ -506,6 +518,13 @@ export class Gioco {
     Funi.guarda(camera, this.motore.renderer.domElement.height);
     this.cortile?.aggiorna(camera);
     this.sessione?.operazioni.squadra?.guardataDa(camera);
+  }
+
+  private segna(ora: number, dt: number): void {
+    const s = this.sessione;
+    const meta = s && s.telecamere.tipo !== 'foto' ? s.obiettivo : null;
+    const chi = s?.operazioni.corda.carico?.corpo.translation() ?? s?.volo.adesso.posizione ?? this.dovEra;
+    this.segnale.aggiorna(meta, new THREE.Vector3().copy(chi as THREE.Vector3), (x, z) => Math.max(0, s!.visitatore.mondo.appoggio(x, z).quota), THREE.MathUtils.smoothstep(this.cielo.altezzaSole, -0.1, 0.3), ora, dt);
   }
 
   /** Fa passare le ore e cambiare il tempo, e tiene il cielo attorno alla telecamera. */

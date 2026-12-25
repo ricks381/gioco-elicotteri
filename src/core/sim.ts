@@ -1,6 +1,9 @@
 import * as THREE from 'three/webgpu';
 import { ascoltatore, statoAudio } from '../audio/motore';
 import { CONFIG } from '../config';
+import { trovaMissione, TUTTE } from '../missioni/dati';
+import { Incarico } from '../missioni/incarico';
+import type { Missione } from '../missioni/tipi';
 import type { IdMeteo } from '../world/meteo';
 import type { IdCarico } from '../loads/dati';
 import type { IdElicottero } from '../vehicles/dati';
@@ -54,7 +57,7 @@ function statoVolo(gioco: Gioco) {
 }
 
 /** Interfaccia di prova `window.__sim`: permette agli script di comandare il gioco a tempo fermo. */
-export function creaSim(gioco: Gioco) {
+export function creaSim(gioco: Gioco, volo: { comincia: (m: Missione, presenta?: boolean) => Promise<void> } | null = null) {
   return {
     versione: __VERSIONE__,
     gioco,
@@ -84,9 +87,17 @@ export function creaSim(gioco: Gioco) {
       if (s.ora !== undefined) gioco.ora(s.ora);
       if (s.parti !== undefined) gioco.mostraParti(s.parti);
     },
-    /** Comincia un volo. Con `altezza` maggiore di zero si parte già in aria. */
+    /** Comincia una missione o una lezione (gli `id` di `src/missioni/dati.ts`), con o senza introduzione. Quella in corso è `gioco.incarico`. */
+    missione: async (id: string, presenta = false) => {
+      const m = trovaMissione(id);
+      if (!m) throw new Error(`Missione sconosciuta: ${id}`);
+      if (volo) await volo.comincia(m, presenta);
+      else await Incarico.comincia(gioco, m);
+    },
+    missioni: TUTTE,
     /** Luoghi con un nome sulla mappa. */
     luoghi: POSTI,
+    /** Comincia un volo. Con `altezza` maggiore di zero si parte già in aria. */
     vola: async (id: IdElicottero, dove?: { x: number; z: number; altezza?: number; prua?: number; mappa?: boolean }) => {
       await gioco.vola(id, dove && { altezza: 0, prua: 0, ...suMappa(dove) });
     },

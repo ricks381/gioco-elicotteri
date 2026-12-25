@@ -226,8 +226,14 @@ function vetro(m: THREE.Material, stato: Stato): THREE.Material {
   return v;
 }
 
+/** Colori dei vestiti, da cambiare al volo. */
+export interface Abiti {
+  giacca: THREE.UniformNode<'color', THREE.Color>;
+  berretto: THREE.UniformNode<'color', THREE.Color>;
+}
+
 /** Piloti e altre persone: mani e piedi si muovono spostando i vertici secondo il loro peso. */
-export function persona(m: THREE.MeshStandardMaterial, stato: Pick<Stato, 'arti' | 'busto'>): THREE.Material {
+export function persona(m: THREE.MeshStandardMaterial, stato: Pick<Stato, 'arti' | 'busto'>, abiti?: Abiti): THREE.Material {
   // dal posto di pilotaggio il busto e le maniche sono tagliati: dentro si vede stoffa scura, non il pavimento
   const v = new THREE.MeshStandardNodeMaterial({ map: m.map, side: THREE.DoubleSide, shadowSide: THREE.BackSide });
   v.name = m.name;
@@ -237,7 +243,14 @@ export function persona(m: THREE.MeshStandardMaterial, stato: Pick<Stato, 'arti'
   v.positionNode = positionLocal.add(a.mul(p.x).add(b.mul(p.y)).add(c.mul(p.z)).add(d.mul(p.w)).div(modelScale));
   v.maskNode = positionView.length().greaterThan(stato.busto);
   const orm = texture(m.roughnessMap!, uv());
-  v.colorNode = texture(m.map!, uv()).rgb.mul(mix(float(0.55), float(1), orm.r)).mul(mix(float(0.06), float(1), smoothstep(-0.1, 0.1, faceDirection)));
+  let stoffa: Tre = texture(m.map!, uv()).rgb;
+  if (abiti) {
+    // nell'immagine la giacca è l'unica cosa azzurra e il berretto l'unica rossa: si ritingono conservando pieghe e ombre
+    const blu = smoothstep(0.05, 0.14, stoffa.b.sub(stoffa.r));
+    const rosso = smoothstep(0.26, 0.34, stoffa.r.sub(stoffa.g));
+    stoffa = mix(mix(stoffa, abiti.giacca.mul(stoffa.b.div(0.37)), blu), abiti.berretto.mul(stoffa.r.div(0.51)), rosso);
+  }
+  v.colorNode = stoffa.mul(mix(float(0.55), float(1), orm.r)).mul(mix(float(0.06), float(1), smoothstep(-0.1, 0.1, faceDirection)));
   v.roughnessNode = orm.g;
   v.metalnessNode = float(0);
   v.aoNode = orm.r;

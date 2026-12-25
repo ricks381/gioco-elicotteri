@@ -27,19 +27,19 @@ async function volo(parametri, scene, { rifai = false, tempi = false } = {}) {
         const s = window.__sim;
         await s.gioco.arruolata;
         s.imposta({ risoluzione: 0.5 });
-        new Function('s', codice)(s);
+        await new Function('s', `return (async () => { ${codice} })()`)(s);
         const uno = async () => { s.gioco.avanza(1000 / 60); await new Promise((q) => setTimeout(q, 0)); };
         // la prima volta che qualcosa compare è giusto prepararlo: si conta quando la scena è ferma da un po'
         for (let i = 0; i < 50; i++) await uno();
         for (const k in window.__conta) window.__conta[k] = 0;
         for (let i = 0; i < n; i++) await uno();
         const c = s.gioco.sessione.operazioni.corda;
-        return { conta: Object.fromEntries(Object.entries(window.__conta).map(([k, v]) => [k, v / n])), corda: c.lunghezza, riquadro: !!s.gioco.riquadro.zona, carico: c.carico?.nome ?? '' };
+        return { conta: Object.fromEntries(Object.entries(window.__conta).map(([k, v]) => [k, v / n])), corda: c.lunghezza, riquadro: !!s.gioco.riquadro.zona, carico: c.carico?.nome ?? '', obiettivo: s.gioco.motore.scena.getObjectByName('segnale').visible, disegni: s.stato().disegni };
       }, [prepara, FOTOGRAMMI]);
       const ok = Object.entries(LIMITI).every(([k, v]) => r.conta[k] <= v);
       if (!ok) process.exitCode = 1;
       const { programmi, texture, megabyte } = r.conta;
-      console.log(`${ok ? 'ok ' : 'NO '} ${nome}: per fotogramma ${programmi.toFixed(1)} programmi, ${texture.toFixed(1)} texture, ${megabyte.toFixed(2)} MB (corda ${r.corda.toFixed(1)} m, riquadro ${r.riquadro ? 'acceso' : 'spento'}${r.carico && `, ${r.carico}`})`);
+      console.log(`${ok ? 'ok ' : 'NO '} ${nome}: per fotogramma ${programmi.toFixed(1)} programmi, ${texture.toFixed(1)} texture, ${megabyte.toFixed(2)} MB (corda ${r.corda.toFixed(1)} m, riquadro ${r.riquadro ? 'acceso' : 'spento'}${r.carico && `, ${r.carico}`}${r.obiettivo ? ', segnale dell’obiettivo' : ''})`);
     }
     if (rifai) {
       const r = await b.pagina.evaluate(async () => {
@@ -103,6 +103,7 @@ await Promise.all([
     ['Seahawk, corda calata', 's.corda({ cala: 8 })'],
     ['Seahawk, corda calata, riquadro spento', 's.gioco.impostazioni.riquadro = false'],
     ['Seahawk, vista dal gancio', "s.gioco.sessione.telecamere.tipo = 'gancio'"],
+    ['Missione, col segnale e le persone in mare', "await s.missione('uomo-in-mare'); s.gioco.congelato = false; s.gioco.sessione.volo.corpo.setTranslation({ x: -690, y: 25, z: 2262 }, true)"],
   ]),
   volo('heli=ch47&carico=camion&corda=15', [['Chinook con il camion', '']], { rifai: true }),
   volo('heli=ch47&pos=3360,3120&alt=5&hdg=285', [['Chinook nella nuvola di sabbia', 's.comandi({ hovering: true })']], { tempi: true }),

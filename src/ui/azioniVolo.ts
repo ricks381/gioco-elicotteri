@@ -35,7 +35,17 @@ export interface Interfaccia {
   ricollega(): void;
   orientaFaro(): void;
   oraMeteo(): void;
+  /** In missione: tutto da capo. */
+  riprova(): void;
 }
+
+/** Ciò che una missione ha già deciso, con la spiegazione per chi ci prova. */
+const FUORI_MISSIONE: Partial<Record<IdAzione, string>> = {
+  cambia: 'In missione l’elicottero è già scelto',
+  riordina: 'In missione gli oggetti stanno dove servono',
+  oraMeteo: 'In missione l’ora e il tempo sono già scelti',
+  faiScendere: 'Scendono da soli quando arrivi',
+};
 
 const altro = (s: Sessione): IdElicottero => (s.attivo === 'ch47' ? 'seahawk' : 'ch47');
 const gira = (s: Sessione) => ['acceso', 'avviamento'].includes(s.volo.motore.stato);
@@ -83,7 +93,8 @@ export class AzioniVolo {
       },
     },
     modalita: {
-      stato: () => `Adesso: ${this.gioco.impostazioni.modalita === 'assistita' ? 'Assistita' : 'Realistica'}`,
+      stato: (s) => `Adesso: ${s.modalita === 'assistita' ? 'Assistita' : 'Realistica'}`,
+      perche: (s) => (s.obbligata ? 'Nelle lezioni si vola in Assistita' : null),
       fai: () => {
         const i = this.gioco.impostazioni;
         i.modalita = i.modalita === 'assistita' ? 'realistica' : 'assistita';
@@ -127,7 +138,7 @@ export class AzioniVolo {
     },
     faiScendere: {
       esiste: (s) => s.attivo === 'seahawk' && !!s.operazioni.soccorso,
-      perche: (s) => (s.operazioni.soccorso!.fase !== 'bordo' ? 'Nessuno a bordo' : s.puoCambiare ? null : 'Prima atterra'),
+      perche: (s) => (!s.operazioni.soccorso!.puoScendere ? 'Nessuno a bordo' : s.puoCambiare ? null : 'Prima atterra'),
       fai: (s) => s.operazioni.soccorso!.faiScendere(),
     },
     riquadro: {
@@ -199,7 +210,9 @@ export class AzioniVolo {
       },
     },
     riparti: {
+      nome: (s) => (s.incarico ? 'Riprova da capo' : 'Riparti dalla base'),
       fai: (s) => {
+        if (s.incarico) return this.ui.riprova();
         s.allaBase();
         this.ui.ricollega();
       },
@@ -252,6 +265,7 @@ export class AzioniVolo {
   }
 
   esiste(a: IdAzione, s: Sessione): boolean {
+    if (s.incarico && FUORI_MISSIONE[a]) return false;
     const v = this.voci[a];
     return !!v && (v.esiste?.(s) ?? true);
   }
@@ -259,6 +273,7 @@ export class AzioniVolo {
   perche(a: IdAzione, s: Sessione): string | null {
     const v = this.voci[a];
     if (!v) return 'Non si può fare adesso';
+    if (s.incarico && FUORI_MISSIONE[a]) return FUORI_MISSIONE[a];
     if (v.esiste && !v.esiste(s)) return a === 'verricello' && s.attivo === 'seahawk' ? 'L’addetto non è ancora arrivato: riprova tra un attimo' : `Il ${s.elicottero.dati.nome} non ce l’ha`;
     return v.perche?.(s) ?? null;
   }

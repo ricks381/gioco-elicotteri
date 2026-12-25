@@ -46,7 +46,8 @@ interface Ricordo {
 
 /**
  * Muove la selezione in tutte le schermate con controller e tastiera, e scrive in basso cosa fanno i tasti.
- * Le schermate non sanno nulla di lei. Possono dare indicazioni con attributi: `data-primo` = da qui si comincia,
+ * Le schermate non sanno nulla di lei. Possono dare indicazioni con attributi: `data-primo` = da qui si comincia
+ * la prima volta (`data-primo="sempre"` = anche le altre, invece che dall'ultima voce scelta),
  * `data-indietro` = lo tocca B, `data-schede` = gruppo che cambia con LB e RB.
  */
 export class Navigazione {
@@ -135,10 +136,15 @@ export class Navigazione {
     if (!s) return;
     // la schermata può avere qualcosa di suo da chiudere prima
     if (!s.dispatchEvent(new CustomEvent('indietro', { cancelable: true }))) return suona('tocco');
-    const b = s.querySelector<HTMLButtonElement>('[data-indietro]');
+    const b = this.uscita(s);
     if (!b) return;
     suona('tocco');
     b.click();
+  }
+
+  /** Il pulsante che chiude ciò che si vede adesso. */
+  private uscita(s: HTMLElement): HTMLButtonElement | undefined {
+    return [...s.querySelectorAll<HTMLButtonElement>('[data-indietro]')].find((b) => this.viva(b));
   }
 
   private scheda(passo: 1 | -1): void {
@@ -186,7 +192,7 @@ export class Navigazione {
     const r = this.memoria.get(this.chiave);
     const stesse = r ? voci.filter((v) => this.nome(v) === r.nome) : [];
     const ricordata = r && (voci[r.indice] && stesse.includes(voci[r.indice]!) ? voci[r.indice] : (stesse[0] ?? voci[Math.min(r.indice, voci.length - 1)]));
-    this.seleziona(ricordata ?? voci.find((v) => v.dataset.primo !== undefined) ?? voci.find((v) => !v.closest('header')) ?? voci[0] ?? null);
+    this.seleziona(voci.find((v) => v.dataset.primo === 'sempre') ?? ricordata ?? voci.find((v) => v.dataset.primo !== undefined) ?? voci.find((v) => !v.closest('header')) ?? voci[0] ?? null);
   }
 
   private seleziona(e: HTMLElement | null, ricorda = true): void {
@@ -239,7 +245,7 @@ export class Navigazione {
         if (maniglia) righe.push([['RS'], 'Sposta']);
         else if (this.scelto instanceof HTMLInputElement) righe.push([['Sinistra', 'Destra'], 'Regola']);
         else if (this.scelto) righe.push([['A'], 'Conferma']);
-        if (s.querySelector('[data-indietro]')) righe.push([['B'], 'Indietro']);
+        if (this.uscita(s)) righe.push([['B'], 'Indietro']);
         if (s.querySelector('[data-schede]')) righe.push([['LB', 'RB'], 'Cambia scheda']);
         if (!maniglia && s.classList.contains('pagina') && s.scrollHeight > s.clientHeight + 2) righe.push([['RS'], 'Scorri']);
       }

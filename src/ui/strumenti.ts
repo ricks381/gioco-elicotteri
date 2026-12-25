@@ -96,12 +96,15 @@ export class Strumenti {
     const tono = vicino && scende > duro ? 'grave' : vicino && scende > perfetto ? 'attento' : '';
     if (this.corpo.dataset.discesa !== tono) this.corpo.dataset.discesa = tono;
 
-    const d = s.destinazione;
+    const d = s.obiettivo ?? s.destinazione;
+    // in missione nome e distanza stanno già nell'obiettivo
+    const scritta = !!d && !s.incarico;
     const p = v.adesso.posizione;
     const verso = d ? (Math.atan2(d.x - p.x, p.z - d.z) * GRADI + 360) % 360 : 0;
     // la bussola va da -180 a 540: si usa la copia più vicina alla prua
     const lato = d ? ((verso - prua + 540) % 360) - 180 : 0;
-    if (this.tacca.hidden === !!d) this.tacca.hidden = this.meta.hidden = !d;
+    if (this.tacca.hidden === !!d) this.tacca.hidden = !d;
+    if (this.meta.hidden === scritta) this.meta.hidden = !scritta;
     if (d) this.tacca.style.left = `${((prua + lato) * PER_GRADO).toFixed(1)}px`;
 
     // le cifre cambiano dodici volte al secondo: di più non si leggono
@@ -109,7 +112,7 @@ export class Strumenti {
     if (this.daScrivere > 0) return;
     this.daScrivere = 1 / 12;
     scrivi(this.prua, `${String(Math.round(prua) % 360).padStart(3, '0')}°`);
-    if (d) scrivi(this.meta, `${lato < -40 ? '◀ ' : ''}${d.nome} · ${distanza(Math.hypot(d.x - p.x, d.z - p.z))}${lato > 40 ? ' ▶' : ''}`);
+    if (scritta) scrivi(this.meta, `${lato < -40 ? '◀ ' : ''}${d.nome} · ${distanza(Math.hypot(d.x - p.x, d.z - p.z))}${lato > 40 ? ' ▶' : ''}`);
     scrivi(this.velocita, numero(l.suolo * 3.6));
     scrivi(this.altezza, numero(alto, alto < 10 ? 1 : 0));
     scrivi(this.quota, `quota ${numero(l.quota)} m`);

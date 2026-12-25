@@ -2,7 +2,7 @@
 
 ## A che punto siamo
 
-La Fase 7 è completa: **7A Suoni** e **7B Menu, addestramento e missioni 1-3** approvate; **7C Missioni 4-8, scritte e salvataggio: finita e pubblicata, da approvare.** La fase si chiude quando tutte le 8 missioni si completano sull'iPad dell'utente, con le dita e con il controller. La richiesta completa è in `docs/fase7.md`. La Fase 8 non è cominciata: si aspetta l'ok.
+La Fase 7 è completa: **7A Suoni** e **7B Menu, addestramento e missioni 1-3** approvate; **7C Missioni 4-8, scritte e salvataggio** approvata il 25 dicembre 2026 ("la 7C va bene, ma non cominciare la 8"). La richiesta completa è in `docs/fase7.md`. **La Fase 8 non va cominciata finché l'utente non lo chiede.**
 
 | Fase | Stato |
 |---|---|
@@ -16,16 +16,16 @@ La Fase 7 è completa: **7A Suoni** e **7B Menu, addestramento e missioni 1-3** 
 | 6. Effetti | fatta e approvata, 60 fps su iPad |
 | 7A. Suoni | fatta e approvata |
 | 7B. Menu, addestramento, prime missioni | fatta e approvata |
-| 7C. Altre missioni e salvataggio | fatta, da approvare |
-| 8. Rifinitura | da fare |
+| 7C. Altre missioni e salvataggio | fatta e approvata |
+| 8. Rifinitura | da fare, solo quando l'utente lo chiede |
 
 ## Per chi comincia la Fase 8
 
-**Prima di tutto**: leggere che cosa ha detto l'utente della 7C. Se una missione non si completa sul suo iPad, si sistema quella prima di ogni altra cosa. In `PROMPT.md` la Fase 8 è una riga sola (§17: "prestazioni, difetti, dettagli rimandati"): il lavoro vero è l'elenco qui sotto.
+**Prima di tutto**: si comincia solo quando l'utente lo chiede. Ha approvato la 7C senza dire quali missioni ha giocato, né con quali comandi: se poi una non si completa sul suo iPad, si sistema quella prima di ogni altra cosa. In `PROMPT.md` la Fase 8 è una riga sola (§17: "prestazioni, difetti, dettagli rimandati"): il lavoro vero è l'elenco qui sotto.
 
 ### Difetti ancora aperti, dal più importante
 
-1. **Le missioni 4-8 non sono ancora state giocate da una persona.** Le finisce il pilota automatico, con dita e controller; le misure dell'iPad (60 fps) sono di prima delle missioni. Serve la prova dell'utente, e una prova di 60 secondi sul suo iPad.
+1. **Le missioni 4-8 hanno poche prove su un iPad vero.** Le finisce il pilota automatico, con dita e controller; l'utente ha approvato, ma non si sa se le ha giocate tutte; le misure dell'iPad (60 fps) sono di prima delle missioni. Serve la prova dell'utente, e una prova di 60 secondi sul suo iPad.
 2. **Tempi delle stelle tarati su un pilota automatico** (tre stelle a circa una volta e mezza il suo tempo). Per una persona possono essere stretti o larghi: si cambiano in `tempi`, in `src/missioni/dati.ts`.
 3. **Se la scheda video si interrompe** (iPad sotto sforzo, app in secondo piano a lungo) compare un messaggio con "Riprova" e si perde il volo. Il recupero automatico è da fare.
 4. **Planata con un carico molto pesante**: a motori spenti il Chinook col container da 10 tonnellate arriva intero, ma il carico si distrugge toccando prima di lui. In missione si riparte dal punto di controllo.

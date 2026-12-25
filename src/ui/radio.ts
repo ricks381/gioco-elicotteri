@@ -82,7 +82,7 @@ export class Centralino {
     if (p && p.meteo !== s.meteo && torre) return { chi: 'Torre', testo: TEMPO[s.meteo] };
     if (s.avvio && s.base < 700) return this.una('avvio', { chi: 'Torre', testo: `${s.nome}, avviamento approvato, ${soffia}` });
     if (p?.posato && !s.posato && s.base < 700) return this.una('decollo', { chi: 'Torre', testo: 'Decollo approvato. Buon volo' });
-    if (s.carburante < 0.15 && torre) return this.una('carburante', { chi: 'Torre', testo: 'Sei a corto di carburante: il piazzale è libero, ti aspettiamo' });
+    if (s.carburante < 0.15 && torre) return this.una('carburante', { chi: 'Torre', testo: 'Hai poco carburante: il piazzale è libero' });
     if (!s.posato && this.via.base && s.base < 1300) {
       this.via.base = false;
       return { chi: 'Torre', testo: `Ti vediamo. Piazzale libero, ${soffia}` };

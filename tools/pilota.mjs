@@ -213,7 +213,9 @@ export function montaPilota() {
         const storto = Math.abs(giro(verso - l.prua));
         stato.prua = v.prua = verso;
         // se la montagna sale più in fretta dell'elicottero si rallenta
-        const ripida = lim(6 / Math.max(1, (sale / 9)), 0.35, 1);
+        const salita = lim(6 / Math.max(1, (sale / 9)), 0.35, 1);
+        // e se sotto manca già lo spazio ci si ferma quasi, e si sale sul posto
+        const ripida = sale > 25 && l.altezza < 55 ? Math.min(salita, Math.max(0.06, (l.altezza - 30) / 70)) : salita;
         v.avanti = ripida * Math.min(peso, Math.sqrt(2 * (c.carico ? 0.9 : 1.7) * Math.max(0, d - 25)) + 4) * (storto > 1 ? 0.12 : storto > 0.35 ? 0.5 : 1);
       } else {
         const [sp, cp] = [Math.sin(l.prua), Math.cos(l.prua)];

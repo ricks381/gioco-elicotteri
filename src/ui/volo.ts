@@ -74,10 +74,10 @@ interface Consiglio {
 const vicinoAgliOggetti = (s: Sessione) => s.operazioni.oggetti.some((o) => Math.hypot(o.carico.adesso.posizione.x - s.volo.adesso.posizione.x, o.carico.adesso.posizione.z - s.volo.adesso.posizione.z) < 30);
 const CONSIGLI: readonly Consiglio[] = [
   { testo: (r) => (r ? '{sali|Alza piano la leva sinistra: è|Tieni @ per alzare} il collettivo' : '{sali|Spingi in su la leva sinistra|Tieni premuto @} per decollare'), fatto: (s) => s.volo.letture.altezza > 4 },
-  { testo: () => '{inclina|Con la leva destra inclini l’elicottero: spingila avanti per partire|Con @ inclini l’elicottero: spingi avanti per partire}', fatto: (s) => s.volo.letture.suolo > 9 },
+  { testo: () => '{inclina|Spingi avanti la leva destra|Spingi avanti @} per partire', fatto: (s) => s.volo.letture.suolo > 9 },
   { testo: () => '{hovering|Tocca Hovering} per fermarti sul posto', fatto: (s) => s.volo.comandi.hovering },
   { testo: () => 'Per sollevare un oggetto {gancio|tocca Cala gancio|cala il gancio con @}', fatto: (s) => !s.operazioni.corda.riposto, quando: (s) => s.volo.letture.suolo < 5 && s.volo.letture.altezza > 6 && vicinoAgliOggetti(s) },
-  { testo: () => 'Porta il gancio sopra l’oggetto: quando si illumina, {gancio|tocca Aggancia}', fatto: (s) => s.operazioni.corda.carico !== null, quando: (s) => !s.operazioni.corda.riposto },
+  { testo: () => 'Porta il gancio sull’oggetto e {gancio|tocca Aggancia}', fatto: (s) => s.operazioni.corda.carico !== null, quando: (s) => !s.operazioni.corda.riposto },
 ];
 const CHIAVE_CONSIGLI = 'elicotteri.consigli';
 

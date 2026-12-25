@@ -86,8 +86,8 @@ export class Sessione {
     this.operazioni.alSoccorso = (e) => this.soccorso(e);
     const { trasporti, sagome } = this.operazioni;
     for (const [id, t] of trasporti) sagome.set(t, new Sagoma(elicotteri.get(id)!, cortile.modelli));
-    trasporti.get('ch47')!.motivo = () => 'Il Chinook pesa più di 11 tonnellate: qui nessuno può sollevarlo';
-    trasporti.get('seahawk')!.motivo = () => (elicotteri.get('seahawk')!.impianti.pieghe.t === 1 ? null : 'Prima ripiega pale e coda del Seahawk{pieghe|, dal suo pannello|: a terra, @}');
+    trasporti.get('ch47')!.motivo = () => 'Il Chinook è troppo pesante da sollevare';
+    trasporti.get('seahawk')!.motivo = () => (elicotteri.get('seahawk')!.impianti.pieghe.t === 1 ? null : 'Prima ripiega le pale del Seahawk{pieghe|, dal pannello|: a terra, @}');
     motore.scena.add(this.operazioni.gruppo);
     for (const id of this.voli.keys()) this.posto(id);
     this.applicaImpostazioni();
@@ -306,7 +306,7 @@ export class Sessione {
     for (const altro of this.voli.values()) {
       if (altro === v) continue;
       // l'altro elicottero si fa sentire solo se, appeso o lasciato cadere, prende un colpo
-      for (const e of altro.eventi.splice(0)) if (e.tipo === 'incidente' && !this.incarico) this.avvisa({ testo: `${altro.dati.nome} distrutto. Con Riparti dalla base torna intero`, tono: 'grave', dura: 6 });
+      for (const e of altro.eventi.splice(0)) if (e.tipo === 'incidente' && !this.incarico) this.avvisa({ testo: `${altro.dati.nome} distrutto. Dalla base riparte intero`, tono: 'grave', dura: 6 });
     }
     if (v.lasciaCarico) {
       const { nome } = this.operazioni.corda.carico!;
@@ -315,7 +315,7 @@ export class Sessione {
     }
     this.confini(dt);
     this.controllaArrivo();
-    if (v.bagnato > 0 && !v.distrutto && v.bagnato - dt <= 0.5 && v.bagnato > 0.5) this.avvisa({ testo: 'Sei in acqua: risali subito, la fusoliera si riempie', tono: 'grave', dura: 5 });
+    if (v.bagnato > 0 && !v.distrutto && v.bagnato - dt <= 0.5 && v.bagnato > 0.5) this.avvisa({ testo: 'Sei in acqua: risali subito', tono: 'grave', dura: 5 });
     if (this.dopoIncidente !== null) {
       this.dopoIncidente += dt;
       const { attesa, dissolvenza } = CONFIG.incidente;
@@ -345,7 +345,7 @@ export class Sessione {
     if (e.tipo === 'atterraggio') {
       if (e.voto === 'perfetto') this.avvisa({ testo: 'Atterraggio perfetto', tono: 'bene' });
       else if (e.voto === 'duro') this.avvisa({ testo: `Atterraggio duro: ${kmh(e.velocita)} m/s. Scendi più piano`, tono: 'attenzione' });
-      else this.avvisa({ testo: `Danni: hai toccato a ${kmh(e.velocita)} m/s. Il motore ha perso potenza`, tono: 'grave', dura: 5 });
+      else this.avvisa({ testo: `Colpo a ${kmh(e.velocita)} m/s: il motore ha perso potenza`, tono: 'grave', dura: 5 });
       this.telecamere.scuoti(limita((e.velocita - 0.8) / 5, 0, 0.8));
     } else if (e.tipo === 'incidente') {
       this.avvisa({ testo: { pale: 'Le pale hanno urtato un ostacolo', schianto: 'Impatto troppo violento', acqua: 'Finito in acqua' }[e.causa], tono: 'grave', dura: 4 });
@@ -358,14 +358,14 @@ export class Sessione {
     else if (e.tipo === 'aggancio') this.agganciato(e.chi);
     else if (e.tipo === 'botta') {
       const danni = Math.round((1 - e.salute) * 100);
-      this.avvisa({ testo: `${e.chi.nome}: urto a ${kmh(e.velocita)} m/s, danni ${danni}%`, tono: danni > 50 ? 'grave' : 'attenzione', dura: 4 });
+      this.avvisa({ testo: `Urto: ${e.chi.nome}, danni ${danni}%`, tono: danni > 50 ? 'grave' : 'attenzione', dura: 4 });
       if (e.chi.corda) this.telecamere.scuoti(limita(e.velocita / 12, 0.1, 0.5));
     }
     this.alEvento(e);
   }
 
   private soccorso(e: EventoSoccorso): void {
-    if (e.tipo === 'pronto') this.avvisa({ testo: 'Verricello pronto: vai sopra la persona e {gancio|tocca Cala cavo}', tono: 'bene', dura: 6, guida: true });
+    if (e.tipo === 'pronto') this.avvisa({ testo: 'Pronto: vai sopra la persona e {gancio|tocca Cala cavo}', tono: 'bene', dura: 6, guida: true });
     else if (e.tipo === 'aBordo') this.avvisa({ testo: e.restano ? `A bordo! ${e.restano === 1 ? 'Ne resta una' : `Ne restano ${e.restano}`}` : this.incarico ? 'Sono tutti a bordo' : 'Persona a bordo. Atterra per farla scendere', tono: 'bene', dura: 6 });
     else this.avvisa({ testo: e.salva ? 'La persona è in salvo' : 'La persona è scesa', tono: 'bene', dura: 6 });
   }
@@ -374,8 +374,8 @@ export class Sessione {
     const { corda } = this.operazioni;
     if (chi.persona) return this.avvisa({ testo: 'Persona agganciata: {gancio|tocca Porta a bordo} e resta fermo', tono: 'bene', dura: 6, guida: true });
     const t = (kg: number) => Math.round(kg).toLocaleString('it-IT');
-    if (corda.troppo) this.avvisa({ testo: `${chi.nome}: ${t(chi.massa)} kg, troppo pesante. Il gancio regge ${t(corda.capacita)} kg`, tono: 'grave', dura: 6 });
-    else this.avvisa({ testo: `Aggancio riuscito: ${chi.nome}, ${t(chi.massa)} kg. Sali piano per tendere la corda`, tono: 'bene', dura: 5, guida: true });
+    if (corda.troppo) this.avvisa({ testo: `Pesa ${t(chi.massa)} kg: il gancio ne regge ${t(corda.capacita)}`, tono: 'grave', dura: 6 });
+    else this.avvisa({ testo: `Agganciato: ${chi.nome}, ${t(chi.massa)} kg. Sali piano`, tono: 'bene', dura: 5, guida: true });
   }
 
   /** Le pale si staccano e volano via con la velocità che avevano. */

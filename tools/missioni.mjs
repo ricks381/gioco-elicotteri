@@ -1,12 +1,12 @@
 // Gioca davvero lezioni e missioni con il pilota automatico di prova (tools/pilota.mjs) e controlla i casi brutti.
-// Uso: npm run build && node tools/missioni.mjs [cartella] [dita | controller | realistica | guai | mare] [id di una missione...]
+// Uso: npm run build && node tools/missioni.mjs [cartella] [dita | controller | realistica | guai | mare | imprevisti] [id di una missione...]
 // Senza nome tutte le parti, due alla volta (circa 3 minuti). Con la cartella salva una foto a ogni passo (più lento).
-//   dita, controller = tutto in Assistita; realistica = le missioni con dita e con lo schema Simulatore; guai e mare = carico perso, incidente, carburante finito, pausa, uscita e ritorno, persona lasciata in mare
+//   dita, controller = tutto in Assistita; realistica = le missioni con dita e con lo schema Simulatore; guai e mare = carico perso, incidente, carburante finito, pausa, uscita e ritorno, persona lasciata in mare; imprevisti = gli stessi guai nelle missioni da 4 a 8, col tempo che cambia
 import { mkdirSync } from 'node:fs';
 import { apri } from './browser.mjs';
 import { montaPilota, preparaMani } from './pilota.mjs';
 
-const PARTI = ['dita', 'controller', 'realistica', 'guai', 'mare'];
+const PARTI = ['dita', 'controller', 'realistica', 'guai', 'mare', 'imprevisti'];
 const argomenti = process.argv.slice(2);
 const cartella = argomenti[0] && /[/.]|foto/.test(argomenti[0]) ? argomenti.shift() : null;
 if (cartella) mkdirSync(cartella, { recursive: true });
@@ -31,8 +31,8 @@ async function banco(titolo, { modalita = 'assistita', schema = 'classico' } = {
     verifica: (nome, ok, extra = '') => { esiti.push(!!ok); console.log(ok ? 'ok ' : 'NO ', `${titolo} ${((performance.now() - inizio) / 1000).toFixed(0)} s: ${nome}`, ok && typeof extra !== 'string' ? '' : typeof extra === 'string' ? extra : JSON.stringify(extra)); },
     mani: (mezzo) => p.evaluate(([m, s]) => window.__pilota.mani(m, s), [mezzo, schema]),
     pronto: () => p.evaluate(() => { window.__pilota.azzera(); window.__sim.gioco.congelato = false; }),
-    comincia: async (id) => {
-      await p.evaluate((n) => window.__sim.missione(n), id);
+    comincia: async (id, chi) => {
+      await p.evaluate(([n, c]) => window.__sim.missione(n, false, c), [id, chi]);
       await p.evaluate(() => window.__sim.pausa(true));
       await k.pronto();
     },
@@ -142,7 +142,7 @@ async function provaMare() {
   const k = await banco('mare');
   const { p, verifica, tocca } = k;
   const adesso = () => p.evaluate(() => { const { incarico: i, sessione: s } = window.__sim.gioco; return `${i.partita.misure.tempo} ${s.volo.adesso.posizione.x}`; });
-  const mondo = () => p.evaluate(() => JSON.stringify([window.__sim.gioco.oraGiorno, window.__sim.gioco.meteo.quale, localStorage.getItem('elicotteri.oggetti')]));
+  const mondo = () => p.evaluate(() => JSON.stringify([window.__sim.gioco.oraGiorno, window.__sim.gioco.meteo.quale, localStorage.getItem('elicotteri.carichi.2')]));
   const prima = await mondo();
   // pausa a metà, punto di controllo, da capo, uscita e ritorno
   await k.comincia('posta-faro');
@@ -192,12 +192,80 @@ async function provaMare() {
   await k.finito();
 }
 
+/** Riparte dopo un incidente, finché l'elicottero non è di nuovo in aria. */
+async function riparte(k) {
+  await k.vivi(3);
+  await k.gioca(30, '!s.volo.distrutto && !s.inRipartenza');
+  await k.gioca(2);
+}
+
+/** I casi brutti delle missioni da 4 a 8: carico sbagliato, container in mare, tempo che cambia, uscita nella tempesta. */
+async function provaImprevisti() {
+  const k = await banco('imprevisti');
+  const { p, verifica, tocca } = k;
+  const lascia = () => p.evaluate(() => window.__sim.gioco.sessione.operazioni.sgancia());
+  // al porto si solleva il container sbagliato, poi l'ultimo finisce in mare
+  await k.comincia('porto');
+  await p.evaluate(() => window.__sim.corda({ appendi: 'container-molo' }));
+  await k.vivi(1);
+  verifica('container sbagliato: lo dice', await k.vero('/un altro/.test(i.obiettivo.frase)'), await p.evaluate(() => window.__sim.gioco.incarico.obiettivo.frase));
+  await lascia();
+  await k.vivi(4);
+  await k.gioca(240, "i.partita.indice === 5 && i.lettura.appeso && i.lettura.altezza > 30");
+  verifica('e si va avanti lo stesso', await k.vero('i.partita.indice === 5'), await p.evaluate(() => window.__sim.gioco.incarico.obiettivo));
+  const mare = await p.evaluate(() => { const v = window.__sim.gioco.sessione.volo; const c = window.__sim.gioco.sessione.operazioni.corda.carico; const q = v.adesso.posizione; const r = c.corpo.translation(); v.corpo.setTranslation({ x: q.x - 500, y: q.y + 20, z: q.z - 150 }, true); c.corpo.setTranslation({ x: r.x - 500, y: r.y + 20, z: r.z - 150 }, true); return true; });
+  await k.vivi(1);
+  await lascia();
+  await k.gioca(60, 'i.partita.misure.incidenti > 0');
+  await riparte(k);
+  verifica('container in mare: si riparte con il container appeso', mare && (await k.vero("i.partita.indice === 5 && i.lettura.appeso === 'container'")));
+  let r = await k.gioca(240);
+  verifica('porto: si finisce lo stesso', r?.esito, racconta(r));
+  await k.finito();
+}
+
+async function provaTempesta() {
+  const k = await banco('tempesta');
+  const { p, verifica, tocca } = k;
+  const mondo = () => p.evaluate(() => JSON.stringify([window.__sim.gioco.oraGiorno, window.__sim.gioco.meteo.quale, localStorage.getItem('elicotteri.carichi.2')]));
+  const prima = await mondo();
+  // il Seahawk da trasportare cade da trenta metri
+  await k.comincia('fratello');
+  await k.gioca(180, 'i.partita.indice >= 1 && i.lettura.appeso && i.lettura.altezza > 45');
+  await p.evaluate(() => window.__sim.gioco.sessione.operazioni.sgancia());
+  await k.gioca(60, 'i.partita.misure.incidenti > 0');
+  await riparte(k);
+  verifica('Seahawk caduto: si riparte con il Seahawk intero appeso', await k.vero("i.lettura.appeso === 'seahawk' && i.stato('seahawk').salute === 1"));
+  let r = await k.gioca(300);
+  verifica('Seahawk caduto: la missione si finisce', r?.esito, racconta(r));
+  // incidente dopo che il tempo è cambiato, con l'altro elicottero
+  await k.comincia('rifugio', 'ch47');
+  await k.gioca(180, "i.partita.indice === 2 && i.lettura.altezza > 30 && i.lettura.x > 2250");
+  await k.incidente();
+  await riparte(k);
+  verifica('incidente nel maltempo: si riparte col Chinook, la rete e la pioggia', await k.vero("i.partita.misure.incidenti === 1 && s.attivo === 'ch47' && i.lettura.appeso === 'rete'") && (await p.evaluate(() => window.__sim.gioco.meteo.quale)) === 'pioggia');
+  r = await k.gioca(300);
+  verifica('rifugio col Chinook: si finisce', r?.esito, racconta(r));
+  // pausa e uscita con la tempesta attorno
+  await k.comincia('sabbia');
+  await k.gioca(90, "i.partita.indice >= 1 && window.__sim.gioco.meteo.quale === 'sabbia'");
+  await tocca('Pausa');
+  await k.vivi(5);
+  await tocca('Esci dalla missione');
+  verifica('uscendo dalla tempesta torna il tempo di prima', prima === (await mondo()), `${prima} ${await mondo()}`);
+  await k.comincia('sabbia');
+  r = await k.gioca(300);
+  verifica('e rientrando si finisce', r?.esito, racconta(r));
+  await k.finito();
+}
+
 const PROVE = {
   dita: [() => gioca('dita', {}, 'dita', true)],
   controller: [() => gioca('controller', {}, 'controller', true)],
   realistica: [() => gioca('realistica-dita', { modalita: 'realistica' }, 'dita', false), () => gioca('realistica-controller', { modalita: 'realistica', schema: 'simulatore' }, 'controller', false)],
   guai: [provaGuai],
   mare: [provaMare],
+  imprevisti: [provaImprevisti, provaTempesta],
 };
 const fila = (parti.length ? parti : PARTI).flatMap((n) => PROVE[n]);
 await Promise.all([0, 1].map(async () => {

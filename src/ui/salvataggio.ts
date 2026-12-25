@@ -12,6 +12,7 @@ import { el, tabella, tasto } from './dom';
 
 const CHIAVE_COPIA = 'elicotteri.copia';
 const giorno = (d: Date) => d.toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
+const quante = (n: number, una: string, tante: string) => `${n} ${n === 1 ? una : tante}`;
 const stelleDi = (a: Archivio) => MISSIONI.reduce((s, m) => s + (a[m.id]?.stelle ?? 0), 0);
 const lezioniDi = (a: Archivio) => LEZIONI.filter((m) => a[m.id]).length;
 
@@ -68,7 +69,7 @@ export function schedaSalvataggio(gioco: Gioco, ingressi: Ingressi, rifai: () =>
     if (typeof s === 'string') return void conferma.replaceChildren(el('p', 'sbagliato', s));
     const si = tasto('Usa questo', 'primario', () => usa(s));
     conferma.replaceChildren(
-      el('p', '', el('b', '', `Salvataggio del ${giorno(s.data)}: `), `${stelleDi(s.missioni)} stelle, ${lezioniDi(s.missioni)} lezioni.`),
+      el('p', '', el('b', '', `Salvataggio del ${giorno(s.data)}: `), `${quante(stelleDi(s.missioni), 'stella', 'stelle')} e ${quante(lezioniDi(s.missioni), 'lezione', 'lezioni')}.`),
       el('p', 'nota', 'Impostazioni e oggetti prendono il posto di quelli di adesso. Di stelle e record resta sempre il migliore.'),
       el('div', 'bottoni', si, tasto('Annulla', '', () => conferma.replaceChildren())),
     );

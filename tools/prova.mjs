@@ -1,6 +1,6 @@
 // Controlla che la prova automatica (?prova=1) arrivi in fondo e che un guasto mostri un messaggio leggibile.
 // I fotogrammi al secondo misurati qui non valgono nulla: il computer di prova non ha una scheda grafica.
-// Uso: npm run build && node tools/prova.mjs [cartella]
+// Uso: npm run build && node tools/prova.mjs [cartella] [breve | webgpu | webgl]   (breve = senza la prova da 60 s; webgpu, webgl = solo quella, con un motore solo)
 import { mkdirSync } from 'node:fs';
 import { apri } from './browser.mjs';
 
@@ -13,7 +13,10 @@ async function prova(webgpu) {
   const b = await apri({ webgpu, schermo: { width: 295, height: 205 } });
   try {
     await b.vai('prova=1', { ferma: false });
-    await b.pagina.waitForSelector('.risultati', { timeout: 170_000 });
+    const da = performance.now();
+    await b.pagina.waitForSelector('.risultati', { timeout: 260_000 }).catch(async () => {
+      throw new Error(`${nome}: in ${((performance.now() - da) / 1000).toFixed(0)} s è arrivata solo a "${await b.pagina.$eval('.stato-prova', (x) => x.textContent).catch(() => 'niente')}"`);
+    });
     // a prova finita il mondo dietro la tabella continuerebbe a muoversi, e senza scheda video la foto non arriverebbe mai
     await b.pagina.evaluate(() => { const g = window.__sim.gioco; g.disegna = () => {}; });
     await b.pagina.setViewportSize({ width: 1180, height: 820 });
@@ -71,7 +74,8 @@ async function guasto() {
 }
 
 // prima le due lunghe, poi le altre: tutte insieme si rubano il processore
-const esiti = process.argv[3] === 'breve' ? [] : await Promise.allSettled([prova(true), prova(false)]);
-esiti.push(...(await Promise.allSettled([misure(), guasto()])));
+const parte = process.argv[3];
+const esiti = parte === 'breve' ? [] : await Promise.allSettled([true, false].filter((g) => !parte || g === (parte === 'webgpu')).map(prova));
+if (!parte || parte === 'breve') esiti.push(...(await Promise.allSettled([misure(), guasto()])));
 for (const e of esiti) console.log(e.status === 'fulfilled' ? e.value : `NO  ${e.reason.message}`);
 if (esiti.some((e) => e.status === 'rejected')) process.exitCode = 1;

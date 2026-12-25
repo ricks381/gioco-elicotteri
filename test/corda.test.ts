@@ -281,3 +281,85 @@ describe('i carichi', () => {
     }
   });
 });
+
+describe('corda tesa contro uno spigolo', () => {
+  /** Un palazzo alto 20 m con la parete a est del carico: l'elicottero ci vola sopra, il carico resta fuori. */
+  function palazzo(id: IdElicottero, carico: IdCarico) {
+    const s = scena(id, null, { x: -3.5, z: 0, altezza: 33 }, 0);
+    const suolo = mondo.rilievo.altezza(-3.5, 0);
+    const muro = mondo.aggiungi({ forma: 'scatola', x: 10, y: suolo + 10, z: 0, mezzi: [10, 10, 15] });
+    const k = new Carico(mondo, carico, CARICHI[carico]);
+    s.c.cala(17);
+    k.appendi(s.c);
+    pulisci.push(() => k.libera(), () => mondo.togli(muro));
+    mondo.aggiorna();
+    s.v.comandi.hovering = true;
+    const vai = (secondi: number, ogni?: () => void) => {
+      for (let i = 0; i < secondi / DT; i++) {
+        s.c.passo(DT);
+        k.passo(DT);
+        s.v.passo(DT);
+        mondo.passo();
+        s.v.dopo(DT);
+        k.dopo(DT);
+        s.c.dopo(DT);
+        ogni?.();
+      }
+    };
+    return { ...s, k, vai, tetto: suolo + 20 };
+  }
+
+  it('si piega sullo spigolo, il carico resta fuori dal muro e il tiro resta quello del suo peso', () => {
+    const { v, c, k, vai, tetto } = palazzo('ch47', 'auto');
+    vai(3);
+    expect(c.perno).toBeNull();
+    Object.assign(v.comandi, { hovering: false, destra: 0.12 });
+    let massimo = 0;
+    vai(7, () => (massimo = Math.max(massimo, c.tensione)));
+    Object.assign(v.comandi, { hovering: true, destra: 0 });
+    vai(4);
+    expect(v.adesso.posizione.x).toBeGreaterThan(1.5);
+    expect(c.perno).not.toBeNull();
+    expect(c.perno!.y).toBeCloseTo(tetto, 0);
+    expect(Math.abs(c.perno!.x)).toBeLessThan(0.2);
+    expect(k.corpo.translation().x).toBeLessThan(0);
+    const peso = (k.massa + c.pesoGancio) * 9.81;
+    expect(c.tensione).toBeGreaterThan(peso * 0.6);
+    expect(c.tensione).toBeLessThan(peso * 1.4);
+    expect(massimo).toBeLessThan(peso * 3);
+    expect(c.allungamento).toBeLessThan(0.02);
+    expect(v.distrutto).toBe(false);
+  });
+
+  it('tornando indietro si stacca dallo spigolo senza strappi', () => {
+    const { v, c, k, vai } = palazzo('ch47', 'auto');
+    vai(2);
+    Object.assign(v.comandi, { hovering: false, destra: 0.12 });
+    vai(9);
+    expect(c.perno).not.toBeNull();
+    v.comandi.destra = -0.15;
+    let massimo = 0;
+    vai(9, () => (massimo = Math.max(massimo, c.tensione)));
+    expect(c.perno).toBeNull();
+    expect(massimo).toBeLessThan((k.massa + c.pesoGancio) * 9.81 * 3);
+    expect(k.salute).toBeGreaterThan(0.5);
+    expect(v.distrutto).toBe(false);
+  });
+
+  it('nemmeno a strattoni di corsa sullo spigolo dà valori non validi o tiri assurdi', () => {
+    for (const [id, carico] of [['ch47', 'container'], ['seahawk', 'cassa']] as const) {
+      const { v, c, k, vai } = palazzo(id, carico);
+      let [massimo, pieghe, era] = [0, 0, false];
+      for (let i = 0; i < 12; i++) {
+        Object.assign(v.comandi, { hovering: false, destra: i % 2 ? -0.7 : 0.8, avanti: i % 3 ? 0.4 : -0.4 });
+        vai(2.5, () => {
+          massimo = Math.max(massimo, c.tensione);
+          if (!!c.perno !== era) [era, pieghe] = [!era, pieghe + 1];
+          expect(Number.isFinite(c.tensione + c.fine.x + v.adesso.posizione.x + k.corpo.translation().y)).toBe(true);
+        });
+      }
+      expect(massimo, id).toBeLessThan((k.massa + c.pesoGancio) * 9.81 * 6);
+      expect(pieghe, id).toBeLessThan(40);
+    }
+  });
+});

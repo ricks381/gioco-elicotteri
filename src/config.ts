@@ -124,6 +124,8 @@ export const CONFIG = {
     /** Allungamento con il peso massimo appeso (0,012 = 1,2%) e quanto si smorza il rimbalzo (1 = subito). */
     cede: 0.012,
     smorza: 0.35,
+    /** Si piega sullo spigolo di un edificio solo se ci arriva poco alla volta: metri di strada in più, oltre i quali resta dritta. */
+    spigolo: 0.25,
     /** Velocità massima, in m/s, e quanto in fretta parte e si ferma, in m/s². */
     velocita: 3,
     rampa: 3,

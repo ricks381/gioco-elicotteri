@@ -292,7 +292,8 @@ const PROVE = {
   mare: [provaMare],
   imprevisti: [provaImprevisti, provaTempesta],
   // `node tools/missioni.mjs persone normale 7 porto` = solo quella persona, con quel seme e quella missione
-  persone: chi ? [() => gente(chi, 'dita', seme, true)] : [() => gente('maldestro', 'dita', 1, true), () => gente('maldestro', 'controller', 2), () => gente('normale', 'dita', 1, true), () => gente('pratico', 'dita', 1)],
+  // MEZZO=controller fa giocare la stessa persona col controller
+  persone: chi ? [() => gente(chi, process.env.MEZZO ?? 'dita', seme, true)] : [() => gente('maldestro', 'dita', 1, true), () => gente('maldestro', 'controller', 2), () => gente('normale', 'dita', 1, true), () => gente('pratico', 'dita', 1)],
 };
 const fila = (parti.length ? parti : PARTI).flatMap((n) => PROVE[n]);
 await Promise.all([0, 1].map(async () => {

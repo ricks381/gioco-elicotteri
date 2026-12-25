@@ -117,6 +117,41 @@ export class MondoFisico {
     return t ? t.time_of_impact : 1;
   }
 
+  /**
+   * Lo spigolo di un edificio che una linea sta attraversando: dove si incontrano la faccia da cui entra e quella da cui esce.
+   * `punto` e `verso` ne danno la retta. Pali, cavi e terreno non contano.
+   */
+  spigolo(da: Vector3, a: Vector3): { punto: Vector3; verso: Vector3; edificio: RAPIER.Collider } | null {
+    const cerca = (p: Vector3, q: Vector3, solo?: RAPIER.Collider) => this.rapier.castRayAndGetNormal(new RAPIER.Ray(p, q.clone().sub(p)), 1, false, RAPIER.QueryFilterFlags.ONLY_FIXED, SOLO_FISSI, undefined, undefined, (c) => {
+      if (solo) return c.handle === solo.handle;
+      if (c.parent()) return false;
+      const m = c.halfExtents();
+      return !!m && Math.min(m.x, m.y, m.z) > 0.6;
+    });
+    const entra = cerca(da, a);
+    const esce = entra && cerca(a, da, entra.collider);
+    if (!entra || !esce) return null;
+    const [n, m] = [entra, esce].map((t) => new Vector3(t.normal.x, t.normal.y, t.normal.z)) as [Vector3, Vector3];
+    const verso = n.clone().cross(m);
+    // entra ed esce da due facce opposte: non sta girando attorno a uno spigolo
+    if (verso.lengthSq() < 0.1) return null;
+    verso.normalize();
+    // il punto comune ai due piani più vicino a dove la linea entra
+    const p = da.clone().lerp(a, entra.timeOfImpact);
+    const q = a.clone().lerp(da, esce.timeOfImpact);
+    const [h, k, c] = [n.dot(p), m.dot(q), n.dot(m)];
+    const s = 1 - c * c;
+    const punto = n.clone().multiplyScalar((h - k * c) / s).addScaledVector(m, (k - h * c) / s);
+    punto.addScaledVector(verso, verso.dot(p) - verso.dot(punto));
+    // appena fuori dal muro, quanto è spessa la corda
+    return { punto: punto.addScaledVector(n.add(m).normalize(), 0.04), verso, edificio: entra.collider };
+  }
+
+  /** La linea da `da` ad `a` attraversa questo edificio? */
+  attraversa(da: Vector3, a: Vector3, edificio: RAPIER.Collider): boolean {
+    return edificio.isValid() && edificio.castRay(new RAPIER.Ray(da, a.clone().sub(da)), 1, true) >= 0;
+  }
+
   /** Il disco di un rotore tocca un ostacolo fermo? */
   tocca(centro: Vector3, rotazione: { x: number; y: number; z: number; w: number }, raggio: number, escludi: RAPIER.RigidBody): boolean {
     return this.rapier.intersectionWithShape(centro, rotazione, new RAPIER.Cylinder(0.1, raggio), undefined, undefined, undefined, escludi) !== null;

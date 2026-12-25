@@ -14,6 +14,8 @@ export interface PosaCorda {
   alto: Vector3;
   basso: Vector3;
   lunghezza: number;
+  /** Dove si piega sullo spigolo di un edificio, se ne ha trovato uno. */
+  perno?: Vector3 | null;
 }
 
 /**
@@ -35,6 +37,9 @@ export class Corda {
   vicino: Agganciabile | null = null;
   /** Aggancio in corso: da 0 a 1. */
   presa: { chi: Agganciabile; t: number; da: Vector3 } | null = null;
+  /** Dove è piegata sullo spigolo di un edificio. */
+  perno: Vector3 | null = null;
+  private spigolo: ReturnType<MondoFisico['spigolo']> = null;
   readonly massima: number;
   /** Peso massimo in kg. */
   readonly capacita: number;
@@ -94,7 +99,7 @@ export class Corda {
 
   /** Allungamento elastico: 0,01 = 1%. */
   get allungamento(): number {
-    return this.riposto ? 0 : Math.max(0, this.alto.distanceTo(this.fine) / this.lunghezza - 1);
+    return this.riposto ? 0 : Math.max(0, this.strada(this.fine) / this.lunghezza - 1);
   }
 
   /** Gradi tra la corda e la verticale. */
@@ -121,8 +126,13 @@ export class Corda {
     return this.sforzo > CONFIG.corda.tolleranza;
   }
 
+  /** Metri di corda che servono per arrivare a un punto, passando dallo spigolo se è piegata. */
+  private strada(basso: Vector3, perno = this.perno): number {
+    return perno ? this.alto.distanceTo(perno) + perno.distanceTo(basso) : this.alto.distanceTo(basso);
+  }
+
   private posa(): PosaCorda {
-    return { alto: this.alto, basso: this.fine, lunghezza: this.lunghezza };
+    return { alto: this.alto, basso: this.fine, lunghezza: this.lunghezza, perno: this.perno?.clone() ?? null };
   }
 
   /** Srotola subito tot metri, con il gancio fermo sotto l'elicottero. */
@@ -151,6 +161,7 @@ export class Corda {
   raccogli(): void {
     this.carico?.sospendi(null);
     this.carico = this.vicino = this.presa = null;
+    this.perno = this.spigolo = null;
     this.lunghezza = this.velocita = this.tensione = 0;
     this.corpo.setEnabled(false);
     this.molla();
@@ -184,6 +195,7 @@ export class Corda {
   /** Appende subito, senza movimento. */
   appendi(chi: Agganciabile): void {
     this.presa = this.vicino = null;
+    this.perno = this.spigolo = null;
     this.carico = chi;
     chi.sospendi(this);
     this.corpo.setEnabled(false);
@@ -204,6 +216,7 @@ export class Corda {
     const v = this.velocitaGancio;
     // la corda era tesa: si dà per rilassata, così il gancio non schizza verso le pale
     this.lunghezza = Math.min(this.massima, Math.max(this.lunghezza, this.alto.distanceTo(p)));
+    this.perno = this.spigolo = null;
     k.sospendi(null);
     this.carico = null;
     this.tensione = 0;
@@ -261,22 +274,57 @@ export class Corda {
     return true;
   }
 
+  /**
+   * Corda tesa contro lo spigolo di un edificio: si piega lì, e da lì tira i due estremi. Un solo spigolo alla volta.
+   * Si piega solo quando lo sfiora, e si stacca quando la linea dritta torna libera: in tutti e due i momenti la strada più corta
+   * è uguale a quella dritta, quindi il tiro non fa salti.
+   */
+  private piega(alto: Vector3, basso: Vector3): void {
+    if (!this.carico || this.tipo !== 'gancio') return void (this.perno = this.spigolo = null);
+    if (this.passi % 2 === 0) {
+      if (this.spigolo && !this.mondo.attraversa(alto, basso, this.spigolo.edificio)) this.perno = this.spigolo = null;
+      if (!this.spigolo && this.tensione > 0) {
+        this.spigolo = this.mondo.spigolo(alto, basso);
+        if (this.spigolo && this.strada(basso, this.scivola(alto, basso)) - alto.distanceTo(basso) > CONFIG.corda.spigolo) this.spigolo = null;
+      }
+    }
+    this.perno = this.spigolo ? this.scivola(alto, basso) : null;
+  }
+
+  /** Il punto dello spigolo da cui la corda fa meno strada: è lì che scivola da sola. */
+  private scivola(alto: Vector3, basso: Vector3): Vector3 {
+    const { punto, verso } = this.spigolo!;
+    const [a, b] = [alto, basso].map((p) => {
+      const r = p.clone().sub(punto);
+      const t = r.dot(verso);
+      return { t, d: r.addScaledVector(verso, -t).length() };
+    }) as [{ t: number; d: number }, { t: number; d: number }];
+    return punto.clone().addScaledVector(verso, (a.t * b.d + b.t * a.d) / Math.max(a.d + b.d, 1e-3));
+  }
+
   private tiro(dt: number): void {
     const k = this.carico;
     const alto = this.alto;
     const basso = this.fine;
-    const n = alto.clone().sub(basso);
-    const d = n.length();
+    this.piega(alto, basso);
+    const { perno } = this;
+    // `n` e `su` = da che parte tira in basso e in alto: opposti, se la corda è dritta
+    const n = (perno ?? alto).clone().sub(basso);
+    const ultimo = n.length();
+    const d = this.strada(basso);
     this.tensione = 0;
-    const appeso = { massa: (k?.massa ?? 0) + this.pesoGancio, altezza: k ? this.altezza : null, sotto: d + (k ? k.apice.y : 0), troppo: this.troppo, capacita: this.capacita, tiro: 0 };
-    if (d > 1e-3) {
-      n.divideScalar(d);
+    const appeso = { massa: (k?.massa ?? 0) + this.pesoGancio, altezza: k ? this.altezza : null, sotto: (perno ? alto.y - basso.y : d) + (k ? k.apice.y : 0), troppo: this.troppo, capacita: this.capacita, tiro: 0 };
+    const su = new Vector3();
+    if (ultimo > 1e-3) {
+      n.divideScalar(ultimo);
+      if (perno) su.copy(alto).sub(perno).normalize();
+      else su.copy(n);
       const vAlto = v3(this.volo.corpo.velocityAtPoint(alto));
       const vBasso = k ? v3(k.corpo.velocityAtPoint(basso)) : v3(this.corpo.linvel());
-      const senso = vAlto.clone().sub(vBasso).dot(n) - this.velocita + GRAVITA * dt * n.y;
+      const senso = vAlto.dot(su) - vBasso.dot(n) - this.velocita + GRAVITA * dt * n.y;
       const oltre = d - this.lunghezza;
       if (oltre + dt * senso > 0) {
-        const inversa = this.volo.inversa(alto, n) + (k ? k.inversa(basso, n) : 1 / this.pesoGancio);
+        const inversa = this.volo.inversa(alto, su) + (k ? k.inversa(basso, n) : 1 / this.pesoGancio);
         const c = CONFIG.corda;
         const molla = (this.capacita * GRAVITA) / c.cede / Math.max(this.lunghezza, 0.8);
         const freno = 2 * c.smorza * Math.sqrt(molla / inversa);
@@ -284,12 +332,12 @@ export class Corda {
       }
     }
     const forza = n.clone().multiplyScalar(this.tensione);
-    this.volo.tira(forza.clone().negate(), alto);
+    this.volo.tira(su.multiplyScalar(-this.tensione), alto);
     appeso.tiro = this.tensione / GRAVITA;
     this.volo.traino = this.mio = appeso;
     // aiuto dell'assistita: l'oscillazione rispetto all'elicottero si spegne da sola
     const aiuto = new Vector3();
-    if (this.tensione > 0 && (this.volo.controllo.modalita === 'assistita' || this.volo.comandi.hovering)) {
+    if (this.tensione > 0 && !perno && (this.volo.controllo.modalita === 'assistita' || this.volo.comandi.hovering)) {
       const massa = k?.massa ?? this.pesoGancio;
       const v = k ? v3(k.corpo.linvel()) : v3(this.corpo.linvel());
       const w = Math.sqrt(GRAVITA / Math.max(d + (k ? k.apice.y / 2 : 0), 1));

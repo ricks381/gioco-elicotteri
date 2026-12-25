@@ -24,6 +24,8 @@ export class Cielo {
   private readonly volta: THREE.Mesh;
   private pmrem: THREE.PMREMGenerator;
   private riflessi: THREE.CubeRenderTarget | null = null;
+  /** Il cielo da solo, per ricavarne i riflessi. Sempre la stessa: Three.js tiene in memoria tutto ciò che è legato a ogni scena disegnata. */
+  private readonly soloCielo = new THREE.Scene();
   /** Ora e tempo per cui sono stati fatti i riflessi. */
   private fatti = '';
   private attesa = 0;
@@ -287,13 +289,12 @@ nubi.guarda(d as unknown as Terna, cameraPosition as unknown as Terna, dot(d, lu
   private rifletti(): void {
     const { u } = this;
     // i riflessi si ricavano dal cielo stesso, senza il disco del sole (altrimenti farebbe macchie)
-    const scenaCielo = new THREE.Scene();
     const dove = this.volta.position.clone();
     this.gruppo.remove(this.volta);
     this.volta.position.set(0, 0, 0);
-    scenaCielo.add(this.volta);
+    this.soloCielo.add(this.volta);
     u.riflesso.value = 1;
-    this.riflessi = this.pmrem.fromScene(scenaCielo, 0.02, 1, CONFIG.disegno.lontano, this.riflessi ? { renderTarget: this.riflessi } : {});
+    this.riflessi = this.pmrem.fromScene(this.soloCielo, 0.02, 1, CONFIG.disegno.lontano, this.riflessi ? { renderTarget: this.riflessi } : {});
     u.riflesso.value = 0;
     this.volta.position.copy(dove);
     this.gruppo.add(this.volta);

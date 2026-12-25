@@ -70,13 +70,15 @@ async function giro(n) {
   await passa(60, { pilota: true });
   await tocca('Pausa');
   await passa(5);
-  await tocca('Dal punto di controllo');
+  // se non c'è ancora un punto di controllo si riprende e basta
+  await tocca((await p.getByRole('button', { name: 'Dal punto di controllo' }).count()) ? 'Dal punto di controllo' : 'Riprendi');
   await p.evaluate(() => { window.__pilota.azzera(); window.__sim.gioco.congelato = false; });
   await passa(15, { pilota: true });
   await tocca('Pausa');
   await tocca('Esci dalla missione');
   // si torna all'elenco delle missioni: lo si chiude, come farebbe chiunque
-  await p.waitForSelector('.pagina.elenco');
+  // la maniglia va lasciata: terrebbe in vita la pagina chiusa, e sembrerebbe una perdita del gioco
+  await (await p.waitForSelector('.pagina.elenco')).dispose();
   await tocca('Indietro');
   const heli = n % 2 ? 'ch47' : 'seahawk';
   await p.evaluate(async ([id, meteo, ora]) => {

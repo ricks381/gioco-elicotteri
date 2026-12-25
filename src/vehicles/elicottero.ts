@@ -6,6 +6,7 @@ import { type Corpo, type DiscoOmbra, strato } from '../fx/ombre';
 import type { Volo } from '../physics/volo';
 import { gradino, limita } from '../physics/numeri';
 import { Cruscotto, type Lettura } from './cruscotto';
+import type { Dettagli } from './dettagli';
 import { ELICOTTERI, type GruppoParti, type IdElicottero } from './dati';
 import { fase, Impianti, rampa } from './impianti';
 import type { FaroAcceso } from '../fx/nuvola';
@@ -376,8 +377,10 @@ export class Elicottero {
     return copie;
   }
 
-  static async carica(id: IdElicottero, renderer: THREE.WebGPURenderer, avanzamento: (byte: number) => void): Promise<Elicottero> {
-    return new Elicottero(id, await leggiGlb(ELICOTTERI[id].file, `il modello ${ELICOTTERI[id].nome}`, renderer, avanzamento));
+  static async carica(id: IdElicottero, renderer: THREE.WebGPURenderer, dettagli: Dettagli, avanzamento: (byte: number) => void): Promise<Elicottero> {
+    const scena = await leggiGlb(ELICOTTERI[id].file, `il modello ${ELICOTTERI[id].nome}`, renderer, avanzamento);
+    dettagli.raccogli(scena);
+    return new Elicottero(id, scena);
   }
 
   /** Muove le parti di un gruppo: `gradi` attorno al perno, oppure una frazione della corsa se la parte scorre. */

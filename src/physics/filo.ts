@@ -100,7 +100,7 @@ export class Filo {
     const { n, v, adesso: x } = this;
     this.passi++;
     this.prima.set(x);
-    const d = p.alto.distanceTo(p.basso);
+    const d = p.perno ? p.alto.distanceTo(p.perno) + p.perno.distanceTo(p.basso) : p.alto.distanceTo(p.basso);
     const L = Math.max(p.lunghezza, 0.05);
     const lasca = 1 - d / L;
     // lo stato "tesa" segue il gioco che resta nella corda
@@ -223,9 +223,13 @@ export class Filo {
     const meta = new Vector3();
     // lo scarto dalla retta si riassorbe in un decimo di secondo: abbastanza svelto da sembrare uno strappo, senza salti
     const presa = 0.3 * tesa * tesa;
+    // piegata su uno spigolo sono due rette: il nodo più vicino sta proprio lì, e ogni tratto vibra per conto suo
+    const { perno } = p;
+    const nodo = perno ? limita(Math.round((p.alto.distanceTo(perno) / Math.max(d, 1e-3)) * (n - 1)), 1, n - 2) : n - 1;
     for (let i = 1; i < n - 1; i++) {
-      const t = i / (n - 1);
-      meta.lerpVectors(p.alto, p.basso, t).addScaledVector(freccia, 4 * t * (1 - t));
+      const prima = i <= nodo;
+      const t = prima ? i / nodo : (i - nodo) / (n - 1 - nodo);
+      meta.lerpVectors(prima ? p.alto : perno!, prima && perno ? perno : p.basso, t).addScaledVector(freccia, 4 * t * (1 - t) * (perno ? 0.3 : 1));
       for (const m of this.modi) {
         const s = Math.sin(m.n * Math.PI * t);
         meta.addScaledVector(lato, m.x * s).addScaledVector(altro, m.y * s);

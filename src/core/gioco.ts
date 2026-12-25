@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CONFIG } from '../config';
 import type { Motivo } from '../input/fuoco';
 import { ELICOTTERI, ID_ELICOTTERI, type GruppoParti, type IdElicottero } from '../vehicles/dati';
+import { Dettagli } from '../vehicles/dettagli';
 import { Elicottero } from '../vehicles/elicottero';
 import { Cortile } from '../loads/cortile';
 import { Funi } from '../loads/funi';
@@ -117,6 +118,7 @@ export class Gioco {
   costruzioni!: Costruzioni;
   private vegetazione!: Vegetazione;
   private erba!: Erba;
+  private readonly dettagli = new Dettagli();
   /** Gli oggetti da sollevare: arrivano subito dopo l'avvio, per non far aspettare la prima immagine. */
   cortile: Cortile | null = null;
   private inArrivo: Promise<Cortile> | null = null;
@@ -194,7 +196,7 @@ export class Gioco {
         this.vegetazione = new Vegetazione(mondo.alberi, await piante, mondo.rilievo.lato);
       }),
       ...ID_ELICOTTERI.map(async (id) => {
-        this.elicotteri.set(id, await Elicottero.carica(id, renderer, letto(ELICOTTERI[id].file)));
+        this.elicotteri.set(id, await Elicottero.carica(id, renderer, this.dettagli, letto(ELICOTTERI[id].file)));
       }),
     ]);
     this.campo = campo;
@@ -288,6 +290,7 @@ export class Gioco {
       .then(([{ Sessione }, cortile]) => Sessione.crea(this.motore, this.elicotteri, this.rilievo, [...this.campo.ostacoli, ...this.costruzioni.ostacoli], cortile, this.impostazioni, this.parametri.seed, this.onde))
       .then((s) => {
         void this.arruola(s);
+        void this.daVicino();
         return s;
       })
       .catch((e: unknown) => {
@@ -295,6 +298,16 @@ export class Gioco {
         throw e;
       });
     return this.preparata;
+  }
+
+  private nitide: Promise<void> | null = null;
+
+  /** Le immagini grandi di cabina, abitacolo e piloti: anche queste durante il menu. Senza rete restano quelle piccole, e si riprova al volo seguente. */
+  daVicino(): Promise<void> {
+    return (this.nitide ??= this.dettagli.scarica(() => this.motore.renderer).catch((e: unknown) => {
+      this.nitide = null;
+      registraErrore(e);
+    }));
   }
 
   /** Le persone del verricello arrivano dopo, senza far aspettare. Senza rete si riprova al volo seguente. */
@@ -320,6 +333,7 @@ export class Gioco {
   async vola(id: IdElicottero, dove?: Partenza): Promise<Sessione> {
     const s = await this.prepara();
     void this.arruola(s);
+    void this.daVicino();
     this.fermaProva();
     this.passaggio = null;
     this.mostraParti(false);

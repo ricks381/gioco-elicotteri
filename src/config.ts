@@ -228,7 +228,6 @@ export const CONFIG = {
       'barile-porto': ['barile', -517, 996, 0],
       'container-porto': ['container', -526, 936, 0],
       'containerPieno-porto': ['containerPieno', -517, 936, 0],
-      'container-molo': ['container', -632, 743, 90],
       'cassa-faro': ['cassa', -2808, -377, 15],
       'barile-faro': ['barile', -2812, -373, 0],
       'gommone-faro': ['gommone', -2806, -428, 75],

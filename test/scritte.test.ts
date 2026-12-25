@@ -36,7 +36,7 @@ describe('scritte del volo, una alla volta', () => {
 const lette = (s: string) => [1, 2].map((i) => s.replace(/\$\{[^{}]*\}/g, '0000').replace(/\{([^{}]*)\}/g, (_, x: string) => (x.split('|')[i] ?? x.split('|')[1] ?? '').replace(/@\w*/g, 'LB')));
 
 it('gli avvisi del volo sono brevi: si leggono in un’occhiata', () => {
-  const file = ['core/sessione.ts', 'ui/allarmi.ts', 'ui/azioniVolo.ts', 'ui/gancio.ts', 'ui/volo.ts', 'ui/radio.ts'];
+  const file = ['core/sessione.ts', 'ui/allarmi.ts', 'ui/azioniVolo.ts', 'ui/gancio.ts', 'ui/consigli.ts', 'ui/volo.ts', 'ui/radio.ts'];
   const lunghe = file.flatMap((f) => [...readFileSync(`src/${f}`, 'utf8').matchAll(/(?:testo:|dico\(|return|\? |: |=> )\s*(['`])((?:(?!\1).)*)\1/g)].flatMap((m) => lette(m[2]!)).filter((s) => /[a-zà-ù]{3} /.test(s) && s.length > 56));
   expect(lunghe).toEqual([]);
   for (const m of TUTTE) {

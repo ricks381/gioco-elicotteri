@@ -155,7 +155,7 @@ describe('motore delle missioni', () => {
     // posato il primo non si pretende più di averlo appeso
     v.fai();
     expect(v.p.indice).toBe(2);
-    expect(v.p.obiettivo(v.l).frase).toBe('Ora il secondo container');
+    expect(v.p.obiettivo(v.l).frase).toBe('L’altro è in fondo al molo');
   });
 
   it('nella tempesta si cerca a orecchio, senza freccia, e la voce dice il vero', () => {

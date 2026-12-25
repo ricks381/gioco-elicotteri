@@ -85,8 +85,8 @@ async function gioca(titolo, scelte, mezzo, lezioni) {
       r = await k.gioca(10);
       await k.p.waitForTimeout(1700);
       await k.foto(`${titolo}_${n}_voto`);
-    } else r = await k.gioca(420);
-    k.verifica(`${n} completata`, r?.esito && r.misure.incidenti === 0, r?.esito ? racconta(r) : r);
+    } else r = await k.gioca(600);
+    k.verifica(`${n} completata`, r?.esito && r.misure.incidenti === 0, r?.esito ? `${racconta(r)} ${r.scritte.filter((x) => /INCIDENTE/.test(x)).join(' ')}` : r);
   }
   await k.finito();
 }
@@ -206,19 +206,19 @@ async function provaImprevisti() {
   const lascia = () => p.evaluate(() => window.__sim.gioco.sessione.operazioni.sgancia());
   // al porto si solleva il container sbagliato, poi l'ultimo finisce in mare
   await k.comincia('porto');
-  await p.evaluate(() => window.__sim.gioco.sessione.operazioni.appendi('container-molo', 14));
+  await p.evaluate(() => window.__sim.gioco.sessione.operazioni.appendi('container', 14));
   await k.vivi(1);
   verifica('container sbagliato: lo dice', await k.vero("/un.altr/.test(i.obiettivo.frase)"), await p.evaluate(() => window.__sim.gioco.incarico.obiettivo.frase));
   await lascia();
   await k.vivi(4);
-  await k.gioca(480, "i.partita.indice === 5 && i.lettura.appeso && i.lettura.altezza > 30");
-  verifica('e si va avanti lo stesso', await k.vero('i.partita.indice === 5'), await p.evaluate(() => window.__sim.gioco.incarico.obiettivo));
+  await k.gioca(420, "i.partita.indice === 4 && i.lettura.appeso && i.lettura.altezza > 30");
+  verifica('e si va avanti lo stesso', await k.vero('i.partita.indice === 4'), await p.evaluate(() => window.__sim.gioco.incarico.obiettivo));
   const mare = await p.evaluate(() => { const v = window.__sim.gioco.sessione.volo; const c = window.__sim.gioco.sessione.operazioni.corda.carico; const q = v.adesso.posizione; const r = c.corpo.translation(); v.corpo.setTranslation({ x: q.x - 500, y: q.y + 20, z: q.z - 150 }, true); c.corpo.setTranslation({ x: r.x - 500, y: r.y + 20, z: r.z - 150 }, true); return true; });
   await k.vivi(1);
   await lascia();
   await k.gioca(60, 'i.partita.misure.incidenti > 0');
   await riparte(k);
-  verifica('container in mare: si riparte con il container appeso', mare && (await k.vero("i.partita.indice === 5 && i.lettura.appeso === 'container'")));
+  verifica('container in mare: si riparte con il container appeso', mare && (await k.vero("i.partita.indice === 4 && i.lettura.appeso === 'container'")));
   let r = await k.gioca(240);
   verifica('porto: si finisce lo stesso', r?.esito, racconta(r));
   await k.finito();

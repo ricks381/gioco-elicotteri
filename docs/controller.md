@@ -171,6 +171,13 @@ Nessun tasto nuovo: valgono quelli dei menu.
 - **In missione** si vola con i tasti di sempre. I suggerimenti mostrano il tasto giusto dello schema in uso, anche se è stato cambiato (`{azione|con le dita|col controller con @azione}` in `src/missioni/dati.ts` e `motore.ts`). La mappa segna l'obiettivo.
 - **Menu (☰)**: pausa con "Dal punto di controllo", "Riprova da capo" ed "Esci". Alla fine A porta alla missione seguente, B al menu.
 
+## Altre missioni e salvataggio (Fase 7C)
+
+Nessun tasto nuovo.
+
+- **Rifugio**: nell'introduzione si sceglie Seahawk o Chinook con la croce; A su "Comincia" parte.
+- **Salvataggio**: quarta scheda delle Impostazioni, con LB e RB. *Esporta* funziona anche dal controller: se Safari non apre il menu di condivisione, il file va in Download. *Importa* apre la scelta dei file, e Safari la concede solo a un dito: col controller il gioco lo dice e chiede di toccare Importa. Una volta scelto il file, A conferma.
+
 ## Cosa si può sapere solo sull'iPad vero
 
 Nel cloud non c'è Safari né un controller. L'utente ha provato il suo controller Xbox e ha approvato: il gioco si comanda e non va più in pausa da solo. Non ha detto nulla di preciso su audio senza toccare lo schermo e schermo che resta acceso.

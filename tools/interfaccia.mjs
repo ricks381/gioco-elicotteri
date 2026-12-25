@@ -505,7 +505,8 @@ async function provaScelte() {
 
     await p.setViewportSize({ width: 820, height: 1180 });
     await vivi(0.05);
-    verifica('girato in verticale va in pausa', (await volo()).congelato && (await p.locator('.ruota').isVisible()));
+    const girato = { fermo: (await volo()).congelato, avviso: await p.locator('.ruota').isVisible(), schermo: await p.evaluate(() => [innerWidth, innerHeight]) };
+    verifica('girato in verticale va in pausa', girato.fermo && girato.avviso, JSON.stringify(girato));
     await p.setViewportSize(IPAD);
     await tocca('Torna al menu');
     await vivi(0.1);

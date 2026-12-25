@@ -172,8 +172,9 @@ export function montaPilota() {
     if (voglio.posa && l.appoggio > 0.05) stato.coll = Math.max(0, stato.coll - dt * 0.5);
     else {
       // quasi fermi si scende piano, altrimenti si cade nella propria aria (anello di vortice)
-      const su = Math.max(voglio.su, vf > 16 ? -4 : -2);
-      stato.sommaSu = lim(stato.sommaSu + (su - l.velocita.y) * dt * 0.035, 0.1, 0.95);
+      // e col controller, dove il collettivo si muove un po' alla volta, si sale con calma: altrimenti lo si insegue in ritardo
+      const su = lim(voglio.su, vf > 16 ? -4 : -2, stato.mezzo === 'dita' || vf > 16 ? 7 : 3.5);
+      if (Math.abs(stato.coll - v.comandi.collettivo) < 0.12) stato.sommaSu = lim(stato.sommaSu + (su - l.velocita.y) * dt * 0.035, 0.1, 0.95);
       stato.coll = lim(stato.sommaSu + (su - l.velocita.y) * 0.06, 0, 1);
     }
     k.coll = stato.coll;

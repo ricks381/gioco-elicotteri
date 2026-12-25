@@ -2,7 +2,7 @@
 
 ## A che punto siamo
 
-La Fase 7 si fa in tre parti, e dopo ognuna si aspetta l'ok dell'utente. **7A Suoni approvata il 24 dicembre 2026** ("ok procedi con la 7B"). **7B Menu, addestramento e missioni 1-3: finita e pubblicata, da approvare.** Poi la 7C (missioni 4-8, salvataggio). La richiesta completa è in `docs/fase7.md`.
+La Fase 7 è completa: **7A Suoni** e **7B Menu, addestramento e missioni 1-3** approvate; **7C Missioni 4-8, scritte e salvataggio: finita e pubblicata, da approvare.** La fase si chiude quando tutte le 8 missioni si completano sull'iPad dell'utente, con le dita e con il controller. La richiesta completa è in `docs/fase7.md`. La Fase 8 non è cominciata: si aspetta l'ok.
 
 | Fase | Stato |
 |---|---|
@@ -15,23 +15,45 @@ La Fase 7 si fa in tre parti, e dopo ognuna si aspetta l'ok dell'utente. **7A Su
 | 5. Mondo | fatta e approvata, 60 fps su iPad |
 | 6. Effetti | fatta e approvata, 60 fps su iPad |
 | 7A. Suoni | fatta e approvata |
-| 7B. Menu, addestramento, prime missioni | fatta, da approvare |
-| 7C. Altre missioni e salvataggio | da fare |
+| 7B. Menu, addestramento, prime missioni | fatta e approvata |
+| 7C. Altre missioni e salvataggio | fatta, da approvare |
 | 8. Rifinitura | da fare |
 
-## Per chi comincia la 7C
+## Per chi comincia la Fase 8
 
-- **Da leggere**: `docs/fase7.md` (la richiesta dell'utente, parola per parola) e in `PROMPT.md` §16 (tabella delle missioni) e §19.
-- **Prima cosa: che cosa ha detto l'utente della 7B** (menu, lezioni, missioni 1-3, tempi delle stelle).
-- **Aggiungere una missione**: una voce in `MISSIONI` (`src/missioni/dati.ts`): luogo, ora, meteo, vento, mare, oggetti, naufraghi, passi, tempi. I verbi sono in `src/missioni/tipi.ts`. Elenco, mappa, segnale nel mondo, voto e pilota automatico la trovano da soli; un test controlla che i dati abbiano senso (`test/missioni.test.ts`).
-- **Tempi per le stelle**: il pilota automatico dice quanto ci mette (`node tools/missioni.mjs dita id`); tre stelle a circa una volta e mezza quel tempo, due a circa il doppio.
-- **Manca ancora nel motore, per le missioni 4-8**: elicottero "a scelta" (rifugio), il Seahawk come carico (fratello maggiore), meteo che cambia a metà, più consegne nello stesso cerchio (tre container).
-- **Da sistemare per i "casi brutti"**: in modalità assistita, se i motori si spengono in volo e i giri scendono sotto l'88%, l'assistenza molla i comandi e l'elicottero cade invece di planare (`Controllo.assistita`, ramo `!s.pronto`). Oggi in missione il carburante finito fa ripartire dal punto di controllo col pieno, quindi non blocca nulla.
-- **Salvataggio**: le stelle stanno in `elicotteri.missioni` (`src/missioni/archivio.ts`), gli oggetti in `elicotteri.oggetti`, impostazioni e controller nelle loro chiavi. Mancano esporta e importa.
-- **Radio**: `Radio.dici` in `src/ui/radio.ts` fa dire una frase.
-- **Spazio per la grafica**: nelle viste peggiori si è vicini a 200 disegni. Il segnale dell'obiettivo ne usa uno solo. Il materiale del terreno usa già tutte le 16 immagini permesse. A ogni modifica della grafica `node tools/fluido.mjs`.
-- **Blender** non è nel repository e in una macchina nuova può mancare. Versioni usate finora: Python 3.13, `bpy` 5.3.1, `numpy` 2.5.5, `scipy` 1.18.1, `pillow` 13.0.0, `scikit-image` 0.26.0. Serve anche a `npm run mondo` e `npm run piante`.
-- **Controller**: ogni funzione nuova ha bisogno di un comando su controller e touch (`docs/controller.md`, "Aggiungere una funzione nuova"). `npm test` lo controlla.
+**Prima di tutto**: leggere che cosa ha detto l'utente della 7C. Se una missione non si completa sul suo iPad, si sistema quella prima di ogni altra cosa. In `PROMPT.md` la Fase 8 è una riga sola (§17: "prestazioni, difetti, dettagli rimandati"): il lavoro vero è l'elenco qui sotto.
+
+### Difetti ancora aperti, dal più importante
+
+1. **Le missioni 4-8 non sono ancora state giocate da una persona.** Le finisce il pilota automatico, con dita e controller; le misure dell'iPad (60 fps) sono di prima delle missioni. Serve la prova dell'utente, e una prova di 60 secondi sul suo iPad.
+2. **Tempi delle stelle tarati su un pilota automatico** (tre stelle a circa una volta e mezza il suo tempo). Per una persona possono essere stretti o larghi: si cambiano in `tempi`, in `src/missioni/dati.ts`.
+3. **Se la scheda video si interrompe** (iPad sotto sforzo, app in secondo piano a lungo) compare un messaggio con "Riprova" e si perde il volo. Il recupero automatico è da fare.
+4. **Planata con un carico molto pesante**: a motori spenti il Chinook col container da 10 tonnellate arriva intero, ma il carico si distrugge toccando prima di lui. In missione si riparte dal punto di controllo.
+5. **Peso del primo caricamento: 44,3 MB su 45.** Non c'è spazio per altri file: prima di aggiungerne bisogna spostare qualcosa a dopo il menu.
+6. **La corda tesa non si impiglia**: contro uno spigolo la si vede appoggiarsi, ma il tiro continua in linea retta.
+7. **In Volo libero il cielo si vede poco** mentre si sceglie ora e meteo: la schermata ne copre gran parte.
+8. **Importare un salvataggio chiede un dito** anche a chi gioca col controller: è una regola di Safari e non si può aggirare. Il gioco lo spiega.
+9. **Da provare solo sull'iPad**: audio che parte senza toccare lo schermo, schermo che resta acceso, salvataggio che resta dopo settimane senza aprire il gioco (Safari può rifiutare la richiesta di tenerlo).
+10. **Nuvola di polvere un po' squadrata** vista da molto lontano a bassa risoluzione.
+11. **Alberi lontani piatti**: girandoci attorno molto da vicino si nota il passaggio. Dritto dall'alto i ciuffi d'erba svaniscono.
+12. **Seahawk ripiegato lungo 13,15 m** contro i 12,5 veri, perché il modello ha la torretta sul muso. Tessuto dei sedili sfocato da meno di mezzo metro.
+13. **Chinook**: guardando dritto in basso dall'abitacolo le maniche del pilota sono tagliate; con la rampa chiusa resta aperto il portello alto, come nei veri; dei tre ganci lavora quello centrale.
+14. **Persone a terra semplici**: braccia e gambe si muovono, il viso non c'è. Da vicino si nota.
+15. **Cinghie molli** un po' spigolose da meno di un metro; **pezzetti di carta** sollevati dal rotore, da vicino, semplici rombi bianchi.
+
+### Rimandato apposta alla Fase 8
+
+- Casse piccole da caricare a bordo del Chinook spingendole col gancio (`PROMPT.md` §5.3, facoltativo).
+
+### Da sapere
+
+- **Aggiungere una missione**: una voce in `MISSIONI` (`src/missioni/dati.ts`). Elenco, mappa, segnale, voto, radio e pilota automatico la trovano da soli; `test/missioni.test.ts` controlla che i dati abbiano senso. Poi `node tools/missioni.mjs dita id`.
+- **Il pilota automatico non è una persona**: legge la distanza al metro e non si distrae. Se si schianta, prima di toccare la missione guardare la traccia dell'incidente (`INCIDENTE a … dal suolo, in x,z`).
+- **Una scritta nuova in volo** passa da `Turno` e resta sotto le 56 lettere, altrimenti `test/scritte.test.ts` fallisce.
+- **Un dato nuovo da ricordare** va aggiunto anche in `src/core/salvataggio.ts`, altrimenti non finisce nel file.
+- **Spazio per la grafica**: nelle viste peggiori si è vicini a 200 disegni; il terreno usa già tutte le 16 immagini permesse. A ogni modifica della grafica `node tools/fluido.mjs`.
+- **Blender** non è nel repository. Versioni usate: Python 3.13, `bpy` 5.3.1, `numpy` 2.5.5, `scipy` 1.18.1, `pillow` 13.0.0, `scikit-image` 0.26.0. Serve anche a `npm run mondo` e `npm run piante`.
+- **Controller**: ogni funzione nuova ha bisogno di un comando su controller e touch (`docs/controller.md`, "Aggiungere una funzione nuova").
 
 ## Fase 0: cosa c'è
 
@@ -236,6 +258,29 @@ Controlli: 281 test superati; prove con le dita 147 su 147 e con il controller 1
 - Nero anche sul **bordo della mappa**, perché il riquadro saltava sempre il terreno lontano: ora lo disegna quando serve.
 - Costo: uguale in basso, fino a circa l'8% di triangoli in più in quota. Nuovi controlli: `test/riquadri.test.ts`, tre luoghi in `interfaccia.mjs corda` (con la versione vecchia falliscono tutti e tre) e il bordo della mappa in `fluido.mjs`.
 
+## Fase 7C: cosa c'è
+
+- **Cinque missioni nuove**, ognuna con la sua difficoltà. *Il porto*: due container, il primo in un cerchio molto stretto (precisione). *Rifugio*: viveri a 850 metri col vento forte, con Seahawk o Chinook a scelta. *Tempesta di sabbia*: un fuoristrada da trovare quasi alla cieca seguendo la voce alla radio. *La strada bloccata*: due massi tra le pareti della gola. *Fratello maggiore*: il Seahawk guasto, sei tonnellate, dall'isolotto all'aeroporto appeso al Chinook. Tutte si possono iniziare da subito.
+- **Accorciate**: al porto i container sono due invece di tre, uno sul piazzale del porto e uno all'aeroporto (con tre il pilota automatico ci metteva quasi sette minuti, e i viaggi erano uguali); al Rifugio si finisce alla consegna, senza la discesa a valle.
+- **Eventi che danno vita**: il tempo cambia a metà (pioggia e vento salendo al rifugio, sabbia nel deserto, sera sull'isolotto); la radio reagisce a ciò che succede (incidente, urto del carico, corda che dondola, arrivo sul cerchio) e ognuno ha il suo nome; persone che salutano a terra, in missione e in Volo libero.
+- **Scritte in volo**: una alla volta (pericolo, poi messaggio, poi radio, poi consiglio), tutte sotto le 56 lettere, fondo più scuro e contorno alle cifre per la sabbia chiara. Mentre qualcuno parla l'aiuto dell'obiettivo si fa da parte.
+- **Salvataggio**: stelle, record, impostazioni, controller e oggetti si salvano da soli. In Impostazioni → Salvataggio *Esporta* fa un file con somma di controllo e *Importa* lo rilegge: se è estraneo, tagliato, modificato o di una versione più nuova lo rifiuta e dice perché. Di stelle e record resta sempre il migliore.
+- **Planata in Assistita** (chiesta dall'utente): se i motori si spengono in volo l'elicottero tiene i giri, scende planando e richiama da solo vicino a terra. Prove in `test/planata.test.ts`.
+
+### Prove
+
+ESITI
+
+### Difetti trovati giocando e corretti
+
+1. **Gli elicotteri restavano color sabbia nelle missioni dopo la tempesta**: la polvere non si azzerava. Ora ogni missione comincia, e finisce, con gli elicotteri puliti.
+2. **In fondo al molo il cerchio attorno al container non si vedeva**: finiva al livello del mare, sotto il cemento, perché l'appoggio si cercava partendo dal fondale. Corretto in `MondoFisico.appoggio`, vale per tutto ciò che si posa su un molo.
+3. **Al Rifugio, sotto la pioggia, i monti erano quasi neri** contro un cielo chiaro. Ora con la pioggia la luce diffusa conta di più (`cielo.occhioPioggia`), come fa l'occhio.
+4. **Obiettivi e messaggi troppo lunghi** andavano a capo e coprivano la vista: accorciati, e il riquadro è un po' più largo.
+5. **La potenza mostrava "-0%"** scendendo veloci.
+
+Altri, trovati dal pilota automatico: il Chinook misurava l'altezza dal Seahawk appeso invece che dal suolo; le consegne all'aeroporto passavano contro la torre; la rotta del Seahawk appeso sfiorava le gru.
+
 ## Richieste dell'utente da ricordare
 
 - Il suo controller è un Xbox Bluetooth. Il gioco deve essere giocabile al 100% da lì, nessuna azione esclusa.
@@ -288,16 +333,7 @@ Memoria grafica 230-254 MB, WebGPU attivo, nessun errore. Per i 60 fps ogni foto
 
 ## Problemi aperti
 
-- Seahawk: ripiegato è lungo 13,15 m contro i 12,5 veri, perché il modello ha la torretta sul muso. Il tessuto dei sedili è sfocato da meno di mezzo metro.
-- Vista da molto lontano, a bassa risoluzione, la nuvola di polvere ha una sagoma un po' squadrata.
-- Sul cemento i pezzetti di carta sollevati dal rotore, da vicino, sono semplici rombi bianchi.
-- Da lontano gli alberi sono figure piatte: girandoci attorno molto da vicino si nota il passaggio.
-- Dritto dall'alto i ciuffi d'erba svaniscono e resta il prato disegnato, perché visti di taglio sembravano asterischi.
-- Le cinghie molli hanno pieghe un po' spigolose, se guardate da meno di un metro.
-- Se la corda tesa incontra uno spigolo (per esempio di un hangar) la si vede appoggiarsi, ma il tiro continua in linea retta: non si impiglia e non si arrotola.
-- Chinook: con la rampa chiusa resta aperta la parte alta del portello, come nei Chinook veri in volo con il portello superiore riposto. Dei tre ganci lavora quello centrale.
-- Chinook: guardando dritto in basso dall'abitacolo, le maniche del pilota sono tagliate.
-- Se la scheda video si interrompe compare un messaggio con "Riprova". Il recupero automatico è rimandato alla Fase 8.
+Sono tutti in "Per chi comincia la Fase 8", in ordine d'importanza.
 
 ## Decisioni
 

@@ -128,7 +128,7 @@ export const MISSIONI: readonly Missione[] = [
       { fa: 'raggiungi', frase: 'Riparti e torna all’aeroporto', dove: PIAZZALE, raggio: 120, succede: { radio: 'Ti vediamo sulla sabbia. Com’è l’acqua?' } },
       { fa: 'atterra', frase: 'Posati al tuo posto sul piazzale', dove: PIAZZALE, raggio: 9 },
     ],
-    tempi: [240, 340],
+    tempi: [290, 400],
   },
   {
     id: 'posta-faro',
@@ -184,13 +184,13 @@ export const MISSIONI: readonly Missione[] = [
     vento: { forza: 3, da: 250, raffiche: 0 },
     mare: 'calmo',
     oggetti: [{ id: 'container-porto', x: -601, z: 743.5, prua: 90 }, { id: 'container', x: -650, z: 743.5, prua: 90 }],
-    persone: [{ x: -486, z: 742 }, { x: -548, z: 771 }],
+    persone: [{ x: -436, z: 764 }, { x: -548, z: 771 }],
     radio: { chi: 'Porto', inizio: 'Chinook, comincia dal container verso terra', fine: 'Consegna confermata. Oggi il caffè lo offre il porto' },
     passi: [
       { fa: 'aggancia', frase: 'Aggancia il primo container', cosa: 'container-porto' },
-      { fa: 'consegna', frase: 'Posalo nel cerchio, è stretto', cosa: 'container-porto', dove: { x: -470, z: 764 }, raggio: 5 },
+      { fa: 'consegna', frase: 'Posalo nel cerchio, è stretto', cosa: 'container-porto', dove: { x: -458, z: 746 }, raggio: 5 },
       { fa: 'aggancia', frase: 'L’altro è in fondo al molo', cosa: 'container', succede: { radio: 'Bello diritto. L’altro va all’aeroporto' } },
-      { fa: 'raggiungi', frase: 'Esci dal porto, passando alto', dove: { x: -300, z: 900 }, raggio: 200 },
+      { fa: 'raggiungi', frase: 'Esci dal porto, lontano dalle gru', dove: { x: -400, z: 690 }, raggio: 90 },
       { fa: 'consegna', frase: 'Portalo sulla piazzola', cosa: 'container', dove: piazzola(0, 1), raggio: 7 },
     ],
     tempi: [420, 560],
@@ -215,7 +215,7 @@ export const MISSIONI: readonly Missione[] = [
       { fa: 'raggiungi', frase: 'Il tempo si guasta: sali ancora', dove: RIFUGIO, raggio: 130, aiuto: '{sali|Sali con la leva sinistra mentre vai avanti|Sali con @ mentre vai avanti}', succede: { meteo: 'pioggia', vento: { forza: 14, da: 250, raffiche: 0.3 }, radio: 'Qui piove e il vento rinforza. Vieni piano' } },
       { fa: 'consegna', frase: 'Appoggia la rete sullo spiazzo', cosa: 'rete', dove: RIFUGIO, raggio: 9, succede: { radio: 'Ti vediamo! Occhio alle raffiche sullo spiazzo' } },
     ],
-    tempi: [270, 370],
+    tempi: [330, 450],
   },
   {
     id: 'sabbia',
@@ -258,7 +258,7 @@ export const MISSIONI: readonly Missione[] = [
       { fa: 'aggancia', frase: 'Il secondo è dove la gola si stringe', cosa: 'masso-gola', succede: { radio: 'Uno è andato. L’altro è più su, dove è stretto' } },
       { fa: 'consegna', frase: 'Portalo fuori dalla gola, nel cerchio', cosa: 'masso-gola', dove: { x: 2505, z: -1650 }, raggio: 7 },
     ],
-    tempi: [240, 340],
+    tempi: [290, 400],
   },
   {
     id: 'fratello',
@@ -281,7 +281,7 @@ export const MISSIONI: readonly Missione[] = [
       { fa: 'raggiungi', frase: 'Prosegui fino all’aeroporto', dove: piazzola(1, 1), raggio: 140, succede: { radio: 'Ti vediamo. Accendiamo le luci della piazzola' } },
       { fa: 'consegna', frase: 'Appoggialo sulla piazzola', cosa: 'seahawk', dove: piazzola(1, 1), raggio: 10 },
     ],
-    tempi: [330, 450],
+    tempi: [400, 540],
   },
 ];
 

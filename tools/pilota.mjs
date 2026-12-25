@@ -162,8 +162,9 @@ export function montaPilota() {
     const becch = -lim(ef * 0.055 + stato.somma.x, -0.24, 0.27);
     const roll = veloce ? lim(errore * 1.1, -0.5, 0.5) : lim(er * 0.06 + stato.somma.z, -0.17, 0.17);
     const rad = Math.PI / 180;
-    k.avanti = lim((-(becch - a.becch) * 2.2) / (c.rapidita * 1.3 * rad), -1, 1);
-    k.destra = lim(((roll - a.roll) * 2.4) / (c.rapidita * 2 * rad), -1, 1);
+    // si toglie ciò che sta già ruotando, come fa la mano: senza, il muso ondeggia avanti e indietro
+    k.avanti = lim(-((becch - a.becch) * 2.2 - l.omega.x * 0.9) / (c.rapidita * 1.3 * rad), -1, 1);
+    k.destra = lim(((roll - a.roll) * 2.4 + l.omega.z * 0.9) / (c.rapidita * 2 * rad), -1, 1);
     // in velocità il muso segue la virata
     const gira = veloce ? (9.81 * Math.tan(a.roll)) / vf + Math.atan2(vr, vf) * 1.2 : lim(errore * 1.2, -0.6, 0.6);
     const ora = -l.omega.y;

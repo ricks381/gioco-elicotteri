@@ -51,6 +51,7 @@ Attenzione, in questa versione di Three.js:
 - `varying(valore, 'nome').assign(…)` dentro `positionNode` **non funziona**: si dichiara `property('vec3', 'nome')`, la si assegna in `positionNode` e nel materiale la si legge con `varying(proprieta, 'vNome')`.
 - `updateWorldMatrix(true, true)` di un pezzo non aggiorna i suoi fratelli: se servono anche quelli va chiamata sul genitore.
 - Un materiale può leggere al massimo **16 immagini**: il terreno ne usa già 16. Per aggiungerne una bisogna toglierne un'altra o metterle insieme.
+- Ciò che si sceglie in base a quello che vede la telecamera (riquadri di terreno e mare, alberi) va scelto **anche per la vista dal gancio** (`giu` in `Gioco.applica`): dall'alto guarda un suolo che nello schermo grande non c'è, e resterebbe nero.
 - `PMREMGenerator.fromScene` restituisce un `CubeRenderTarget`.
 - Rapier pesa molto (1,7 MB compressi): si carica con `import()` solo quando serve.
 

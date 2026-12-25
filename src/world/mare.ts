@@ -307,14 +307,14 @@ export class Mare {
   }
 
   /** `sole` = direzione verso il sole. */
-  aggiorna(camera: THREE.PerspectiveCamera, sole: THREE.DirectionalLight, versoSole: THREE.Vector3): void {
+  aggiorna(camera: THREE.PerspectiveCamera, giu: THREE.PerspectiveCamera | null, sole: THREE.DirectionalLight, versoSole: THREE.Vector3): void {
     this.occhio.value.copy(camera.position);
     this.stato.value = this.onde.stato;
     this.tempo.value = this.onde.tempo;
     ONDE.forEach((o, i) => ((this.fasi.array as number[])[i] = Onde.fase(o, this.onde.tempo)));
     this.versoSole.value.copy(versoSole);
     this.luceSole.value = sole.intensity;
-    this.scelti.aggiorna(camera);
+    this.scelti.aggiorna(camera, giu);
   }
 
   get riquadri(): number {

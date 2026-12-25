@@ -435,9 +435,9 @@ export class Terreno {
     return mesh;
   }
 
-  aggiorna(camera: THREE.PerspectiveCamera): void {
+  aggiorna(camera: THREE.PerspectiveCamera, giu: THREE.PerspectiveCamera | null): void {
     this.occhio.value.copy(camera.position);
-    this.scelti.aggiorna(camera);
+    this.scelti.aggiorna(camera, giu);
   }
 
   get riquadri(): number {

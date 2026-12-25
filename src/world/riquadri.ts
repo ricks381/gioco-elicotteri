@@ -12,7 +12,7 @@ export interface Opzioni {
   /** Fino a che distanza si usano i riquadri più piccoli; raddoppia a ogni livello. */
   dettaglio: number;
   massimo: number;
-  /** I riquadri più vicini di così si tengono anche fuori dallo schermo: li può guardare la vista dal gancio. */
+  /** I riquadri più vicini di così si tengono anche fuori dallo schermo. */
   sempre: number;
   /** Quota minima e massima di un riquadro in `min.y` e `max.y`. Falso = lì non c'è nulla da disegnare. */
   quote: (livello: number, r: number, c: number, scatola: THREE.Box3) => boolean;
@@ -26,7 +26,9 @@ export class Riquadri {
   readonly posti: THREE.InstancedBufferAttribute;
   readonly geometria = new THREE.InstancedBufferGeometry();
   quanti = 0;
-  private readonly vista = new THREE.Frustum();
+  /** Che cosa vedono la telecamera grande e, se c'è, la vista dal gancio. */
+  private readonly viste = [new THREE.Frustum(), new THREE.Frustum()] as const;
+  private quanteViste = 1;
   private readonly matrice = new THREE.Matrix4();
   private readonly scatola = new THREE.Box3();
 
@@ -49,8 +51,10 @@ export class Riquadri {
     this.geometria.instanceCount = 0;
   }
 
-  aggiorna(camera: THREE.PerspectiveCamera): void {
-    this.vista.setFromProjectionMatrix(this.matrice.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth);
+  /** `giu` = la vista dal gancio: dall'alto guarda un suolo che alla telecamera grande resta fuori dallo schermo. */
+  aggiorna(camera: THREE.PerspectiveCamera, giu: THREE.PerspectiveCamera | null = null): void {
+    this.quanteViste = giu ? 2 : 1;
+    [camera, giu].forEach((c, i) => c && this.viste[i as 0 | 1].setFromProjectionMatrix(this.matrice.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse), c.coordinateSystem, c.reversedDepth));
     this.quanti = 0;
     const { lato, foglia, passo, livelli } = this.o;
     const quanti = Math.round(lato / (foglia * passo * 2 ** (livelli - 1)));
@@ -73,7 +77,7 @@ export class Riquadri {
     const d = b.distanceToPoint(occhio);
     let dentro = tutto;
     if (!dentro) {
-      if (d > sempre && !this.vista.intersectsBox(b)) return;
+      if (d > sempre && !this.siVede(b)) return;
       dentro = d > sempre && this.contiene(b);
     }
     if (livello > 0 && d < dettaglio * 2 ** (livello - 1)) {
@@ -84,9 +88,13 @@ export class Riquadri {
     this.posti.setXYZW(this.quanti++, c * l - lato / 2, r * l - lato / 2, passo * 2 ** livello, livello === livelli - 1 ? 1e9 : dettaglio * 2 ** livello);
   }
 
+  private siVede(b: THREE.Box3): boolean {
+    return this.viste[0].intersectsBox(b) || (this.quanteViste > 1 && this.viste[1].intersectsBox(b));
+  }
+
   /** La scatola sta tutta dentro lo schermo? Allora non serve controllare i pezzi più piccoli. */
   private contiene(b: THREE.Box3): boolean {
-    return this.vista.planes.every((p) => p.normal.x * (p.normal.x > 0 ? b.min.x : b.max.x) + p.normal.y * (p.normal.y > 0 ? b.min.y : b.max.y) + p.normal.z * (p.normal.z > 0 ? b.min.z : b.max.z) + p.constant >= 0);
+    return this.viste[0].planes.every((p) => p.normal.x * (p.normal.x > 0 ? b.min.x : b.max.x) + p.normal.y * (p.normal.y > 0 ? b.min.y : b.max.y) + p.normal.z * (p.normal.z > 0 ? b.min.z : b.max.z) + p.constant >= 0);
   }
 }
 

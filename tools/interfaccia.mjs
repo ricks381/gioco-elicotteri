@@ -576,6 +576,31 @@ async function provaCorda() {
     await vivi(0.2);
     const casa = (await volo()).carichi.cassa.posizione;
     verifica('gli oggetti tornano al loro posto', Math.hypot(casa[0] - 33, casa[2] - 15) < 0.2, JSON.stringify(casa));
+    // in alto il suolo sotto l'elicottero esce dallo schermo grande, ma nel riquadro ci deve essere lo stesso
+    for (const [n, [luogo, x, z, altezza]] of [['sul mare', -690, 2262, 150], ['sui campi', 1130, 1900, 300], ['sul bordo della mappa', 5040, -4480, 110]].entries()) {
+      await p.evaluate(async ([x, z, altezza]) => {
+        const s = window.__sim;
+        const g = s.gioco;
+        g.impostazioni.riquadro = true;
+        await s.vola('seahawk', { x, z, altezza, prua: 30, mappa: true });
+        s.corda({ cala: 8 });
+        s.vivi(3, { disegna: false });
+      }, [x, z, altezza]);
+      await foto(`corda_alta_${n}`);
+      const nero = await p.evaluate(async () => {
+        const g = window.__sim.gioco;
+        // il riquadro si ridisegna un fotogramma sì e uno no: così è di sicuro quello di adesso
+        g.riquadro.pronta = false;
+        window.__sim.disegna();
+        const t = g.riquadro.immagine;
+        const punti = await g.motore.renderer.readRenderTargetPixelsAsync(t, 0, 0, t.width, t.height);
+        let vuoti = 0;
+        // mezzi numeri: sotto 0x1000 è nero
+        for (let k = 0; k < punti.length; k += 4) if (Math.max(punti[k], punti[k + 1], punti[k + 2]) < 0x1000) vuoti++;
+        return g.riquadro.zona ? (vuoti * 4) / punti.length : 1;
+      });
+      verifica(`a ${altezza} m ${luogo} la vista dal gancio non è nera`, nero < 0.02, `${(nero * 100).toFixed(1)}%`);
+    }
     verifica('nessun errore in console', b.errori.length === 0, b.errori.join(' | '));
   } finally {
     await b.chiudi();

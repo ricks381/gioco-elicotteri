@@ -229,6 +229,13 @@ Controlli: 281 test superati; prove con le dita 147 su 147 e con il controller 1
 - Il cartellino "Persona da soccorrere" copriva il naufrago; alcune frasi andavano su due righe; il voto diceva "Perfetto" anche con una stella in meno.
 - In Volo libero il meteo cambiava troppo piano per vederlo mentre si sceglie.
 
+### Dopo la prova dell'utente
+
+- Le lezioni si capiscono da sole; "Uomo in mare" va bene; "Posta per il faro" al primo tentativo: 2, 3 e 1 stella.
+- **Il riquadro del gancio era nero in quota** (segnalato dall'utente; c'era già prima della 7B). Terreno, mare e alberi venivano preparati solo per ciò che vede la telecamera grande, più una zona attorno: 140 m a terra e 60 sul mare. Più in alto il suolo sotto l'elicottero restava fuori: sul mare a 150 m il riquadro era nero al 99%. Ora la vista dal gancio si punta prima, e si prepara anche ciò che guarda lei.
+- Nero anche sul **bordo della mappa**, perché il riquadro saltava sempre il terreno lontano: ora lo disegna quando serve.
+- Costo: uguale in basso, fino a circa l'8% di triangoli in più in quota. Nuovi controlli: `test/riquadri.test.ts`, tre luoghi in `interfaccia.mjs corda` (con la versione vecchia falliscono tutti e tre) e il bordo della mappa in `fluido.mjs`.
+
 ## Richieste dell'utente da ricordare
 
 - Il suo controller è un Xbox Bluetooth. Il gioco deve essere giocabile al 100% da lì, nessuna azione esclusa.

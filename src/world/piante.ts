@@ -41,6 +41,8 @@ const TIPI: { forme: number[]; tronco: number; chioma: number; grande: number }[
 ];
 /** Lato dei quadrati in cui sono ordinati gli alberi, in metri, come in `tools/mondo/genera.py`. */
 const CASELLA = 320;
+/** Di quanto può girarsi la vista dal gancio, in radianti, prima di scegliere di nuovo gli alberi che inquadra. */
+const SCARTO = 0.05;
 /** Foto da lontano: giri, altezze dello sguardo in gradi, tessere per riga. */
 const [GIRI, SGUARDI, PER_RIGA] = [8, [6, 38, 80] as const, 16];
 
@@ -180,6 +182,8 @@ export class Vegetazione {
   private readonly forma: Uint8Array;
   private readonly modi: Float32Array;
   private readonly visto = new THREE.Matrix4();
+  /** Come guardava la vista dal gancio quando si è scelto l'ultima volta. */
+  private guardaGiu: { verso: THREE.Quaternion; da: THREE.Vector3; campo: number } | null = null;
   private readonly solidi = new Map<number, ReturnType<MondoFisico['aggiungi']>[]>();
   private dove = new THREE.Vector3(0, -1e6, 0);
 
@@ -348,7 +352,14 @@ export class Vegetazione {
     });
   }
 
-  aggiorna(camera: THREE.PerspectiveCamera, vento: THREE.Vector3, tempo: number, sole: THREE.DirectionalLight, versoSole: THREE.Vector3): void {
+  /** La vista dal gancio si è accesa, spenta o girata abbastanza da scegliere di nuovo? Il gancio dondola sempre un po'. */
+  private girata(giu: THREE.PerspectiveCamera | null): boolean {
+    const g = this.guardaGiu;
+    if (!giu || !g) return !!giu !== !!g;
+    return giu.quaternion.angleTo(g.verso) + Math.abs(giu.fov - g.campo) * 0.012 > SCARTO || giu.position.distanceTo(g.da) > 2;
+  }
+
+  aggiorna(camera: THREE.PerspectiveCamera, giu: THREE.PerspectiveCamera | null, vento: THREE.Vector3, tempo: number, sole: THREE.DirectionalLight, versoSole: THREE.Vector3): void {
     this.vento.value.lerp(vento, 0.05);
     this.tempo.value = tempo % 4096;
     this.versoSole.value.copy(versoSole);
@@ -357,10 +368,14 @@ export class Vegetazione {
     const adesso = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     const p = camera.position;
     const spostata = p.distanceTo(this.occhio.value as THREE.Vector3) > 0.4;
-    if (!spostata && adesso.elements.every((v, i) => Math.abs(v - this.visto.elements[i]!) < (i === 12 || i === 13 || i === 14 ? 1.5 : 0.006))) return;
+    if (!spostata && !this.girata(giu) && adesso.elements.every((v, i) => Math.abs(v - this.visto.elements[i]!) < (i === 12 || i === 13 || i === 14 ? 1.5 : 0.006))) return;
     this.visto.copy(adesso);
     (this.occhio.value as THREE.Vector3).copy(p);
-    const piani = new THREE.Frustum().setFromProjectionMatrix(adesso).planes;
+    const lati = (m: THREE.Matrix4) => new THREE.Frustum().setFromProjectionMatrix(m).planes.slice(0, 4);
+    const piani = lati(adesso);
+    // la vista dal gancio, dall'alto, guarda alberi che alla telecamera grande restano fuori dallo schermo
+    const sotto = giu && lati(new THREE.Matrix4().multiplyMatrices(giu.projectionMatrix, giu.matrixWorldInverse));
+    this.guardaGiu = giu && { verso: giu.quaternion.clone(), da: giu.position.clone(), campo: giu.fov };
     const { vicino, lontano } = CONFIG.piante;
     const { posti } = this.alberi;
     for (const f of this.vicini) for (const l of f) l.quante = 0;
@@ -375,7 +390,8 @@ export class Vegetazione {
           // fuori dallo sguardo si tengono solo quelle la cui ombra può entrarci
           if (d > 60) {
             const [my, raggio] = [y + alto / 2, alto * 1.4];
-            if (piani.some((n, j) => j < 4 && n.normal.x * x + n.normal.y * my + n.normal.z * z + n.constant < -raggio)) continue;
+            const fuori = (quali: THREE.Plane[], quanto: number) => quali.some((n) => n.normal.x * x + n.normal.y * my + n.normal.z * z + n.constant < -quanto);
+            if (fuori(piani, raggio) && (!sotto || fuori(sotto, raggio + 2 + d * SCARTO))) continue;
           }
           const f = this.vicini[this.forma[i]!]!;
           // i cespugli sono piccoli: il modello leggero basta molto prima

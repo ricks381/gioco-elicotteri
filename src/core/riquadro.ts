@@ -14,12 +14,25 @@ export interface Zona {
   a: number;
 }
 
+/** Lo sguardo verso il basso arriva fuori da una mappa larga `lato` metri, centrata nell'origine? Si guardano i quattro angoli dell'immagine, fino alla quota del mare. */
+export function vedeOltre(camera: THREE.PerspectiveCamera, lato: number): boolean {
+  const { position: p } = camera;
+  return [[-1, -1], [1, -1], [-1, 1], [1, 1]].some(([x, y]) => {
+    const v = new THREE.Vector3(x, y, 0.5).unproject(camera).sub(p);
+    if (v.y >= 0) return true;
+    p.y > 0 ? v.multiplyScalar(-p.y / v.y) : v.set(0, 0, 0);
+    return Math.max(Math.abs(p.x + v.x), Math.abs(p.z + v.z)) > lato / 2;
+  });
+}
+
 /** Vista dal gancio in un angolo dello schermo: una seconda telecamera sotto la pancia, disegnata ogni due fotogrammi. */
 export class Riquadro {
   /** Dove mostrarlo; null = spento. Lo decide l'interfaccia. */
   zona: Zona | null = null;
-  /** Ciò che qui non si vede o non serve (erba vista di taglio, orizzonte, gabbiani…): si salta, vale 200.000 triangoli. */
+  /** Ciò che qui non si vede o non serve (erba vista di taglio, gabbiani…): si salta. Con l'orizzonte vale 200.000 triangoli. */
   superflui: THREE.Object3D[] = [];
+  /** Il terreno oltre la mappa, larga `lato` metri: si disegna solo se da qui si vede, altrimenti sul bordo ci sarebbe un buco nero. */
+  orizzonte: { terra: THREE.Object3D; lato: number } | null = null;
   readonly camera = new THREE.PerspectiveCamera(45, 4 / 3, CONFIG.disegno.vicino, 3000);
   /**
    * Deve avere le stesse caratteristiche dell'immagine grande, spazio colore compreso: se ne cambia anche una sola,
@@ -60,37 +73,46 @@ export class Riquadro {
     return limita(THREE.MathUtils.radToDeg(2 * Math.atan((largo + giu * (cavo ? 0.05 : 0.12)) / giu)) * zoom, cavo ? 5 : 14, 74);
   }
 
-  /** Prima del disegno grande. Vero se ha disegnato anche la vista piccola. */
-  disegna(corda: Corda | null, gancio: THREE.Vector3, prua: number, da: THREE.Vector3): boolean {
-    const { zona } = this;
-    const { renderer, scena } = this.motore;
-    this.quadro.visible = false;
+  /**
+   * Punta la telecamera; null = spento. Va fatto prima di scegliere quale suolo disegnare: dall'alto, quello che si vede da qui
+   * alla telecamera grande resta fuori dallo schermo, e il riquadro sarebbe nero.
+   */
+  inquadra(corda: Corda | null, gancio: THREE.Vector3, prua: number, da: THREE.Vector3): THREE.PerspectiveCamera | null {
+    const { zona, camera } = this;
+    const { renderer } = this.motore;
+    this.quadro.visible = !!(zona && corda);
     if (!zona || !corda) {
       this.pronta = false;
-      return false;
+      return null;
     }
     this.posto.value.set(zona.x, 1 - zona.y - zona.a, zona.l, zona.a);
     const { width, height } = renderer.domElement;
     const [l, a] = [Math.max(16, Math.round(zona.l * width)), Math.max(16, Math.round(zona.a * height))];
-    const nuova = this.immagine.width !== l || this.immagine.height !== a;
-    if (nuova) this.immagine.setSize(l, a);
-    const tocca = !this.pronta || nuova || this.turno++ % 2 === 0;
-    if (tocca) {
-      this.camera.fov = Riquadro.punta(this.camera, corda, da, gancio, prua);
-      this.camera.aspect = l / a;
-      this.camera.updateProjectionMatrix();
-      this.camera.updateMatrixWorld();
-      // le ombre sono quelle dell'immagine grande: ogni mappa si disegna una volta sola per fotogramma
-      const prima = renderer.getRenderTarget();
-      renderer.setRenderTarget(this.immagine);
-      const tolti = this.superflui.filter((o) => o.visible);
-      for (const o of tolti) o.visible = false;
-      renderer.render(scena, this.camera);
-      for (const o of tolti) o.visible = true;
-      renderer.setRenderTarget(prima);
-      this.pronta = true;
+    if (this.immagine.width !== l || this.immagine.height !== a) {
+      this.immagine.setSize(l, a);
+      this.pronta = false;
     }
-    this.quadro.visible = true;
-    return tocca;
+    camera.fov = Riquadro.punta(camera, corda, da, gancio, prua);
+    camera.aspect = l / a;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    return camera;
+  }
+
+  /** Prima del disegno grande, un fotogramma sì e uno no. */
+  disegna(): void {
+    if (!this.quadro.visible) return;
+    if (this.pronta && this.turno++ % 2) return;
+    const { renderer, scena } = this.motore;
+    // le ombre sono quelle dell'immagine grande: ogni mappa si disegna una volta sola per fotogramma
+    const prima = renderer.getRenderTarget();
+    renderer.setRenderTarget(this.immagine);
+    const o = this.orizzonte;
+    const tolti = [this.quadro, ...this.superflui, ...(o && !vedeOltre(this.camera, o.lato) ? [o.terra] : [])].filter((x) => x.visible);
+    for (const o of tolti) o.visible = false;
+    renderer.render(scena, this.camera);
+    for (const o of tolti) o.visible = true;
+    renderer.setRenderTarget(prima);
+    this.pronta = true;
   }
 }

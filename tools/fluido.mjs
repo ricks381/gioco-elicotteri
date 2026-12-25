@@ -103,6 +103,7 @@ await Promise.all([
     ['Seahawk, corda calata', 's.corda({ cala: 8 })'],
     ['Seahawk, corda calata, riquadro spento', 's.gioco.impostazioni.riquadro = false'],
     ['Seahawk, vista dal gancio', "s.gioco.sessione.telecamere.tipo = 'gancio'"],
+    ['Seahawk in alto sul bordo della mappa, col riquadro', "s.gioco.sessione.telecamere.tipo = 'esterna'; s.gioco.impostazioni.riquadro = true; s.gioco.sessione.volo.corpo.setTranslation({ x: 5040, y: s.gioco.rilievo.altezza(5040, -4480) + 110, z: -4480 }, true); s.gioco.avanza(50); s.corda({ cala: 8 })"],
     ['Missione, col segnale e le persone in mare', "await s.missione('uomo-in-mare'); s.gioco.congelato = false; s.gioco.sessione.volo.corpo.setTranslation({ x: -690, y: 25, z: 2262 }, true)"],
   ]),
   volo('heli=ch47&carico=camion&corda=15', [['Chinook con il camion', '']], { rifai: true }),

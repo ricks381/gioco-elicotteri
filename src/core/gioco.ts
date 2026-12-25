@@ -205,7 +205,8 @@ export class Gioco {
     this.effetti = new Effetti(await sbuffi, this.composizione, this.superficie, this.terreno.quota);
     this.pioggia = new Pioggia(this.terreno.quota);
     scena.add(this.effetti.granelli.mesh, this.pioggia.gruppo, this.segnale.mesh);
-    this.riquadro.superflui = ['granelli', 'pioggia', 'erba', 'orizzonte', 'gabbiani', 'aria', 'maniche', 'barche-largo'].map((n) => scena.getObjectByName(n)!);
+    this.riquadro.superflui = ['granelli', 'pioggia', 'erba', 'gabbiani', 'aria', 'maniche', 'barche-largo'].map((n) => scena.getObjectByName(n)!);
+    this.riquadro.orizzonte = { terra: scena.getObjectByName('orizzonte')!, lato: this.rilievo.lato };
     for (const id of ID_ELICOTTERI) scena.add(this.elicotteri.get(id)!.radice);
     this.alPosto();
     this.cielo.imposta(this.oraGiorno, this.meteo);
@@ -505,14 +506,15 @@ export class Gioco {
     this.sporca(this.congelato ? 0 : dt);
     this.segna(ora, dt);
     this.faiOmbre(alto, dt);
-    this.terreno.aggiorna(camera);
-    this.mare.aggiorna(camera, this.cielo.sole, this.cielo.direzione);
+    const giu = this.vistaDalGancio();
+    this.terreno.aggiorna(camera, giu);
+    this.mare.aggiorna(camera, giu, this.cielo.sole, this.cielo.direzione);
     const scia = this.sessione?.volo.scia ?? null;
     const abbondanza = this.risoluzioneAutomatica && this.adatta.valore <= CONFIG.disegno.risoluzioneMinima ? 0.5 : 1;
     this.effetti.aggiorna(camera, ora, this.sessione?.volo ?? null, this.sessione?.elicottero.radice ?? null, abbondanza, this.sessione?.elicottero.faroAcceso ?? null);
     this.campo.aggiorna(vento, ora, scia && ((x, z) => scia.raso(x, z)));
     this.costruzioni.aggiorna(camera.position, this.cielo.altezzaSole, ora, this.congelato ? 0 : dt, vento, this.onde, this.sessione?.visitatore ?? null);
-    this.vegetazione.aggiorna(camera, vento, ora, this.cielo.sole, this.cielo.direzione);
+    this.vegetazione.aggiorna(camera, giu, vento, ora, this.cielo.sole, this.cielo.direzione);
     this.erba.aggiorna(camera.position, vento, ora, this.cielo.sole, this.cielo.direzione, abbondanza);
     if (this.sessione) this.vegetazione.solide(this.sessione.visitatore.mondo, centro);
     Funi.guarda(camera, this.motore.renderer.domElement.height);
@@ -645,7 +647,7 @@ export class Gioco {
     if (cronometra) this.timer.begin();
     // i contatori si azzerano da soli a ogni fotogramma: si leggono qui, appena disegnato
     const prima = { d: conta.drawCalls, t: conta.triangles };
-    this.vistaDalGancio();
+    this.riquadro.disegna();
     this.composizione.sulMondo(() => {
       renderer.render(scena, camera);
       this.lavoro = { disegni: conta.drawCalls - prima.d, triangoli: Math.round(conta.triangles - prima.t) };
@@ -662,13 +664,14 @@ export class Gioco {
     this.cpu.aggiungi(performance.now() - inizio);
   }
 
-  private vistaDalGancio(): void {
+  /** Punta la vista dal gancio; null se non si mostra. */
+  private vistaDalGancio(): THREE.PerspectiveCamera | null {
     const s = this.sessione;
     const { attrezzo, corda } = s?.operazioni ?? {};
     const mostra = s && corda && attrezzo && !corda.riposto && s.telecamere.tipo !== 'gancio' && s.telecamere.tipo !== 'foto';
-    if (!mostra) return void this.riquadro.disegna(null, new THREE.Vector3(), 0, new THREE.Vector3());
+    if (!mostra) return this.riquadro.inquadra(null, new THREE.Vector3(), 0, new THREE.Vector3());
     const da = s.telecamere.occhioGancio(s.volo, s.elicottero.radice.position, s.elicottero.radice.quaternion, corda);
-    this.riquadro.disegna(corda, attrezzo.vista, s.volo.letture.prua, da);
+    return this.riquadro.inquadra(corda, attrezzo.vista, s.volo.letture.prua, da);
   }
 
   /** Ricomincia a misurare da zero (a ogni nuova scena di prova). */

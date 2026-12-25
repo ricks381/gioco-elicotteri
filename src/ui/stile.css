@@ -113,7 +113,7 @@ a { color: inherit; }
 .pagina.elenco { background: rgb(18 24 29 / 0.88); }
 body:has(> :is(.elenco, .libero)) .interfaccia { visibility: hidden; }
 .missioni { border-top: 1px solid var(--riga); }
-.missione { display: grid; grid-template-columns: 54px 1fr 290px 132px; align-items: center; gap: 16px; width: 100%; min-height: 84px; padding: 10px 14px 10px 0; border: 0; border-bottom: 1px solid var(--riga); background: none; color: inherit; font: inherit; text-align: left; touch-action: manipulation; }
+.missione { display: grid; grid-template-columns: 54px 1fr 300px 132px; align-items: center; gap: 16px; width: 100%; min-height: 78px; padding: 8px 14px 8px 0; border: 0; border-bottom: 1px solid var(--riga); background: none; color: inherit; font: inherit; text-align: left; touch-action: manipulation; }
 .missione:active { background: rgb(255 255 255 / 0.08); }
 .missione:focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
 .missione .numero { justify-self: center; font-size: 34px; font-weight: 700; color: var(--segnale); font-variant-numeric: tabular-nums; }
@@ -139,6 +139,10 @@ body:has(> :is(.elenco, .libero)) .interfaccia { visibility: hidden; }
 /* l'introduzione sta in basso: si vede già dove si va */
 .carta.presenta { place-content: end center; padding-bottom: calc(var(--fondo) + 34px); background: linear-gradient(transparent 45%, rgb(18 24 29 / 0.55)); }
 .carta.presenta .tasto { margin-top: 8px; min-width: 220px; min-height: 64px; font-size: 20px; }
+.carta .riga { gap: 18px; min-height: 0; padding: 4px 0; border: 0; }
+.carta .riga > div:first-child > span:first-child { font-weight: 650; }
+.carta .citazione { font-size: 17px; font-style: italic; color: #a8e6c4; }
+.carta .citazione b { margin-right: 8px; font-style: normal; }
 .carta > div > .stelle { gap: 10px; margin: 2px 0 6px; }
 .carta > div > .stelle .stella { width: 62px; height: 62px; stroke-width: 1; }
 .carta > div > .stelle .piena { animation: stella 420ms backwards cubic-bezier(0.2, 1.6, 0.4, 1); }
@@ -215,6 +219,11 @@ body:has(> :is(.elenco, .libero)) .interfaccia { visibility: hidden; }
 .crediti li { padding: 14px 0; border-bottom: 1px solid var(--riga); }
 .crediti h2 { color: inherit; }
 .crediti .nota { margin-top: 2px; }
+
+.salvataggio .bottoni { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.salvataggio .bottoni .tasto { min-width: 150px; }
+.salvataggio .conferma { margin-top: 22px; font-size: 17px; line-height: 1.4; }
+.salvataggio .sbagliato { padding: 12px 16px; border-radius: 12px; background: #b3271a; font-weight: 600; }
 
 /* --- avvisi --- */
 .avvio, .ruota { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; background: var(--notte); font-size: 20px; }
@@ -389,7 +398,9 @@ body:has(> :is(.elenco, .libero)) .interfaccia { visibility: hidden; }
 .messaggi { position: absolute; top: calc(max(20px, env(safe-area-inset-top)) + 84px); left: 50%; translate: -50% 0; width: min(560px, calc(100vw - 520px)); display: grid; justify-items: center; gap: 8px; pointer-events: none; }
 .messaggio { max-width: 400px; padding: 10px 20px; border-radius: 14px; background: rgb(18 24 29 / 0.72); font-size: 18px; font-weight: 600; text-align: center; text-wrap: balance; }
 .messaggio:empty { display: none; }
-/* chi parla alla radio: più piccola degli avvisi, che contano di più */
+/* una scritta alla volta: finché parla qualcun altro l'aiuto lascia il posto */
+.compito.coperto > p { display: none; }
+/* chi parla alla radio */
 .radio { max-width: 440px; margin: 0; padding: 8px 16px; border-radius: 12px; background: rgb(18 24 29 / 0.72); border-left: 4px solid #7fd0a4; font-size: 16px; text-align: center; text-wrap: balance; }
 .radio b { margin-right: 8px; color: #a8e6c4; }
 .messaggio[data-tono='bene'] { background: #1f6b43; }

@@ -277,8 +277,13 @@ export const CONFIG = {
     /** Quando il vento cambia a metà missione: secondi con cui rinforza o gira. */
     cambiaVento: 6,
     /** Dopo l'ultimo passo: secondi per godersi l'arrivo prima del voto. */
-    respiro: 2.2,
+    respiro: 2.6,
+    /** La radio reagisce: danni al carico in un colpo, gradi e secondi di corda storta, metri da terra a cui dire "ci sei". */
+    radio: { colpo: 0.04, storta: 24, storta_per: 1.5, sopra: 7, pausa: 7 },
   },
+  /** Scritte del volo, una alla volta: secondi che un messaggio o la radio aspettano mentre c'è un pericolo, prima di lasciar perdere. */
+  scritte: { attesa: 3.5 },
+
   /** Mappa a schermo intero. Le grandezze sono in punti dello schermo per metro di terreno. */
   mappa: {
     /** Appena aperta, attorno all'elicottero; e il massimo ingrandimento. */
@@ -766,6 +771,9 @@ export const CONFIG = {
     centro: 2.2,
     vista: 900,
   },
+
+  /** Persone a terra che salutano, in metri: da dove si vedono, da dove salutano (con due braccia se lontano, in missione), sotto quanto si riparano e basta. Salutano per tanti secondi ogni tanti. */
+  persone: { vista: 380, vede: 300, chiama: 70, zitto: 16, per: 4.5, ogni: 7 },
 
   confini: {
     /** A quanti metri dal bordo della mappa compare l'avviso, e da dove una mano invisibile riporta indietro. */

@@ -1,12 +1,14 @@
 import { suona } from '../audio/motore';
 import type { Sessione } from '../core/sessione';
 import type { Ingressi } from '../input/ingressi';
+import { ELICOTTERI, type IdElicottero } from '../vehicles/dati';
 import { LEZIONI, MISSIONI } from '../missioni/dati';
 import type { Incarico } from '../missioni/incarico';
 import type { Missione } from '../missioni/tipi';
 import { minuti, type Voto } from '../missioni/voto';
 import { limita } from '../physics/numeri';
 import { distanza, el, numero, tasto } from './dom';
+import { rigaScelta } from './righe';
 import { Scritta } from './scritte';
 
 /** "Lezione 2 di 5" o "Missione 1". */
@@ -113,8 +115,9 @@ export class Compito {
   }
 }
 
-/** Due righe prima di cominciare: basta un tocco dovunque, o A. */
-export function cartaIntro(m: Missione, via: () => void): HTMLElement {
+/** Due righe prima di cominciare: basta un tocco dovunque, o A. Dove si può, si sceglie anche con che cosa volare. */
+export function cartaIntro(i: Incarico, via: () => void, cambiato: () => void): HTMLElement {
+  const m = i.missione;
   let partito = false;
   const parti = () => {
     if (partito) return;
@@ -124,7 +127,14 @@ export function cartaIntro(m: Missione, via: () => void): HTMLElement {
   };
   const b = tasto('Comincia', 'primario', parti);
   b.dataset.primo = '';
-  const carta = el('section', 'carta presenta', el('div', '', el('p', 'occhiello', numeroDi(m)), el('h1', '', m.titolo), ...m.intro.map((t) => el('p', '', t)), b));
+  const quale = m.scelta
+    ? rigaScelta<IdElicottero>('Elicottero', [['seahawk', ELICOTTERI.seahawk.nome], ['ch47', ELICOTTERI.ch47.nome]], () => i.elicottero, (v) => {
+        i.scegli(v);
+        cambiato();
+      })
+    : '';
+  if (quale) quale.addEventListener('click', (e) => e.stopPropagation());
+  const carta = el('section', 'carta presenta', el('div', '', el('p', 'occhiello', numeroDi(m)), el('h1', '', m.titolo), ...m.intro.map((t) => el('p', '', t)), quale, b));
   carta.addEventListener('click', parti);
   return carta;
 }
@@ -167,6 +177,7 @@ export function cartaEsito(m: Missione, voto: Voto, primato: { stelle: boolean; 
       el('h1', '', voto.voci.every((v) => v.stelle === 3) ? 'Perfetto' : ['', 'Missione compiuta', 'Ben fatto', 'Ottimo volo'][voto.stelle]!),
       stelle(voto.stelle),
       el('div', 'voci', ...voto.voci.map((v) => el('div', '', el('b', '', v.nome), stelle(v.stelle), el('span', '', v.perche)))),
+      ...(m.radio ? [el('p', 'citazione', el('b', '', m.radio.chi), m.radio.fine)] : []),
       el('p', 'consiglio', voto.consiglio),
       ...(nuovo ? [el('p', 'primato', `Nuovo record: ${nuovo} (${minuti(tempo)})`)] : []),
       bottoni,

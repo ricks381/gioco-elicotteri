@@ -50,7 +50,7 @@ export class Incarico implements Incaricato {
   private daChiudere = false;
   private readonly prima: { ora: number; scorre: number; meteo: IdMeteo; mare: number; oggetti: Map<string, StatoOggetto> };
 
-  private constructor(private readonly gioco: Gioco, private readonly s: Sessione, readonly missione: Missione, readonly elicottero: IdElicottero) {
+  private constructor(private readonly gioco: Gioco, private readonly s: Sessione, readonly missione: Missione, private vola: IdElicottero) {
     this.prima = { ora: gioco.oraGiorno, scorre: gioco.scorre, meteo: gioco.meteo.quale, mare: gioco.onde.stato, oggetti: s.operazioni.fotografa() };
     s.operazioni.cortile.sospeso = true;
     s.incarico = this;
@@ -83,6 +83,17 @@ export class Incarico implements Incaricato {
     return { x, z, prua, altezza, acceso: true };
   }
 
+  get elicottero(): IdElicottero {
+    return this.vola;
+  }
+
+  /** Dall'introduzione, dove si può scegliere: si ricomincia con l'altro elicottero. */
+  scegli(id: IdElicottero): void {
+    if (id === this.vola || !this.missione.scelta) return;
+    this.vola = id;
+    this.daCapo();
+  }
+
   /** Tutto dall'inizio, subito. */
   daCapo(): void {
     const { gioco, s, missione: m } = this;
@@ -100,6 +111,7 @@ export class Incarico implements Incaricato {
     s.inizia(this.elicottero, this.inizio);
     s.operazioni.disponi(m.oggetti ?? []);
     s.parcheggiaAltro(this.altro, m.trasporta ?? null, !!m.trasporta);
+    Object.assign(gioco.costruzioni.persone, { missione: m.persone ?? null, festa: false });
     s.operazioni.soccorso?.prepara(m.naufraghi ? { fuori: m.naufraghi, dentro: 0 } : null);
     this.sistema();
   }
@@ -183,10 +195,10 @@ export class Incarico implements Incaricato {
     else if (e.tipo === 'passo') {
       this.preparato = false;
       if (!this.partita.finita) this.cambia();
-    }
-    else if (e.tipo === 'perso') this.s.sfuma();
+    } else if (e.tipo === 'perso') this.s.sfuma();
     else {
       this.respiro = CONFIG.missioni.respiro;
+      this.gioco.costruzioni.persone.festa = true;
       // chi era a bordo scende, davanti a chi lo aspetta
       if (this.lettura.posato && this.lettura.aBordo) this.s.operazioni.soccorso!.faiScendere();
     }
@@ -299,6 +311,7 @@ export class Incarico implements Incaricato {
     s.incarico = null;
     s.obiettivo = s.obbligata = s.telecamere.meta = null;
     gioco.imposto = null;
+    Object.assign(gioco.costruzioni.persone, { missione: null, festa: false });
     gioco.onde.stato = prima.mare;
     s.operazioni.soccorso?.prepara(null);
     s.operazioni.rimetti(prima.oggetti);

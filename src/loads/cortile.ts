@@ -104,6 +104,16 @@ export class Cortile {
     if (!this.sospeso) salvaPosti(new Map(this.pezzi.map((p) => [p.id, p.posto])));
   }
 
+  /** Rilegge i posti salvati: dopo un salvataggio importato. Solo fuori dal volo. */
+  ricarica(): void {
+    const posti = caricaPosti();
+    for (const p of this.pezzi) {
+      p.posto = posti.get(p.id) ?? p.inizio;
+      p.imbraco.posa();
+      this.posato(p);
+    }
+  }
+
   /** Riporta tutto ai posti di partenza. */
   riordina(): void {
     for (const p of this.pezzi) this.aCasa(p);

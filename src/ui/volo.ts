@@ -31,6 +31,7 @@ import { mostraMappa, type SchermoMappa } from './mappa';
 import { accendiStelle, cartaEsito, cartaIntro, Compito, numeroDi } from './missione';
 import { mostraOraMeteo, type SchermoTempo } from './oraMeteo';
 import { Radio } from './radio';
+import { Turno } from './turno';
 import { Ruota } from './ruota';
 import { Scritta } from './scritte';
 import { Segnali } from './segnali';
@@ -96,6 +97,7 @@ export class InterfacciaVolo {
   private readonly ascolto: Ascolto;
   private readonly allarmi = new Allarmi();
   private readonly radio: Radio;
+  private readonly turno = new Turno();
   private readonly corpo: HTMLElement;
   private readonly hovering: HTMLButtonElement;
   private readonly gancio: ComandiGancio;
@@ -117,7 +119,6 @@ export class InterfacciaVolo {
   private foto: SchermoFoto | null = null;
   private mappa: SchermoMappa | null = null;
   private tempo: SchermoTempo | null = null;
-  private restaMessaggio = 0;
   private consiglio = this.leggiConsiglio();
   private primaDellaFoto: Telecamera = 'esterna';
   private statoPannello = '';
@@ -202,12 +203,12 @@ export class InterfacciaVolo {
   }
 
   /** Comincia una missione o una lezione. */
-  comincia(m: Missione, presenta = true): Promise<void> {
+  comincia(m: Missione, presenta = true, elicottero?: IdElicottero): Promise<void> {
     return this.entra(async () => {
-      const i = await Incarico.comincia(this.gioco, m);
+      const i = await Incarico.comincia(this.gioco, m, elicottero);
       i.alEvento = (e) => this.succede(i, e);
       this.compito.azzera();
-      if (presenta) this.mostraCarta(cartaIntro(m, () => this.chiudiCarta()));
+      if (presenta) this.mostraCarta(cartaIntro(i, () => this.chiudiCarta(), () => this.riparte()));
       else this.chiudiCarta();
     });
   }
@@ -241,7 +242,8 @@ export class InterfacciaVolo {
       this.leve.collega(s.volo, s.telecamere);
       this.pilota.fini = false;
       this.allarmi.azzera();
-      this.radio.zitta();
+      this.turno.azzera();
+      this.radio.daCapo(this.gioco.incarico);
       this.corpo.hidden = false;
       document.body.classList.add('in-volo');
       this.gioco.leggiComandi = (dt) => this.leggi(dt);
@@ -273,7 +275,7 @@ export class InterfacciaVolo {
     this.gioco.atterra();
     this.corpo.hidden = true;
     document.body.classList.remove('in-volo');
-    this.restaMessaggio = 0;
+    this.turno.azzera();
     this.radio.zitta();
     this.veglia.lascia();
     this.allUscita?.(missione);
@@ -289,6 +291,7 @@ export class InterfacciaVolo {
       this.segnali.bagliore('bene');
       if (!i.partita.finita) suona('acceso');
     } else if (e.tipo === 'finita') suona('compiuta');
+    else if (e.tipo === 'radio') this.radio.dici(e);
     else if (e.tipo === 'perso') {
       this.avvisa({ testo: `${e.perche}: si riprova`, tono: 'grave', dura: 4 });
       suona('grave');
@@ -321,7 +324,8 @@ export class InterfacciaVolo {
     if (!incarico || !s) return;
     incarico.daCapo();
     this.riparte();
-    this.restaMessaggio = 0;
+    this.turno.azzera();
+    this.radio.daCapo(incarico);
     this.chiudiCarta();
     this.togliPausa();
     suona('tocco');
@@ -504,19 +508,31 @@ export class InterfacciaVolo {
     if (this.tastoLuci.dataset.acceso !== luce) this.tastoLuci.dataset.acceso = luce;
     this.tastoLuci.hidden = !s.elicottero.haLuci;
     if (!this.gioco.congelato) {
-      this.restaMessaggio -= dt;
-      if (this.restaMessaggio <= 0) this.suggerisci(s);
+      if (this.turno.libero) this.suggerisci(s);
       this.segnalaPericoli(dt, s);
-      this.radio.passo(dt, this.gioco, s, !this.allarme.adesso && this.messaggio.corpo.dataset.tono !== 'grave');
+      this.unaAllaVolta(dt, s);
     }
     if (this.menu?.dataset.tipo === 'pannello' && this.statoPannello !== this.descriviPannello(s)) this.apri('pannello', true);
+  }
+
+  /** Pericolo, messaggio, radio o consiglio: a schermo ce n'è uno solo, e sotto l'obiettivo prende il posto dell'aiuto. */
+  private unaAllaVolta(dt: number, s: Sessione): void {
+    const { adesso } = this.allarmi;
+    const allarme = adesso ? (adesso.tono === 'grave' ? 'grave' : 'altro') : null;
+    this.radio.passo(dt, this.gioco, s, this.turno.puoParlare(allarme));
+    const parla = this.radio.parlante && this.gioco.impostazioni.hud !== 'spento';
+    const voce = this.turno.passo(dt, allarme, parla, this.turno.libero && !!this.messaggio.adesso);
+    this.allarme.corpo.hidden = voce !== 'allarme';
+    this.messaggio.corpo.hidden = voce !== 'messaggio' && voce !== 'consiglio';
+    this.radio.corpo.hidden = voce !== 'radio';
+    this.compito.corpo.classList.toggle('coperto', voce !== null);
   }
 
   private avvisa({ testo, tono, dura = 2.8, guida }: Avviso): void {
     if (guida && this.gioco.incarico) return;
     this.messaggio.scrivi(testo);
     this.messaggio.corpo.dataset.tono = tono;
-    this.restaMessaggio = dura;
+    this.turno.messaggio(dura);
   }
 
   /** Pericoli che restano a schermo, e si sentono, finché durano. */

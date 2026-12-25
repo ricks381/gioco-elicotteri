@@ -66,6 +66,13 @@ export class Ingressi {
     salvaScelte(this.scelte);
   }
 
+  /** Scelte arrivate da un salvataggio. */
+  importa(s: ScelteController): void {
+    Object.assign(this.scelte, s);
+    this.salva();
+    this.avvisaTutti();
+  }
+
   /** Il prossimo controller non standard rifà la procedura guidata. */
   dimenticaGuida(): void {
     const id = this.lettore.pad?.id;

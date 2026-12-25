@@ -2,7 +2,7 @@
 
 ## A che punto siamo
 
-La Fase 7 è completa: **7A Suoni** e **7B Menu, addestramento e missioni 1-3** approvate; **7C Missioni 4-8, scritte e salvataggio** approvata il 25 dicembre 2026 ("la 7C va bene, ma non cominciare la 8"). La richiesta completa è in `docs/fase7.md`. **La Fase 8 non va cominciata finché l'utente non lo chiede.**
+La Fase 7 è completa: **7A Suoni** e **7B Menu, addestramento e missioni 1-3** approvate; **7C Missioni 4-8, scritte e salvataggio** approvata il 25 dicembre 2026 ("la 7C va bene, ma non cominciare la 8"). La richiesta completa è in `docs/fase7.md`. **La Fase 8 è in corso** dalla sera del 25 dicembre 2026: l'utente l'ha chiesta tutta in una notte, senza aspettare il suo ok tra un blocco e l'altro. La richiesta completa è in `docs/fase8.md`.
 
 | Fase | Stato |
 |---|---|
@@ -17,7 +17,33 @@ La Fase 7 è completa: **7A Suoni** e **7B Menu, addestramento e missioni 1-3** 
 | 7A. Suoni | fatta e approvata |
 | 7B. Menu, addestramento, prime missioni | fatta e approvata |
 | 7C. Altre missioni e salvataggio | fatta e approvata |
-| 8. Rifinitura | da fare, solo quando l'utente lo chiede |
+| 8. Rifinitura | in corso, un blocco alla volta |
+
+## Fase 8: diario della notte
+
+**Commit di partenza: `6b17857`** (main, 25 dicembre 2026 sera, 350 test superati). Per tornare indietro basta ripartire da lì.
+
+Chi riprende: guardare la tabella, continuare dalla prima riga non chiusa, e leggere `docs/fase8.md`.
+
+| Blocco | Cosa | Stato |
+|---|---|---|
+| 1.1 | Scheda video che si interrompe | da fare |
+| 1.2 | Voli lunghi, memoria | da fare |
+| 1.3 | Calore, qualità a piccoli passi | da fare |
+| 1.4 | Pilota maldestro e stelle | da fare |
+| 2.1 | Singoli rallentamenti | da fare |
+| 2.2 | Scene pesanti più leggere | da fare |
+| 2.3 | Primo caricamento sotto 40 MB | da fare |
+| 3.1 | Planata con carico pesante | da fare |
+| 3.2 | Cielo in Volo libero | da fare |
+| 3.3 | Corda contro uno spigolo | da fare |
+| 3.4 | Rilettura delle scritte | da fare |
+| 4 | Dettagli visivi | da fare |
+| 5 | Controllo finale | da fare |
+
+### Decisioni prese stanotte
+
+(nessuna, per ora)
 
 ## Per chi comincia la Fase 8
 

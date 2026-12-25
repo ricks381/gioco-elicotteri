@@ -75,6 +75,9 @@ async function giro(n) {
   await passa(15, { pilota: true });
   await tocca('Pausa');
   await tocca('Esci dalla missione');
+  // si torna all'elenco delle missioni: lo si chiude, come farebbe chiunque
+  await p.waitForSelector('.pagina.elenco');
+  await tocca('Indietro');
   const heli = n % 2 ? 'ch47' : 'seahawk';
   await p.evaluate(async ([id, meteo, ora]) => {
     const s = window.__sim;

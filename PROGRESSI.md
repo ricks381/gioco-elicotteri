@@ -28,22 +28,25 @@ Chi riprende: guardare la tabella, continuare dalla prima riga non chiusa, e leg
 | Blocco | Cosa | Stato |
 |---|---|---|
 | 1.1 | Scheda video che si interrompe | **chiuso**: il motore grafico rinasce sulla stessa tela, volo e missione restano in memoria. Prova: `node tools/guasto.mjs` |
-| 1.2 | Voli lunghi, memoria | da fare |
+| 1.2 | Voli lunghi, memoria | in corso: `node tools/lunghi.mjs` (12 giri = mezz'ora di gioco). Ha trovato un difetto vero, corretto: la corda ristesa in un altro posto dopo un volo "esplodeva" e il gioco si fermava con l'errore |
 | 1.3 | Calore, qualità a piccoli passi | **chiuso**: risoluzione, poi erba e granelli che svaniscono piano, poi 30 costanti; l'attesa prima di riprovare raddoppia. Prove con un iPad finto in `test/comandi.test.ts` |
 | 1.4 | Pilota maldestro e stelle | da fare |
 | 2.1 | Singoli rallentamenti | da fare |
 | 2.2 | Scene pesanti più leggere | da fare |
 | 2.3 | Primo caricamento sotto 40 MB | da fare |
-| 3.1 | Planata con carico pesante | da fare |
-| 3.2 | Cielo in Volo libero | da fare |
+| 3.1 | Planata con carico pesante | **chiuso**: il carico lasciato a terra in corsa striscia e si ferma (18 carichi su 18 interi). Prove in `test/planata.test.ts` |
+| 3.2 | Cielo in Volo libero | **chiuso**: pannello su tre righe basse, telecamera quasi rasoterra: il cielo riempie la metà alta |
 | 3.3 | Corda contro uno spigolo | da fare |
-| 3.4 | Rilettura delle scritte | da fare |
+| 3.4 | Rilettura delle scritte | **chiuso**: rilette tutte, tre corrette; mai sotto i pollici (`interfaccia scritte`) |
 | 4 | Dettagli visivi | da fare |
 | 5 | Controllo finale | da fare |
 
 ### Decisioni prese stanotte
 
 - **Dopo un'interruzione della scheda video il volo riprende subito**, senza pausa: lo schermo resta coperto per qualche secondo con una spiegazione. Riparte un gradino più leggero. Se succede più di quattro volte in quattro minuti si smette di provare e compare il messaggio di prima, con "Riprova".
+- **Due stelle anche con una cosa andata male** (`src/missioni/voto.ts`): prima un solo incidente ne lasciava una anche a chi aveva volato bene. Con due cose andate male resta una stella. Tre stelle come prima.
+- **Tempi delle stelle** presi da persone finte (`node tools/missioni.mjs persone`), non più dal pilota perfetto: tre stelle a circa 1,15 volte il tempo di una persona normale, due a circa 1,85 volte.
+- **Planata**: il carico pesante, se la discesa è corretta, tocca prima dell'elicottero, si sgancia e striscia per qualche metro. Il modo di volare in planata non è cambiato.
 - **30 fotogrammi costanti** (`PROMPT.md` §17) solo come ultima risorsa, con risoluzione ed erba già al minimo da 6 secondi; ogni tanto si riprova a 60.
 
 ## Per chi comincia la Fase 8

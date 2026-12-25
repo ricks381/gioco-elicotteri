@@ -18,7 +18,7 @@ import { mostraVoloLibero } from './voloLibero';
 /** Spazio occupato a sinistra dal menu (stile.css), in punti. */
 const LARGHEZZA_MENU = 330;
 /** In Volo libero l'elicottero sta più in basso del centro, di questa frazione dello schermo: sopra resta il cielo. */
-const CIELO_LIBERO = 0.07;
+const CIELO_LIBERO = 0.13;
 
 const VISTE: [Vista, string][] = [['seahawk', 'Seahawk'], ['entrambi', 'Entrambi'], ['ch47', 'Chinook']];
 

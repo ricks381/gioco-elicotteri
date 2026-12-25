@@ -931,6 +931,9 @@ export const CONFIG = {
     /** Posizione laterale dei due elicotteri, in metri. */
     postoSeahawk: -11,
     postoChinook: 12,
+    /** Quanto la telecamera sta in alto rispetto all'elicottero, in metri ogni metro di distanza circa: nel menu, e in Volo libero dove deve vedersi il cielo. */
+    alta: 0.17,
+    bassa: 0.03,
     /** Giri lenti della telecamera, finché non si tocca lo schermo: gradi al secondo. */
     rotazione: 2.2,
     /** Durata dello spostamento da un elicottero all'altro, in secondi. */

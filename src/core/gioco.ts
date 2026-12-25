@@ -371,7 +371,8 @@ export class Gioco {
       bersaglio.set(this.elicotteri.get(vista)!.radice.position.x, BASE.y + d.altezza, BASE.z);
       distanza = d.distanza;
     }
-    const posizione = new THREE.Vector3(-0.62, 0.17, -0.77).normalize().multiplyScalar(distanza).add(bersaglio);
+    // mentre si scelgono ora e meteo si guarda quasi rasoterra: l'orizzonte scende e il cielo riempie lo schermo
+    const posizione = new THREE.Vector3(-0.62, this.sceglieTempo ? v.bassa : v.alta, -0.77).normalize().multiplyScalar(distanza).add(bersaglio);
     this.vaiA(posizione, bersaglio, subito);
     this.alCambio?.();
   }

@@ -140,7 +140,7 @@ export const MISSIONI: readonly Missione[] = [
       { fa: 'raggiungi', frase: 'Porta la cassa all’isolotto', dove: FARO, raggio: 130 },
       { fa: 'consegna', frase: 'Appoggia la cassa sulla piazzola', cosa: 'cassa', dove: FARO, raggio: 9 },
     ],
-    tempi: [240, 340],
+    tempi: [210, 300],
   },
   {
     id: 'uomo-in-mare',

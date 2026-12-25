@@ -986,8 +986,8 @@ async function provaPannelli() {
     const righe = await p.$eval('.tendina', (x) => [x.getBoundingClientRect().bottom, innerHeight]);
     verifica('il pannello sta tutto nello schermo', righe[0] <= righe[1], righe.join(' / '));
     await pannello(() => { const s = window.__sim.gioco.sessione; s.volo.motore.spegni(); for (let i = 0; i < 40 && !s.puoRipiegare; i++) window.__sim.vivi(2, { fps: 20, disegna: false }); });
-    await pannello(() => { const s = window.__sim.gioco.sessione; s.operazioni.soccorso.fase = 'bordo'; });
-    await pannello(() => { const s = window.__sim.gioco.sessione; s.operazioni.soccorso.fase = 'terra'; window.__sim.corda({ metti: { id: 'cassa', x: 60, z: 60 } }); });
+    await pannello(() => { const s = window.__sim.gioco.sessione; s.operazioni.soccorso.prepara({ fuori: [], dentro: 1 }); });
+    await pannello(() => { const s = window.__sim.gioco.sessione; s.operazioni.soccorso.prepara(null); window.__sim.corda({ metti: { id: 'cassa', x: 60, z: 60 } }); });
     await tocca('Luci');
     await raccogli();
     await tocca('Orienta il faro');

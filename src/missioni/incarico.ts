@@ -209,6 +209,7 @@ export class Incarico implements Incaricato {
     this.obiettivo = this.partita.obiettivo(l);
     const { dove, raggio, frase } = this.obiettivo;
     this.s.obiettivo = dove && !this.partita.finita ? { ...dove, raggio, nome: frase } : null;
+    this.s.telecamere.meta = this.s.obiettivo;
   }
 
   private leggi(): Lettura {
@@ -252,7 +253,7 @@ export class Incarico implements Incaricato {
     const { gioco, s, prima } = this;
     if (s.incarico !== this) return;
     s.incarico = null;
-    s.obiettivo = s.obbligata = null;
+    s.obiettivo = s.obbligata = s.telecamere.meta = null;
     gioco.imposto = null;
     gioco.onde.stato = prima.mare;
     s.operazioni.soccorso?.prepara(null);

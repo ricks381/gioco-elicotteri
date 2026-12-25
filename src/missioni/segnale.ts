@@ -92,7 +92,7 @@ export class Segnale {
       // onde di luce che salgono piano lungo la parete
       const onda = alto.mul(5).sub(this.tempo.mul(0.7)).fract().sub(0.5).abs().mul(2);
       const parete = alto.oneMinus().pow(1.8).mul(mix(float(0.38), float(0.62), onda));
-      const colonna = q.x.abs().oneMinus().pow(1.4).mul(alto.oneMinus().pow(1.6)).mul(0.95).mul(this.colonna);
+      const colonna = q.x.abs().oneMinus().pow(1.4).mul(alto.oneMinus().pow(1.1)).mul(0.95).mul(this.colonna);
       return select(q.w.greaterThan(1.5), colonna, select(q.w.greaterThan(0.5), smoothstep(0, 0.12, alto).mul(smoothstep(1, 0.88, alto)).mul(0.9), parete)).clamp(0, 1);
     })();
     this.mesh = new THREE.Mesh(g, m);

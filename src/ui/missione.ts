@@ -164,7 +164,7 @@ export function cartaEsito(m: Missione, voto: Voto, primato: { stelle: boolean; 
       'div',
       '',
       el('p', 'occhiello', `${numeroDi(m)}: ${m.titolo}`),
-      el('h1', '', ['', 'Missione compiuta', 'Ben fatto', 'Perfetto'][voto.stelle]!),
+      el('h1', '', voto.voci.every((v) => v.stelle === 3) ? 'Perfetto' : ['', 'Missione compiuta', 'Ben fatto', 'Ottimo volo'][voto.stelle]!),
       stelle(voto.stelle),
       el('div', 'voci', ...voto.voci.map((v) => el('div', '', el('b', '', v.nome), stelle(v.stelle), el('span', '', v.perche)))),
       el('p', 'consiglio', voto.consiglio),

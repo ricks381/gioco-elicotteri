@@ -72,10 +72,13 @@ async function gioca(titolo, scelte, mezzo, lezioni) {
     await k.comincia(n);
     let r;
     if (cartella) {
-      // una foto a metà di ogni passo e una all'arrivo
+      // una foto all'inizio di ogni passo e una all'arrivo
       for (let passo = 0; passo < 12; passo++) {
         r = await k.gioca(5, `i.partita.indice > ${passo}`);
         await k.foto(`${titolo}_${n}_${passo}`);
+        // e una da vicino, dove si lavora sopra un punto
+        r = await k.gioca(300, `i.partita.indice > ${passo} || (['atterra', 'recupera', 'consegna', 'aggancia'].includes(i.partita.passoAttuale.fa) && s.obiettivo && Math.hypot(s.obiettivo.x - i.lettura.x, s.obiettivo.z - i.lettura.z) < 9)`);
+        if (await k.vero(`i.partita.indice === ${passo}`)) await k.foto(`${titolo}_${n}_${passo}b`);
         r = await k.gioca(300, `i.partita.indice > ${passo}`);
         if (!r || r.esito || r.finita) break;
       }

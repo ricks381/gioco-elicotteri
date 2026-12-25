@@ -263,7 +263,7 @@ export const CONFIG = {
      * Segnale nel mondo. Colonna di luce: altezza, larghezza in metri, e quanta parte della distanza resta larga da lontano perché si veda.
      * Attorno al cerchio una parete sfumata, alta una parte del raggio tra un minimo e un massimo. Forza della luce di giorno e di notte.
      */
-    segnale: { alto: 300, largo: 1.1, lontano: 0.0062, parete: [0.2, 1.3, 14], giorno: 4, notte: 1.4 },
+    segnale: { alto: 300, largo: 1.1, lontano: 0.011, parete: [0.2, 1.3, 14], giorno: 4, notte: 1.4 },
     /** Un carico è perso quando è sotto il pelo dell'acqua di questi metri. */
     affonda: 2.5,
     /** Dopo l'ultimo passo: secondi per godersi l'arrivo prima del voto. */
@@ -433,6 +433,8 @@ export const CONFIG = {
     /** Se un edificio copre l'elicottero la telecamera esterna si avvicina, ma mai a meno di questi metri. */
     vicinissima: 9,
     segueCarico: 0.5,
+    /** Sopra un punto da raggiungere l'esterna sale e guarda in basso, per tenerlo in vista: gradi in più, quanto si allontana (0,4 = 40% in più), quanto guarda verso terra (0 = solo l'elicottero, 1 = solo il suolo), e tra quali metri di altezza e di distanza. */
+    guardaMeta: { gradi: 34, allarga: 0.4, giu: 0.4, altezza: [5, 30], distanza: [90, 35] },
     /** Secondi di ritardo dietro alla posizione e alla prua. */
     ritardo: 0.045,
     ritardoPrua: 0.45,

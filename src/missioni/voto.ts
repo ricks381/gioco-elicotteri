@@ -22,7 +22,7 @@ const virgola = (n: number, d = 1) => n.toLocaleString('it-IT', { minimumFractio
 function tempo(m: Missione, t: number): Voce {
   const [tre, due] = m.tempi;
   const stelle = t <= tre ? 3 : t <= due ? 2 : 1;
-  const perche = stelle === 3 ? `${minuti(t)}: veloce` : `${minuti(t)}: per ${stelle === 2 ? 'tre stelle serve meno di' : 'due stelle serve meno di'} ${minuti(stelle === 2 ? tre : due)}`;
+  const perche = stelle === 3 ? `${minuti(t)}, veloce` : `${minuti(t)}, per ${stelle === 2 ? 'tre stelle serve meno di' : 'due stelle serve meno di'} ${minuti(stelle === 2 ? tre : due)}`;
   return { nome: 'Tempo', stelle, perche };
 }
 
@@ -49,7 +49,7 @@ function delicatezza(m: Misure): Voce {
   const suolo: Stelle = m.colpo <= perfetto ? 3 : m.colpo <= duro ? 2 : 1;
   const carico: Stelle = danni < 1 ? 3 : m.danni <= CONFIG.missioni.danniLievi ? 2 : 1;
   const stelle = Math.min(suolo, carico) as Stelle;
-  const perche = stelle === 3 ? (m.colpo > 0 ? `contatto col suolo a ${virgola(m.colpo)} m/s: morbido` : 'nessun urto') : carico <= suolo ? `il carico ha preso un colpo: danni ${danni}%` : `hai toccato terra a ${virgola(m.colpo)} m/s: sotto ${virgola(perfetto)} è morbido`;
+  const perche = stelle === 3 ? (m.colpo > 0 ? `contatto col suolo a ${virgola(m.colpo)} m/s, morbido` : 'nessun urto') : carico <= suolo ? `il carico ha preso un colpo: danni ${danni}%` : `hai toccato terra a ${virgola(m.colpo)} m/s: sotto ${virgola(perfetto)} è morbido`;
   return { nome, stelle, perche };
 }
 

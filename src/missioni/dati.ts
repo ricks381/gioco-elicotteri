@@ -61,8 +61,8 @@ export const LEZIONI: readonly Missione[] = [
     meteo: 'sereno',
     passi: [
       { fa: 'hovering', frase: 'Accendi l’hovering' },
-      { fa: 'fermo', frase: 'Avanza piano nel cerchio e resta fermo', dove: inPista(0, 62), raggio: 6, secondi: 4 },
-      { fa: 'fermo', frase: 'Adesso spostati di lato, senza girarti', dove: inPista(18, 62), raggio: 5, secondi: 4, aiuto: '{inclina|Spingi la leva destra verso destra, poco|Spingi @ verso destra, poco}' },
+      { fa: 'fermo', frase: 'Avanza nel cerchio e resta fermo', dove: inPista(0, 62), raggio: 6, secondi: 4 },
+      { fa: 'fermo', frase: 'Spostati di lato, senza girarti', dove: inPista(18, 62), raggio: 5, secondi: 4, aiuto: '{inclina|Spingi la leva destra verso destra, poco|Spingi @ verso destra, poco}' },
     ],
     tempi: [60, 120],
   },
@@ -156,7 +156,7 @@ export const MISSIONI: readonly Missione[] = [
     naufraghi: [{ x: -720, z: 2262 }, { x: -752, z: 2238 }, { x: -762, z: 2284 }],
     passi: [
       { fa: 'raggiungi', frase: 'Raggiungi i naufraghi', dove: { x: -744, z: 2262 }, raggio: 110 },
-      { fa: 'recupera', frase: 'Tira su le persone col verricello' },
+      { fa: 'recupera', frase: 'Tira su le persone' },
       { fa: 'raggiungi', frase: 'Riportali all’aeroporto', dove: PIAZZALE, raggio: 120 },
       { fa: 'atterra', frase: 'Posati piano: c’è chi ti aspetta', dove: PIAZZALE, raggio: 9 },
     ],

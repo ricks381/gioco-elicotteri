@@ -819,6 +819,8 @@ export const CONFIG = {
     occhioNotte: 4.5,
     /** Luce diffusa che non manca mai quando il sole è basso o appena tramontato. */
     luceMinima: 3.6,
+    /** Sotto le nuvole della pioggia l'occhio si abitua: la luce diffusa conta di tanto in più, altrimenti i monti diventano neri contro un cielo chiaro. */
+    occhioPioggia: 1.2,
     /** Lo stesso all'alba e al tramonto, per sole e cielo; a mezzogiorno invece si stringe, altrimenti tutto è slavato. */
     occhioSera: 1.9,
     occhioMezzogiorno: 0.72,

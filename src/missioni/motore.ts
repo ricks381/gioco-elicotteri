@@ -247,7 +247,7 @@ export class Partita {
     if (l.appeso) return 'Non è questo che serve: posalo e {gancio|tocca Sgancia|sgancia con @}';
     if (m > 40) return SEGUI;
     if (l.vicino) return '{gancio|Tocca Aggancia|@ aggancia}';
-    if (l.calato) return m > 4 ? `Porta il gancio sopra ${cosa}, piano{hovering|: con Hovering è più facile|: con l’hovering (@) è più facile}` : `Scendi piano finché il gancio tocca ${cosa}`;
+    if (l.calato) return m > 4 ? `Porta il gancio sopra ${cosa}{hovering|: Hovering aiuta|: l’hovering (@) aiuta}` : `Scendi piano finché il gancio tocca ${cosa}`;
     return m > 9 ? `Vai sopra ${cosa} e fermati` : 'Tieniti sopra e {gancio|tocca Cala gancio|cala il gancio con @}';
   }
 

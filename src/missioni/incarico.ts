@@ -103,6 +103,7 @@ export class Incarico implements Incaricato {
     gioco.scorre = m.scorre ?? 0;
     gioco.ora(m.ora);
     gioco.cambiaMeteo(m.meteo, true);
+    gioco.lava();
     this.vento = { ...(m.vento ?? { forza: 0, da: CONFIG.vento.da, raffiche: 0 }) };
     this.soffia(0);
     gioco.onde.stato = gioco.imposto!.mare;
@@ -320,5 +321,6 @@ export class Incarico implements Incaricato {
     gioco.scorre = prima.scorre;
     gioco.ora(prima.ora);
     gioco.cambiaMeteo(prima.meteo, true);
+    gioco.lava();
   }
 }

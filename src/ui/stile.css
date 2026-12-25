@@ -380,7 +380,7 @@ body:has(> :is(.elenco, .libero)) .interfaccia { visibility: hidden; }
 .strumenti:has(.meta:not([hidden])) ~ .messaggi { margin-top: 26px; }
 
 /* --- l'obiettivo della missione: che cosa, da che parte, quanto manca, come --- */
-.compito { max-width: 470px; padding: 9px 18px 10px; border-radius: 14px; background: rgb(18 24 29 / 0.82); text-align: center; }
+.compito { max-width: min(540px, 100vw - 540px); padding: 9px 18px 10px; border-radius: 14px; background: rgb(18 24 29 / 0.82); text-align: center; }
 .capo-compito { display: flex; align-items: center; justify-content: center; gap: 11px; }
 .compito b { font-size: 19px; font-weight: 650; line-height: 1.25; text-wrap: balance; }
 .compito p { margin-top: 3px; font-size: 16px; line-height: 1.35; color: #d5dadd; text-wrap: balance; }
@@ -396,12 +396,12 @@ body:has(> :is(.elenco, .libero)) .interfaccia { visibility: hidden; }
 [data-livello='spento'] > :not(.mirino) { display: none; }
 
 .messaggi { position: absolute; top: calc(max(20px, env(safe-area-inset-top)) + 84px); left: 50%; translate: -50% 0; width: min(560px, calc(100vw - 520px)); display: grid; justify-items: center; gap: 8px; pointer-events: none; }
-.messaggio { max-width: 430px; padding: 10px 20px; border-radius: 14px; background: rgb(18 24 29 / 0.82); font-size: 18px; font-weight: 600; text-align: center; text-wrap: balance; }
+.messaggio { max-width: min(540px, 100vw - 540px); padding: 10px 20px; border-radius: 14px; background: rgb(18 24 29 / 0.82); font-size: 18px; font-weight: 600; text-align: center; text-wrap: balance; }
 .messaggio:empty { display: none; }
 /* una scritta alla volta: finché parla qualcun altro l'aiuto lascia il posto */
 .compito.coperto > p { display: none; }
 /* chi parla alla radio */
-.radio { max-width: 440px; margin: 0; padding: 8px 16px; border-radius: 14px; background: rgb(18 24 29 / 0.82); border-left: 4px solid #7fd0a4; font-size: 17px; text-align: center; text-wrap: balance; }
+.radio { max-width: min(540px, 100vw - 540px); margin: 0; padding: 8px 16px; border-radius: 14px; background: rgb(18 24 29 / 0.82); border-left: 4px solid #7fd0a4; font-size: 17px; text-align: center; text-wrap: balance; }
 .radio b { margin-right: 8px; color: #a8e6c4; }
 .messaggio[data-tono='bene'] { background: #1f6b43; }
 .messaggio[data-tono='attenzione'] { background: var(--segnale); color: #1c1503; }

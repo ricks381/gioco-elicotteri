@@ -257,7 +257,8 @@ nubi.guarda(d as unknown as Terna, cameraPosition as unknown as Terna, dot(d, lu
     // di notte l'occhio si abitua: la luce diffusa conta di più, altrimenti non si vedrebbe dove atterrare
     // al crepuscolo il sole se n'è andato e la luna non basta ancora: senza un minimo sarebbe più buio che a mezzanotte
     const medio = (cielo.x + cielo.y + cielo.z) / 3;
-    const occhio = Math.min(c.forzaCielo * c.occhioNotte, Math.max(c.forzaCielo * (1 + (c.occhioNotte - 1) * notte), (c.luceMinima * (1 - THREE.MathUtils.smoothstep(s.y, 0.05, 0.22))) / Math.max(1e-4, medio)));
+    const cupo = c.occhioPioggia * THREE.MathUtils.smoothstep(t.grigio, 0.4, 0.85) * (1 - notte);
+    const occhio = (1 + cupo) * Math.min(c.forzaCielo * c.occhioNotte, Math.max(c.forzaCielo * (1 + (c.occhioNotte - 1) * notte), (c.luceMinima * (1 - THREE.MathUtils.smoothstep(s.y, 0.05, 0.22))) / Math.max(1e-4, medio)));
     this.scena.environmentIntensity = occhio;
 
     luce.verso.value.copy(this.direzione);

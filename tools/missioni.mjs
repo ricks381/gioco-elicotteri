@@ -50,7 +50,7 @@ async function banco(titolo, { modalita = 'assistita', schema = 'classico' } = {
     incidente: () => p.evaluate(() => window.__sim.gioco.sessione.volo.corpo.setLinvel({ x: 0, y: -40, z: 0 }, true)),
     foto: async (n) => {
       await p.evaluate(() => { const s = window.__sim; s.gioco.risoluzioneAutomatica = false; s.imposta({ risoluzione: 1 }); s.disegna(); });
-      await p.screenshot({ path: `${cartella}/${n}.jpg`, type: 'jpeg', quality: 86 });
+      await p.screenshot({ path: `${cartella}/${n}.jpg`, type: 'jpeg', quality: 86, timeout: 90_000 });
     },
     finito: async () => {
       k.verifica('nessun errore in console', b.errori.length === 0, b.errori);

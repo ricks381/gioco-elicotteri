@@ -118,7 +118,7 @@ export class Strumenti {
     scrivi(this.quota, `quota ${numero(l.quota)} m`);
     const su = Math.abs(l.verticale) < 0.05 ? 0 : l.verticale;
     scrivi(this.verticale, `${su > 0 ? '▲' : su < 0 ? '▼' : '■'} ${numero(Math.abs(su), 1)} m/s`);
-    this.riempi(this.potenza, l.potenza, `${numero(l.potenza * 100)}%`, l.potenza > 1.02 ? 'grave' : l.potenza > 0.92 ? 'attento' : '');
+    this.riempi(this.potenza, l.potenza, `${numero(Math.max(0, l.potenza) * 100)}%`, l.potenza > 1.02 ? 'grave' : l.potenza > 0.92 ? 'attento' : '');
     const inVolo = !v.controllo.posato;
     this.riempi(this.giri, v.giri, `${numero(v.giri * 100)}%`, inVolo && v.giri < CONFIG.volo.giriBassi ? 'grave' : '');
     const pieno = v.carburante / v.carattere.carburante;

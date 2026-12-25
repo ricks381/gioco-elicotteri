@@ -297,6 +297,11 @@ export class Sessione {
       // l'altro elicottero si fa sentire solo se, appeso o lasciato cadere, prende un colpo
       for (const e of altro.eventi.splice(0)) if (e.tipo === 'incidente') this.avvisa({ testo: `${altro.dati.nome} distrutto. Con Riparti dalla base torna intero`, tono: 'grave', dura: 6 });
     }
+    if (v.lasciaCarico) {
+      const { nome } = this.operazioni.corda.carico!;
+      this.operazioni.sgancia();
+      if (!this.operazioni.corda.carico) this.avvisa({ testo: `${nome} a terra: sganciato da solo`, tono: 'normale' });
+    }
     this.confini(dt);
     this.controllaArrivo();
     if (v.bagnato > 0 && !v.distrutto && v.bagnato - dt <= 0.5 && v.bagnato > 0.5) this.avvisa({ testo: 'Sei in acqua: risali subito, la fusoliera si riempie', tono: 'grave', dura: 5 });

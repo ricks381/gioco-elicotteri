@@ -82,7 +82,7 @@ export class AzioniVolo {
       perche: (s) => {
         const v = s.volo;
         if (v.distrutto) return 'Elicottero distrutto';
-        if (!gira(s)) return s.elicottero.impianti.prontoAlVolo ? null : 'Prima apri pale e coda {pieghe|dal pannello|con @}';
+        if (!gira(s)) return !s.elicottero.impianti.prontoAlVolo ? 'Prima apri pale e coda {pieghe|dal pannello|con @}' : v.consumaCarburante && v.carburante <= 0 ? 'Il serbatoio è vuoto' : null;
         // in volo si spengono solo in modalità realistica, per provare l'autorotazione
         return v.controllo.posato || v.controllo.modalita === 'realistica' ? null : 'In volo i motori si spengono solo in modalità Realistica';
       },

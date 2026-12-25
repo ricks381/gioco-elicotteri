@@ -26,6 +26,12 @@ export const CONFIG = {
     atterraggio: { perfetto: 1.5, duro: 3, danni: 6 },
     /** Anello di vortice nella modalità realistica: quanta spinta si perde, quanto scuote, e quanto ne resta con l'hovering acceso, che se ne tira fuori da solo. */
     vortice: { perdita: 0.5, scossa: 0.5, conHovering: 0.3 },
+    /**
+     * Motori spenti in volo con l'Assistita: l'elicottero plana da solo. `avanti` = velocità a cui avanza (m/s), `giri` = quanti ne tiene;
+     * vicino a terra frena la discesa di tanti m/s² (`frena`) e tocca a `tocca` m/s, il carico appeso a `toccaCarico`; per ogni metro di quota ha ancora `richiama` m/s in avanti, e ne lascia `arriva`.
+     * `riserva` = quante volte più a lungo del vero le pale si tengono i giri: 1 = come nella realtà, dove da pochi metri ci si fa male.
+     */
+    planata: { avanti: 30, giri: 1.07, frena: 3.2, tocca: 0.8, toccaCarico: 1.6, richiama: 0.5, arriva: 1.5, lascia: 5, scendeMassimo: 24, riserva: 7 },
     /** Carburante consumato, in kg per kWh, e rifornimento in kg al secondo. */
     consumo: 0.3,
     rifornimento: 15,

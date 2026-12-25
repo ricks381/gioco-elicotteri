@@ -11,6 +11,8 @@ export interface StatoOggetto extends Dove {
   /** 1 = intatto, 0 = distrutto. */
   salute: number;
   affondato: boolean;
+  /** Come si chiama, con l'articolo: "la cassa". */
+  detto?: string;
 }
 
 /** Tutto ciò che il motore deve sapere del volo, un passo alla volta. */
@@ -73,6 +75,16 @@ function scartoPrua(l: Lettura, d: Dove): number {
 }
 /** Le persone da recuperare sono quelle della missione. */
 const quanti = (m: Missione) => m.naufraghi?.length ?? 0;
+
+/** Da che parte e a che distanza, detto a voce da chi sente arrivare il rotore. */
+export function aVoce(l: Dove & { prua: number }, d: Dove): string {
+  const giro = Math.atan2(d.x - l.x, l.z - d.z) - l.prua;
+  const gradi = (Math.atan2(Math.sin(giro), Math.cos(giro)) * 180) / Math.PI;
+  const [a, lato] = [Math.abs(gradi), gradi > 0 ? 'destra' : 'sinistra'];
+  const dove = a < 18 ? 'davanti a te' : a < 65 ? `davanti, un po’ a ${lato}` : a < 120 ? `alla tua ${lato}` : `dietro di te, a ${lato}`;
+  const m = lontano(l, d);
+  return `“Siamo ${dove}, ${m < 100 ? 'vicinissimi: guarda in basso' : `a circa ${Math.round(m / 100) * 100} metri`}”`;
+}
 
 const SEGUI = 'Segui la freccia: {inclina|spingi avanti la leva destra|spingi avanti @}';
 const FRENA = 'Rallenta: {inclina|tira indietro la leva destra|tira indietro @}';
@@ -186,6 +198,8 @@ export class Partita {
         return l.altezza >= (p.altezza ?? 10);
       case 'raggiungi':
         return dentro && l.altezza <= (p.altezza ?? Infinity) && (!porta || l.appeso === porta);
+      case 'cerca':
+        return !!o && lontano(l, o) <= this.raggio(p) && l.altezza <= (p.altezza ?? Infinity);
       case 'hovering':
         return l.hovering;
       case 'fermo':
@@ -221,17 +235,20 @@ export class Partita {
     const o = porta ? l.oggetto(porta) : null;
     if (o && l.appeso !== porta && !(p.fa === 'consegna' && lontano(o, p.dove!) <= this.raggio(p) * 0.98)) {
       const fuori = p.fa === 'consegna' && lontano(o, p.dove!) < this.raggio(p) * 3;
-      return { ...base, frase: fuori ? 'È fuori dal cerchio: riprendilo' : 'Il carico è caduto: riprendilo', aiuto: this.perAgganciare(l, o), dove: { x: o.x, z: o.z }, raggio: C.raggioOggetto };
+      return { ...base, frase: l.appeso ? 'Il carico è un altro: posa questo' : fuori ? 'È fuori dal cerchio: riprendilo' : 'Il carico è caduto: riprendilo', aiuto: this.perAgganciare(l, o), dove: { x: o.x, z: o.z }, raggio: C.raggioOggetto };
     }
     return this.dettagli(l, p, base);
   }
 
-  private perAgganciare(l: Lettura, d: Dove): string {
-    const m = lontano(l, d);
+  private perAgganciare(l: Lettura, o: StatoOggetto): string {
+    const m = lontano(l, o);
+    const cosa = o.detto ?? 'il carico';
+    // agganciata la cosa sbagliata: finché resta sul gancio non se ne prende un'altra
+    if (l.appeso) return 'Non è questo che serve: posalo e {gancio|tocca Sgancia|sgancia con @}';
     if (m > 40) return SEGUI;
     if (l.vicino) return '{gancio|Tocca Aggancia|@ aggancia}';
-    if (l.calato) return m > 4 ? 'Porta il gancio sopra la cassa, piano{hovering|: con Hovering è più facile|: con l’hovering (@) è più facile}' : 'Scendi piano finché il gancio la tocca';
-    return m > 9 ? 'Vai sopra la cassa e fermati' : 'Tieniti sopra e {gancio|tocca Cala gancio|cala il gancio con @}';
+    if (l.calato) return m > 4 ? `Porta il gancio sopra ${cosa}, piano{hovering|: con Hovering è più facile|: con l’hovering (@) è più facile}` : `Scendi piano finché il gancio tocca ${cosa}`;
+    return m > 9 ? `Vai sopra ${cosa} e fermati` : 'Tieniti sopra e {gancio|tocca Cala gancio|cala il gancio con @}';
   }
 
   private dettagli(l: Lettura, p: Passo, base: Obiettivo): Obiettivo {
@@ -244,6 +261,12 @@ export class Partita {
         return { ...base, aiuto: p.aiuto ?? '{sali|Spingi in su la leva sinistra|Tieni premuto @}', quanto: Math.max(0, Math.min(1, l.altezza / (p.altezza ?? 10))) };
       case 'raggiungi':
         return { ...base, aiuto: veloce && d < r * 4 ? FRENA : l.posato ? '{sali|Spingi in su la leva sinistra per decollare|Tieni premuto @ per decollare}' : (p.aiuto ?? SEGUI) };
+      case 'cerca': {
+        // niente freccia: si va a orecchio, con chi parla alla radio
+        const o = l.oggetto(p.cosa!);
+        const alto = l.altezza > (p.altezza ?? Infinity) && !!o && lontano(l, o) < this.raggio(p) * 1.5;
+        return { ...base, aiuto: alto ? 'Sono qui sotto. Scendi: {scendi|abbassa la leva sinistra|tieni premuto @}' : o ? aVoce(l, o) : '', dove: null };
+      }
       case 'hovering':
         return { ...base, aiuto: p.aiuto ?? '{hovering|Tocca il pulsante Hovering}' };
       case 'fermo': {
@@ -255,12 +278,12 @@ export class Partita {
         return { ...base, aiuto: p.aiuto ?? '{ruotaDestra|Muovi di lato la leva sinistra|Tieni @ruotaSinistra o @ruotaDestra}', quanto: p.dove ? 1 - scartoPrua(l, p.dove) / 180 : null };
       case 'aggancia': {
         const o = l.oggetto(p.cosa!);
-        return { ...base, aiuto: p.aiuto ?? this.perAgganciare(l, o ?? l), dove: o && { x: o.x, z: o.z }, raggio: C.raggioOggetto };
+        return { ...base, frase: l.appeso ? 'Hai agganciato un’altra cosa' : p.frase, aiuto: !o ? '' : l.appeso ? this.perAgganciare(l, o) : (p.aiuto ?? this.perAgganciare(l, o)), dove: o && { x: o.x, z: o.z }, raggio: C.raggioOggetto };
       }
       case 'consegna': {
         const o = l.oggetto(p.cosa!) ?? { ...l, altezza: 0, fermo: false, salute: 1, affondato: false };
         const m = lontano(o, p.dove!);
-        const aiuto = l.appeso !== p.cosa ? 'Perfetto, si sta posando' : m > r ? (o.altezza < 1.5 ? 'Sali piano finché la corda si tende e la cassa si alza' : m < r * 3 ? 'Ci sei quasi: vai piano' : 'Segui la freccia, senza strappi') : o.altezza > 0.25 ? 'Sei sul cerchio: scendi piano finché la cassa tocca terra' : 'È a terra: {gancio|tocca Sgancia|sgancia con @}';
+        const aiuto = l.appeso !== p.cosa ? 'Perfetto, si sta posando' : m > r ? (o.altezza < 1.5 ? 'Sali piano: la corda si tende, poi si stacca da terra' : m < r * 3 ? 'Ci sei quasi: vai piano' : 'Segui la freccia, senza strappi') : o.altezza > 0.25 ? 'Sei sul cerchio: scendi piano fino a terra' : 'È a terra: {gancio|tocca Sgancia|sgancia con @}';
         return { ...base, aiuto: p.aiuto ?? aiuto };
       }
       case 'recupera': {

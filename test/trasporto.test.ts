@@ -58,6 +58,7 @@ describe('il Seahawk portato dal Chinook', () => {
     corda.comando = 0;
     fai(6);
     expect(t.altezza, 'staccato da terra').toBeGreaterThan(2);
+    expect(c.letture.altezza, 'il Chinook misura il suolo, non il carico').toBeGreaterThan(20);
     expect(c.traino!.massa).toBeGreaterThan(6000);
     expect(c.traino!.troppo).toBe(false);
     const dritto = new Vector3(0, 1, 0).applyQuaternion(s.adesso.rotazione).y;

@@ -228,6 +228,7 @@ export const CONFIG = {
       'barile-porto': ['barile', -517, 996, 0],
       'container-porto': ['container', -526, 936, 0],
       'containerPieno-porto': ['containerPieno', -517, 936, 0],
+      'container-molo': ['container', -632, 743, 90],
       'cassa-faro': ['cassa', -2808, -377, 15],
       'barile-faro': ['barile', -2812, -373, 0],
       'gommone-faro': ['gommone', -2806, -428, 75],
@@ -240,6 +241,7 @@ export const CONFIG = {
       'camion-deserto': ['camion', 3444, 3240, 62],
       'barile-deserto': ['barile', 3551, 3243, 0],
       'masso-montagna': ['masso', 2737, -2594, 20],
+      'masso-gola': ['masso', 2572, -1874, 70],
       'barile-rifugio': ['barile', 2722, -2603, 0],
     },
   },
@@ -272,6 +274,8 @@ export const CONFIG = {
     segnale: { alto: 300, largo: 1.1, lontano: 0.011, parete: [0.2, 1.3, 14], giorno: 4, notte: 1.4 },
     /** Un carico è perso quando è sotto il pelo dell'acqua di questi metri. */
     affonda: 2.5,
+    /** Quando il vento cambia a metà missione: secondi con cui rinforza o gira. */
+    cambiaVento: 6,
     /** Dopo l'ultimo passo: secondi per godersi l'arrivo prima del voto. */
     respiro: 2.2,
   },

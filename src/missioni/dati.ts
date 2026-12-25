@@ -5,11 +5,16 @@ import type { Dove, Missione } from './tipi';
  * Addestramento e missioni. Per aggiungerne una basta una voce qui: luogo, ora, tempo, oggetti e la lista dei passi.
  * Il motore (`motore.ts`) pensa a obiettivi, suggerimenti, punti di controllo e voto.
  */
-const { faro, porto, pista } = LUOGHI;
+const { faro, porto, pista, rifugio } = LUOGHI;
 const FARO: Dove = { x: faro.x, z: faro.z };
 const SPIAGGIA: Dove = { x: -355, z: 2458 };
 /** Il posto del Seahawk sul piazzale. */
 const PIAZZALE: Dove = { x: 1119, z: 1900 };
+const RIFUGIO: Dove = { x: rifugio.x, z: rifugio.z };
+/** Lo spiazzo libero a sud della segheria. */
+const SEGHERIA: Dove = { x: 1665, z: -566 };
+/** Una delle sei piazzole con l'H a sud del piazzale. Ci si arriva dal porto e dal deserto senza passare vicino alla torre. */
+const piazzola = (colonna: number, fila: number): Dove => ({ x: 1082 + colonna * 48, z: 1982 + fila * 48 });
 /** Un punto della pista: metri a est del centro e metri a nord della metà. */
 const inPista = (est: number, nord: number): Dove => ({ x: pista.x + est, z: pista.z - nord });
 
@@ -161,6 +166,118 @@ export const MISSIONI: readonly Missione[] = [
       { fa: 'atterra', frase: 'Posati piano: c’è chi ti aspetta', dove: PIAZZALE, raggio: 9 },
     ],
     tempi: [330, 480],
+  },
+  {
+    id: 'porto',
+    titolo: 'Il porto',
+    sunto: 'Tre container, cerchi sempre più stretti',
+    intro: ['La gru è rotta e tre container aspettano sul molo.', 'Due vanno in fila sul piazzale del porto, il terzo ha fretta: portalo all’aeroporto.'],
+    elicottero: 'ch47',
+    parte: { x: -660, z: 640, prua: 160, altezza: 42 },
+    ora: 11,
+    meteo: 'sereno',
+    vento: { forza: 3, da: 250, raffiche: 0 },
+    mare: 'calmo',
+    oggetti: [{ id: 'container-porto', x: -601, z: 743.5, prua: 90 }, { id: 'container-molo', x: -632, z: 743.5, prua: 90 }, { id: 'container', x: -664, z: 743.5, prua: 90 }],
+    persone: [{ x: -486, z: 742 }, { x: -548, z: 771 }],
+    radio: { chi: 'Porto', inizio: 'Chinook, qui Porto. Comincia dal container più vicino a terra', fine: 'Consegna confermata. Oggi il caffè lo offre il porto' },
+    passi: [
+      { fa: 'aggancia', frase: 'Aggancia il primo container', cosa: 'container-porto' },
+      { fa: 'consegna', frase: 'Posalo nel cerchio sul piazzale', cosa: 'container-porto', dove: { x: -470, z: 764 }, raggio: 7 },
+      { fa: 'aggancia', frase: 'Ora il secondo container', cosa: 'container-molo', succede: { radio: 'Bello diritto. Il secondo mettilo subito dietro' } },
+      { fa: 'consegna', frase: 'Mettilo in fila: il cerchio è più stretto', cosa: 'container-molo', dove: { x: -470, z: 786 }, raggio: 4.5 },
+      { fa: 'aggancia', frase: 'L’ultimo è in fondo al molo', cosa: 'container', succede: { radio: 'Perfetto. L’ultimo va all’aeroporto: passa alto sulle gru' } },
+      { fa: 'consegna', frase: 'Portalo all’aeroporto, sulla piazzola', cosa: 'container', dove: piazzola(0, 1), raggio: 9 },
+    ],
+    tempi: [330, 450],
+  },
+  {
+    id: 'rifugio',
+    titolo: 'Rifugio',
+    sunto: 'Viveri a 850 metri, con il vento forte',
+    intro: ['Al rifugio sono finiti i viveri, e tra poco arriva il brutto tempo.', 'Porta su la rete: il vento cresce con la quota, e sullo spiazzo si balla.'],
+    elicottero: 'seahawk',
+    scelta: true,
+    parte: { x: 1590, z: -455, prua: 35, altezza: 30 },
+    ora: 15,
+    meteo: 'vento',
+    vento: { forza: 11, da: 235, raffiche: 0.25 },
+    oggetti: [{ id: 'rete', ...SEGHERIA, prua: 0 }],
+    persone: [{ x: 2712, z: -2613 }, { x: 2716, z: -2612 }],
+    radio: { chi: 'Rifugio', inizio: 'Qui rifugio: quassù soffia forte. Ti aspettiamo', fine: 'Stasera si mangia! Grazie, e buon rientro' },
+    passi: [
+      { fa: 'aggancia', frase: 'Aggancia la rete dei viveri', cosa: 'rete' },
+      { fa: 'raggiungi', frase: 'Sali verso il rifugio, lungo il versante', dove: { x: 2130, z: -1480 }, raggio: 190, aiuto: '{sali|Sali con la leva sinistra mentre vai avanti|Sali con @ mentre vai avanti}' },
+      { fa: 'raggiungi', frase: 'Il tempo si guasta: continua a salire', dove: RIFUGIO, raggio: 130, aiuto: '{sali|Sali con la leva sinistra mentre vai avanti|Sali con @ mentre vai avanti}', succede: { meteo: 'pioggia', vento: { forza: 14, da: 250, raffiche: 0.3 }, radio: 'Qui ha cominciato a piovere e il vento rinforza. Vieni piano' } },
+      { fa: 'consegna', frase: 'Appoggia la rete sullo spiazzo', cosa: 'rete', dove: RIFUGIO, raggio: 9, succede: { radio: 'Ti vediamo! Occhio alle raffiche sullo spiazzo' } },
+    ],
+    tempi: [240, 340],
+  },
+  {
+    id: 'sabbia',
+    titolo: 'Tempesta di sabbia',
+    sunto: 'Un fuoristrada da trovare quasi alla cieca',
+    intro: ['Un fuoristrada è fermo tra le dune e sta arrivando la sabbia.', 'Nella tempesta la freccia non serve: ascolta la radio, ti dicono loro da che parte sono.'],
+    elicottero: 'ch47',
+    parte: { x: 2060, z: 2290, prua: 122, altezza: 60 },
+    ora: 16.2,
+    meteo: 'vento',
+    vento: { forza: 7, da: 285, raffiche: 0.1 },
+    oggetti: [{ id: 'fuoristrada-deserto', x: 3305, z: 3038, prua: 60 }],
+    persone: [{ x: 3322, z: 3027 }, { x: 3324, z: 3030 }],
+    radio: { chi: 'Pattuglia', inizio: 'Elicottero, qui pattuglia. Siamo fermi tra le dune, e a ovest il cielo è marrone', fine: 'Il fuoristrada è a casa. Noi rientriamo con il camion: grazie' },
+    passi: [
+      { fa: 'raggiungi', frase: 'Entra nel deserto', dove: { x: 2640, z: 2650 }, raggio: 110 },
+      { fa: 'cerca', frase: 'Trova il fuoristrada: ascolta la radio', cosa: 'fuoristrada-deserto', raggio: 55, altezza: 60, succede: { meteo: 'sabbia', vento: { forza: 11, da: 285, raffiche: 0.2 }, radio: 'Eccola, è arrivata. Non vediamo più niente, ma ti sentiamo' } },
+      { fa: 'aggancia', frase: 'Aggancia il fuoristrada', cosa: 'fuoristrada-deserto', succede: { radio: 'Sei sopra di noi! Il fuoristrada è libero, prendilo' } },
+      { fa: 'raggiungi', frase: 'Esci dalla tempesta, verso l’aeroporto', dove: piazzola(2, 0), raggio: 150 },
+      { fa: 'consegna', frase: 'Appoggialo sulla piazzola', cosa: 'fuoristrada-deserto', dove: piazzola(2, 0), raggio: 9 },
+    ],
+    tempi: [360, 480],
+  },
+  {
+    id: 'gola',
+    titolo: 'La strada bloccata',
+    sunto: 'Due massi da togliere, tra pareti strette',
+    intro: ['Una frana ha chiuso la strada della gola, e c’è un furgone fermo.', 'Togli i due massi. Le pareti sono vicine: spostati piano e guardati attorno.'],
+    elicottero: 'ch47',
+    parte: { x: 2380, z: -1440, prua: 38, altezza: 60 },
+    ora: 13.2,
+    meteo: 'nuvoloso',
+    vento: { forza: 4, da: 200, raffiche: 0.1 },
+    oggetti: [{ id: 'masso', x: 2594, z: -1752, prua: 30 }, { id: 'masso-gola', x: 2573, z: -1884, prua: 100 }, { id: 'furgone-paese', x: 2573, z: -1684, prua: 22 }],
+    persone: [{ x: 2577, z: -1692 }, { x: 2579, z: -1689 }],
+    radio: { chi: 'Strada', inizio: 'Finalmente! Siamo fermi davanti alla frana, da stamattina', fine: 'Strada libera. Passiamo noi per primi!' },
+    passi: [
+      { fa: 'aggancia', frase: 'Aggancia il masso davanti al furgone', cosa: 'masso' },
+      { fa: 'consegna', frase: 'Posalo di sotto, accanto al torrente', cosa: 'masso', dove: { x: 2550, z: -1752 }, raggio: 8 },
+      { fa: 'aggancia', frase: 'Il secondo è dove la gola si stringe', cosa: 'masso-gola', succede: { radio: 'Uno è andato. L’altro è più su, dopo la curva: lì è stretto' } },
+      { fa: 'consegna', frase: 'Portalo fuori dalla gola, nel cerchio', cosa: 'masso-gola', dove: { x: 2505, z: -1650 }, raggio: 7 },
+    ],
+    tempi: [240, 340],
+  },
+  {
+    id: 'fratello',
+    titolo: 'Fratello maggiore',
+    sunto: 'Il Seahawk guasto, da riportare a casa',
+    intro: ['Il Seahawk è fermo sull’isolotto con il motore rotto: sei tonnellate, pale già ripiegate.', 'Riportalo all’aeroporto appeso al Chinook, prima che sia notte.'],
+    elicottero: 'ch47',
+    parte: { x: faro.x + 560, z: faro.z + 330, prua: 300, altezza: 55 },
+    ora: 19.1,
+    scorre: 0.32,
+    meteo: 'nuvoloso',
+    vento: { forza: 6, da: 230, raffiche: 0.1 },
+    mare: 'mosso',
+    trasporta: { ...FARO, prua: 60 },
+    persone: [{ x: 1106, z: 2010 }, { x: 1109, z: 2008 }],
+    radio: { chi: 'Torre', inizio: 'Chinook, il Seahawk è pronto sulla piazzola. Trattalo bene, è di famiglia', fine: 'Tutti e due a casa. Ottimo lavoro, capo' },
+    passi: [
+      { fa: 'aggancia', frase: 'Aggancia il Seahawk', cosa: 'seahawk' },
+      { fa: 'raggiungi', frase: 'Portalo verso la costa, senza strappi', dove: { x: -780, z: 1150 }, raggio: 260, succede: { radio: 'È grande e prende vento: fai tutto piano' } },
+      { fa: 'raggiungi', frase: 'Prosegui fino all’aeroporto', dove: piazzola(1, 1), raggio: 140, succede: { radio: 'Ti vediamo sulla costa. Accendiamo le luci della piazzola' } },
+      { fa: 'consegna', frase: 'Appoggialo sulla piazzola', cosa: 'seahawk', dove: piazzola(1, 1), raggio: 10 },
+    ],
+    tempi: [330, 450],
   },
 ];
 

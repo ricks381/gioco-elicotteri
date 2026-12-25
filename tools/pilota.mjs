@@ -190,7 +190,11 @@ export function montaPilota() {
     const c = op.corda;
     const mano = s.volo.comandi.hovering;
     const v = { avanti: 0, destra: 0, su: 0, prua: stato.prua ?? l.prua, posa: false };
-    const vaiAQuota = (h) => (v.su = lim((h - l.altezza) * 0.45, -4, 7));
+    // si guarda anche dove si sta andando: davanti alla montagna si sale prima di arrivarci
+    let sale = 0;
+    const mondo = s.visitatore.mondo;
+    for (let t = 1; t <= 14; t += t < 6 ? 1 : 2) sale = Math.max(sale, mondo.solido(q.x + l.velocita.x * t, l.quota + 90, q.z + l.velocita.z * t).quota - (l.quota - l.altezza) - t * 1.5);
+    const vaiAQuota = (h) => (v.su = lim((h + (l.suolo > 8 ? sale : 0) - l.altezza) * 0.45, -4, 7));
     const tocca = (cosa, ...a) => {
       if (stato.attesa > 0 || tenuto) return;
       fai[cosa](...a);
@@ -208,7 +212,9 @@ export function montaPilota() {
         const verso = Math.atan2(dx, -dz);
         const storto = Math.abs(giro(verso - l.prua));
         stato.prua = v.prua = verso;
-        v.avanti = Math.min(peso, Math.sqrt(2 * (c.carico ? 0.9 : 1.7) * Math.max(0, d - 25)) + 4) * (storto > 1 ? 0.12 : storto > 0.35 ? 0.5 : 1);
+        // se la montagna sale più in fretta dell'elicottero si rallenta
+        const ripida = lim(6 / Math.max(1, (sale / 9)), 0.35, 1);
+        v.avanti = ripida * Math.min(peso, Math.sqrt(2 * (c.carico ? 0.9 : 1.7) * Math.max(0, d - 25)) + 4) * (storto > 1 ? 0.12 : storto > 0.35 ? 0.5 : 1);
       } else {
         const [sp, cp] = [Math.sin(l.prua), Math.cos(l.prua)];
         const m = Math.min(piano ? 3 : 9, d * (c.carico || !c.riposto ? 0.28 : 0.4)) / (d || 1);
@@ -217,7 +223,7 @@ export function montaPilota() {
       }
       return d;
     };
-    if (o.dove === null && p.fa !== 'recupera') {
+    if (o.dove === null && p.fa !== 'recupera' && p.fa !== 'cerca') {
       if (p.fa === 'sali') vaiAQuota((p.altezza ?? 10) + 3);
       else if (p.fa === 'hovering') tocca('hovering');
       else if (p.fa === 'atterra') [v.su, v.posa] = [-Math.min(3, 0.4 + l.altezza * 0.25), true];
@@ -231,6 +237,18 @@ export function montaPilota() {
     };
     if (p.fa === 'gira') {
       stato.prua = v.prua = Math.atan2(o.dove.x - q.x, q.z - o.dove.z);
+      return v;
+    }
+    if (p.fa === 'cerca') {
+      // si fa quello che dice la voce alla radio, e nient'altro
+      const a = o.aiuto;
+      const lato = /destra/.test(a) ? 1 : -1;
+      const quanto = /davanti a te/.test(a) ? 0 : /un po/.test(a) ? 0.6 : /alla tua/.test(a) ? 1.5 : 2.2;
+      if (stato.attesa <= 0) [stato.prua, stato.attesa] = [l.prua + lato * quanto, quanto ? 1.6 : 0.8];
+      v.prua = stato.prua;
+      const metri = Number(a.match(/circa (\d+)/)?.[1] ?? 60);
+      v.avanti = Math.abs(giro(v.prua - l.prua)) > 0.4 ? 6 : Math.min(30, 5 + metri * 0.06);
+      vaiAQuota(38);
       return v;
     }
     if (p.fa === 'raggiungi' && (!c.carico || i.lettura.appeso) && o.frase === p.frase) {
@@ -365,9 +383,11 @@ export function montaPilota() {
           tenuto = null;
         }
         const giu = s.volo.distrutto || s.inRipartenza;
-        if (giu && !eraRipartenza) stato.scritte.push(`${stato.tempo.toFixed(0)}: INCIDENTE a ${s.volo.letture.altezza.toFixed(0)} m dal suolo`);
+        if (giu && !eraRipartenza) stato.scritte.push(`${stato.tempo.toFixed(0)}: INCIDENTE a ${s.volo.letture.altezza.toFixed(0)} m dal suolo, in ${s.volo.adesso.posizione.x.toFixed(0)},${s.volo.adesso.posizione.z.toFixed(0)} (${stato.ultimo})`);
         if (!giu && eraRipartenza) Object.assign(stato, { somma: { x: 0, z: 0 }, sommaGiro: 0, sommaSu: s.volo.letture.passo || 0.5, coll: null, prua: null });
         eraRipartenza = giu;
+        const cavo = s.operazioni.corda;
+        if (!giu) stato.ultimo = `${s.volo.letture.suolo.toFixed(0)} m/s, cavo ${cavo.lunghezza.toFixed(0)} m storto ${cavo.inclinazione.toFixed(0)}°, carico a ${(i.lettura.oggetto(i.partita.passoAttuale.cosa ?? '')?.altezza ?? 0).toFixed(0)} m, giri ${s.volo.giri.toFixed(2)}`;
         const nome = `${i.partita.indice} ${i.obiettivo.frase}`;
         if (nome !== stato.era) stato.scritte.push(`${stato.tempo.toFixed(0)}: [${(stato.era = nome)}]`);
         // appena cambia la schermata ciò che era già premuto non conta: si comincia a mani libere

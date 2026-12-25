@@ -48,10 +48,18 @@ export class Trasporto implements Agganciabile {
     this.volo.tira(f, p);
   }
 
+  /** Lo appende subito, dritto e fermo sotto l'altro, con il muso dalla stessa parte. */
+  appendi(c: Corda): void {
+    const p = c.alto.clone().sub(new Vector3(0, c.lunghezza, 0)).sub(this.apice);
+    this.volo.sospeso(p, c.volo.letture.prua);
+    c.appendi(this);
+  }
+
   sospendi(c: Corda | null): void {
     this.corda = c;
     this.quieto = 0;
     if (c) this.volo.trasporta(true);
+    this.volo.appeso(c !== null);
   }
 
   /** Dopo il passo del mondo. Posato e fermo torna parcheggiato. */

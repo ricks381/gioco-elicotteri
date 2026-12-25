@@ -11,7 +11,7 @@ import { Trasporto } from '../physics/trasporto';
 import { Attrezzo } from './attrezzo';
 import { Cinghie, type DatiImbraco } from './cinghie';
 import type { Cortile, Pezzo } from './cortile';
-import type { IdCarico } from './dati';
+import { DETTI, type IdCarico } from './dati';
 import { vistoDa, type Imbraco } from './imbraco';
 import type { Posto } from './posti';
 import { Soccorso, type EventoSoccorso } from './soccorso';
@@ -23,6 +23,16 @@ export type EventoCarico = { tipo: 'aggancio'; chi: Agganciabile } | { tipo: 'sg
 export interface StatoOggetto {
   posto: Posto;
   salute: number;
+}
+
+/** Come sta adesso qualcosa che si può sollevare, per chi segue una missione. */
+export interface StatoCarico {
+  posizione: THREE.Vector3;
+  /** Metri dal suolo, se è appeso. */
+  altezza: number;
+  fermo: boolean;
+  salute: number;
+  detto: string;
 }
 
 interface Oggetto {
@@ -120,6 +130,22 @@ export class Operazioni {
     return (k && this.oggetti.find((o) => o.carico === k)) || null;
   }
 
+  /** Il nome di ciò che pende dal gancio: un oggetto della mappa, o l'altro elicottero. */
+  get nomeAppeso(): string | null {
+    const k = this.corda.carico;
+    if (!k) return null;
+    return this.appeso?.pezzo.id ?? [...this.trasporti].find(([, t]) => t === k)?.[0] ?? null;
+  }
+
+  stato(id: string): StatoCarico | null {
+    const o = this.oggetti.find((k) => k.pezzo.id === id);
+    if (o) return { posizione: o.carico.adesso.posizione, altezza: o.carico.corda ? o.carico.altezza : 0, fermo: o.carico.fermo, salute: o.carico.salute, detto: DETTI[o.pezzo.cosa] };
+    const t = this.trasporti.get(id as IdElicottero);
+    if (!t) return null;
+    const { volo } = t;
+    return { posizione: volo.adesso.posizione, altezza: t.corda ? t.altezza : 0, fermo: !volo.trasportato, salute: volo.distrutto ? 0 : volo.motore.salute, detto: `il ${volo.dati.nome}` };
+  }
+
   /** Ritira tutto e prepara la corda di questo elicottero. Il carico appeso resta dove cade. */
   attiva(id: IdElicottero): void {
     for (const a of this.attrezzi.values()) {
@@ -204,8 +230,16 @@ export class Operazioni {
 
   /** Appende subito proprio quell'oggetto. */
   appendi(id: string, metri: number): void {
-    const o = this.oggetti.find((x) => x.pezzo.id === id)!;
     this.corda.cala(Math.max(metri, CONFIG.corda.minima));
+    const elicottero = this.trasporti.get(id as IdElicottero);
+    if (elicottero) {
+      elicottero.appendi(this.corda);
+      this.attrezzo.stendi();
+      this.cinghie.imbraco.sveglia();
+      this.cinghie.imbraco.tendi();
+      return;
+    }
+    const o = this.oggetti.find((x) => x.pezzo.id === id)!;
     o.carico.appendi(this.corda);
     this.attrezzo.stendi();
     o.pezzo.imbraco.sveglia();

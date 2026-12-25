@@ -27,6 +27,8 @@ export const APPESI = 0x0008_ffff;
 /** Le persone poggiano su terreno, tetti e piazzole, ma l'elicottero non le urta mai. */
 export const PERSONE = 0x0010_0003;
 export const SCAFI = 0xffff_ffef;
+/** Un elicottero appeso all'altro: come gli altri carichi appesi, non conta come suolo per chi lo porta. */
+export const SCAFI_APPESI = 0x0008_ffef;
 const SOLO_OGGETTI = 0xffff_0006;
 const SOLO_FISSI = 0xffff_0002;
 

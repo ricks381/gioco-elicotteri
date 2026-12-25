@@ -6,7 +6,7 @@ import { Vento, densitaRelativa } from './atmosfera';
 import { inversaMassa } from './carico';
 import { creaRuote, type Ruota } from './carrello';
 import { Controllo, Disco, comandiFermi, type Carattere, type Comandi, type Strumenti } from './controllo';
-import { SCAFI, type MondoFisico } from './mondo';
+import { SCAFI, SCAFI_APPESI, type MondoFisico } from './mondo';
 import { GRAVITA, gradino, insegui, limita, rumore1 } from './numeri';
 import { ARIA, anelloDiVortice, passoPerSpinta, potenza, spinta, type Flusso } from './rotore';
 import { Turbina } from './turbina';
@@ -327,11 +327,17 @@ export class Volo {
   /** Lascia l'elicottero dov'è, con il motore che si spegne, oppure riprende i comandi. */
   parcheggia(si: boolean): void {
     this.trasportato = false;
+    this.appeso(false);
     if (!si) this.vuoto = false;
     this.parcheggiato = si;
     this.corpo.setBodyType(si ? RAPIER.RigidBodyType.Fixed : RAPIER.RigidBodyType.Dynamic, true);
     if (si) this.motore.spegni();
     Object.assign(this.comandi, comandiFermi());
+  }
+
+  /** Pende da una corda: chi lo porta non deve prenderlo per il suolo. */
+  appeso(si: boolean): void {
+    for (const s of this.scafo) s.setCollisionGroups(si ? SCAFI_APPESI : SCAFI);
   }
 
   /** Diventa un carico, oppure torna parcheggiato dov'è. */
@@ -341,6 +347,16 @@ export class Volo {
     this.motore.spegni();
     this.trasportato = si;
     this.pesa();
+  }
+
+  /** Messo a mezz'aria, dritto e fermo: serve ad appenderlo subito al gancio dell'altro. */
+  sospeso(p: Vector3, prua: number): void {
+    this.riparti({ x: p.x, z: p.z });
+    this.corpo.setTranslation(p, true);
+    this.corpo.setRotation(new Quaternion().setFromEuler(new Euler(0, -prua, 0, 'YXZ')), true);
+    this.adesso = this.posa();
+    this.prima = this.posa();
+    this.leggi();
   }
 
   /** Metri tra un punto e la fusoliera. */

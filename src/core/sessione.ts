@@ -119,6 +119,17 @@ export class Sessione {
     v.parcheggia(true);
   }
 
+  /** Mette l'elicottero che non si pilota in un punto della mappa, parcheggiato: con pale e coda ripiegate, o aperte. */
+  parcheggiaAltro(id: IdElicottero, dove: Partenza | null, ripiegato: boolean): void {
+    const v = this.voli.get(id)!;
+    this.elicotteri.get(id)!.impianti.pieghe.subito(ripiegato ? 1 : 0);
+    if (!dove) return this.posto(id);
+    this.operazioni.libera(dove.x, dove.z, 12);
+    v.riparti(dove);
+    v.parcheggia(true);
+    v.vuoto = true;
+  }
+
   private tempo: Parameters<Sessione['soffia']>[0] = { vento: 0, raffiche: 0 };
 
   get modalita(): Modalita {
@@ -295,7 +306,7 @@ export class Sessione {
     for (const altro of this.voli.values()) {
       if (altro === v) continue;
       // l'altro elicottero si fa sentire solo se, appeso o lasciato cadere, prende un colpo
-      for (const e of altro.eventi.splice(0)) if (e.tipo === 'incidente') this.avvisa({ testo: `${altro.dati.nome} distrutto. Con Riparti dalla base torna intero`, tono: 'grave', dura: 6 });
+      for (const e of altro.eventi.splice(0)) if (e.tipo === 'incidente' && !this.incarico) this.avvisa({ testo: `${altro.dati.nome} distrutto. Con Riparti dalla base torna intero`, tono: 'grave', dura: 6 });
     }
     if (v.lasciaCarico) {
       const { nome } = this.operazioni.corda.carico!;

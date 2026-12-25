@@ -12,7 +12,7 @@ const momento = (ora: number) => (ora < 6 || ora > 20.5 ? 'notte' : ora < 12 ? '
 /** "Seahawk, pomeriggio nuvoloso, vento 32 km/h". */
 function condizioni(m: Missione): string {
   const vento = (m.vento?.forza ?? 0) * 3.6;
-  return `${m.scelta ? `${ELICOTTERI.seahawk.nome} o ${ELICOTTERI.ch47.nome}` : ELICOTTERI[m.elicottero].nome}, ${momento(m.ora)}, ${NOMI_METEO[m.meteo].toLowerCase()}${vento > 10 ? `, vento\u00a0a\u00a0${numero(vento)}\u00a0km/h` : ''}`;
+  return `${m.scelta ? `${ELICOTTERI.seahawk.nome} o ${ELICOTTERI.ch47.nome}` : ELICOTTERI[m.elicottero].nome}, ${momento(m.ora)}, ${NOMI_METEO[m.meteo].toLowerCase()}${vento > 10 ? `${m.meteo === 'vento' ? '' : ', vento'}\u00a0a\u00a0${numero(vento)}\u00a0km/h` : ''}`;
 }
 
 /** Quanto si è già fatto, da scrivere accanto alla voce del menu. */

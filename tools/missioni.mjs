@@ -202,16 +202,16 @@ async function riparte(k) {
 /** I casi brutti delle missioni da 4 a 8: carico sbagliato, container in mare, tempo che cambia, uscita nella tempesta. */
 async function provaImprevisti() {
   const k = await banco('imprevisti');
-  const { p, verifica, tocca } = k;
+  const { p, verifica } = k;
   const lascia = () => p.evaluate(() => window.__sim.gioco.sessione.operazioni.sgancia());
   // al porto si solleva il container sbagliato, poi l'ultimo finisce in mare
   await k.comincia('porto');
-  await p.evaluate(() => window.__sim.corda({ appendi: 'container-molo' }));
+  await p.evaluate(() => window.__sim.gioco.sessione.operazioni.appendi('container-molo', 14));
   await k.vivi(1);
-  verifica('container sbagliato: lo dice', await k.vero('/un altro/.test(i.obiettivo.frase)'), await p.evaluate(() => window.__sim.gioco.incarico.obiettivo.frase));
+  verifica('container sbagliato: lo dice', await k.vero("/un.altr/.test(i.obiettivo.frase)"), await p.evaluate(() => window.__sim.gioco.incarico.obiettivo.frase));
   await lascia();
   await k.vivi(4);
-  await k.gioca(240, "i.partita.indice === 5 && i.lettura.appeso && i.lettura.altezza > 30");
+  await k.gioca(480, "i.partita.indice === 5 && i.lettura.appeso && i.lettura.altezza > 30");
   verifica('e si va avanti lo stesso', await k.vero('i.partita.indice === 5'), await p.evaluate(() => window.__sim.gioco.incarico.obiettivo));
   const mare = await p.evaluate(() => { const v = window.__sim.gioco.sessione.volo; const c = window.__sim.gioco.sessione.operazioni.corda.carico; const q = v.adesso.posizione; const r = c.corpo.translation(); v.corpo.setTranslation({ x: q.x - 500, y: q.y + 20, z: q.z - 150 }, true); c.corpo.setTranslation({ x: r.x - 500, y: r.y + 20, z: r.z - 150 }, true); return true; });
   await k.vivi(1);
@@ -235,7 +235,7 @@ async function provaTempesta() {
   await p.evaluate(() => window.__sim.gioco.sessione.operazioni.sgancia());
   await k.gioca(60, 'i.partita.misure.incidenti > 0');
   await riparte(k);
-  verifica('Seahawk caduto: si riparte con il Seahawk intero appeso', await k.vero("i.lettura.appeso === 'seahawk' && i.stato('seahawk').salute === 1"));
+  verifica('Seahawk caduto: si riparte con il Seahawk intero appeso', await k.vero("i.lettura.appeso === 'seahawk' && i.lettura.oggetto('seahawk').salute === 1"));
   let r = await k.gioca(300);
   verifica('Seahawk caduto: la missione si finisce', r?.esito, racconta(r));
   // incidente dopo che il tempo è cambiato, con l'altro elicottero

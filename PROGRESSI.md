@@ -27,9 +27,9 @@ Chi riprende: guardare la tabella, continuare dalla prima riga non chiusa, e leg
 
 | Blocco | Cosa | Stato |
 |---|---|---|
-| 1.1 | Scheda video che si interrompe | da fare |
+| 1.1 | Scheda video che si interrompe | **chiuso**: il motore grafico rinasce sulla stessa tela, volo e missione restano in memoria. Prova: `node tools/guasto.mjs` |
 | 1.2 | Voli lunghi, memoria | da fare |
-| 1.3 | Calore, qualità a piccoli passi | da fare |
+| 1.3 | Calore, qualità a piccoli passi | **chiuso**: risoluzione, poi erba e granelli che svaniscono piano, poi 30 costanti; l'attesa prima di riprovare raddoppia. Prove con un iPad finto in `test/comandi.test.ts` |
 | 1.4 | Pilota maldestro e stelle | da fare |
 | 2.1 | Singoli rallentamenti | da fare |
 | 2.2 | Scene pesanti più leggere | da fare |
@@ -43,7 +43,8 @@ Chi riprende: guardare la tabella, continuare dalla prima riga non chiusa, e leg
 
 ### Decisioni prese stanotte
 
-(nessuna, per ora)
+- **Dopo un'interruzione della scheda video il volo riprende subito**, senza pausa: lo schermo resta coperto per qualche secondo con una spiegazione. Riparte un gradino più leggero. Se succede più di quattro volte in quattro minuti si smette di provare e compare il messaggio di prima, con "Riprova".
+- **30 fotogrammi costanti** (`PROMPT.md` §17) solo come ultima risorsa, con risoluzione ed erba già al minimo da 6 secondi; ogni tanto si riprova a 60.
 
 ## Per chi comincia la Fase 8
 

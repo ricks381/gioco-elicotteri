@@ -38,6 +38,20 @@ export function erroreGrave(titolo: string, e: unknown): void {
   document.body.append(pannello);
 }
 
+/** Copre lo schermo, che senza scheda video è nero, mentre il gioco si riprende da solo. Restituisce come toglierla. */
+export function copri(titolo: string, spiega: string): () => void {
+  const velo = document.createElement('section');
+  velo.className = 'ripresa';
+  velo.setAttribute('role', 'status');
+  const h = document.createElement('h1');
+  h.textContent = titolo;
+  const p = document.createElement('p');
+  p.textContent = spiega;
+  velo.append(h, p);
+  document.body.append(velo);
+  return () => velo.remove();
+}
+
 export function ascoltaErrori(): void {
   addEventListener('error', (ev) => registraErrore(ev.error ?? ev.message));
   addEventListener('unhandledrejection', (ev) => registraErrore(ev.reason));

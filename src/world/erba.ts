@@ -13,6 +13,8 @@ import type { Suolo } from './suolo';
 /** Tessere dei ciuffi in `piante-rami.ktx2` (vedi `tools/piante/piante.py`). */
 const [CIUFFO, CIUFFO2, SPIGHE] = [10, 11, 15];
 /** Lato di una zolla in metri e di un quadratino della griglia dei pavimenti. */
+/** Quando l'erba si dirada, quanti ciuffi alla volta si stanno accorciando (0,1 = uno su dieci). */
+const SFUMA = 0.1;
 const ZOLLA = 6;
 const MAGLIA = 4;
 
@@ -142,7 +144,7 @@ export class Erba {
       const p = attribute<'vec3'>('position', 'vec3').toVar();
       const d = posto.xz.distance(this.occhio.xz);
       const r = CONFIG.erba.raggio;
-      const alto = posto.w.mul(smoothstep(r, r * 0.7, d)).mul(modo.w.lessThanEqual(this.quanta).toFloat()).toVar();
+      const alto = posto.w.mul(smoothstep(r, r * 0.7, d)).mul(smoothstep(this.quanta, this.quanta.sub(SFUMA), modo.w)).toVar();
       const [s, c] = [modo.x.sin(), modo.x.cos()];
       // dritto dall'alto i foglietti si vedono di taglio e sembrano asterischi: svaniscono, e resta il prato disegnato
       const sguardo = cameraPosition.sub(posto.xyz).toVar();
@@ -236,7 +238,8 @@ export class Erba {
     this.tempo.value = tempo % 4096;
     this.versoSole.value.copy(versoSole);
     this.luceSole.value = sole.intensity;
-    this.quanta.value = quanta;
+    // chi è di troppo si accorcia fino a sparire, invece di spegnersi di colpo
+    this.quanta.value = quanta * (1 + SFUMA);
     const [cx, cz] = [Math.round(camera.x / ZOLLA), Math.round(camera.z / ZOLLA)];
     const mezzo = Math.floor(this.lato / 2);
     const cambiate: number[] = [];

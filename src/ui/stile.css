@@ -245,6 +245,9 @@ body:has(> :is(.elenco, .libero)) .interfaccia { visibility: hidden; }
 .nuova-versione { position: fixed; top: max(24px, env(safe-area-inset-top)); right: var(--margine); }
 
 .guasto { position: fixed; inset: 0; z-index: 10; overflow: auto; padding: 48px max(48px, env(safe-area-inset-left)); background: var(--notte); }
+/* la grafica riparte da sola: non prende i tocchi, così i pollici restano sulle leve */
+.ripresa { position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; gap: 10px; padding: 24px; background: var(--notte); text-align: center; pointer-events: none; }
+.ripresa p { margin: 0; font-size: 18px; color: var(--tenue); }
 .guasto p { margin: 10px 0 18px; }
 .guasto .tasto { margin-top: 24px; }
 

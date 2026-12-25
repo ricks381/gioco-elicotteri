@@ -21,7 +21,7 @@ export class Cielo {
   readonly nubi = new Nubi();
   private readonly gruppo = new THREE.Group();
   private readonly volta: THREE.Mesh;
-  private readonly pmrem: THREE.PMREMGenerator;
+  private pmrem: THREE.PMREMGenerator;
   private riflessi: THREE.CubeRenderTarget | null = null;
   /** Ora e tempo per cui sono stati fatti i riflessi. */
   private fatti = '';
@@ -274,6 +274,13 @@ nubi.guarda(d as unknown as Terna, cameraPosition as unknown as Terna, dot(d, lu
   /** Quota da cui si misura la nebbia bassa: il terreno attorno alla telecamera. */
   suolo(quota: number): void {
     this.u.suolo.value = quota;
+  }
+
+  /** Dopo un'interruzione della scheda video: i riflessi stavano solo lì, vanno rifatti. */
+  rinasci(renderer: THREE.WebGPURenderer): void {
+    this.pmrem = new THREE.PMREMGenerator(renderer);
+    this.fatti = '';
+    this.rifletti();
   }
 
   private rifletti(): void {

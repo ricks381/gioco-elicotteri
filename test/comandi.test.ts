@@ -152,4 +152,57 @@ describe('risoluzione automatica', () => {
     for (let i = 0; i < 20; i++) r.aggiungi(900);
     expect(r.valore).toBe(1.5);
   });
+
+  /** Un iPad finto: la scheda video impiega tanto quanto pesa il disegno, e si vede un fotogramma ogni 16,7 ms o ogni 33. */
+  const ipad = (r: RisoluzioneAutomatica, secondi: number, lentezza: number) => {
+    const passi: number[] = [];
+    for (let t = 0; t < secondi * 1000; ) {
+      const gpu = lentezza * (4 + 4.2 * r.valore ** 2) * (0.7 + 0.3 * r.abbondanza);
+      const ms = r.mezzi || gpu > 16 ? 33.3 : 16.7;
+      const nuova = r.aggiungi(ms, gpu);
+      if (nuova !== null) passi.push(nuova);
+      t += ms;
+    }
+    return passi;
+  };
+  it('il calore la fa scendere un gradino alla volta, e quando si raffredda torna com\'era', () => {
+    const r = new RisoluzioneAutomatica();
+    ipad(r, 60, 1);
+    const prima = r.valore;
+    expect(prima).toBeGreaterThanOrEqual(1.5);
+    const giu = ipad(r, 120, 1.6);
+    expect(r.valore).toBeLessThan(prima);
+    [prima, ...giu].reduce((a, b) => (expect(Math.abs(a - b)).toBeLessThanOrEqual(0.125), b));
+    expect(r.mezzi).toBe(false);
+    const su = ipad(r, 900, 1);
+    [...su].reduce((a, b) => (expect(Math.abs(a - b)).toBeLessThanOrEqual(0.125), b));
+    expect(r.valore).toBeGreaterThanOrEqual(1.5);
+    expect(r.abbondanza).toBeCloseTo(1, 2);
+  });
+  it('al limite non va su e giù in continuazione', () => {
+    const r = new RisoluzioneAutomatica();
+    // regge 1,25 ma non di più
+    const passi = ipad(r, 1800, 1.45);
+    expect(passi.length).toBeLessThan(24);
+  });
+  it('se non regge nemmeno al minimo dirada piano l\'erba, poi passa a 30 costanti e ogni tanto riprova', () => {
+    const r = new RisoluzioneAutomatica();
+    let prima = r.abbondanza;
+    let mezzi = 0;
+    for (let i = 0; i < 6000; i++) {
+      r.aggiungi(33.3, 25);
+      expect(Math.abs(r.abbondanza - prima)).toBeLessThan(0.01);
+      prima = r.abbondanza;
+      if (r.mezzi) mezzi++;
+    }
+    expect(r.valore).toBe(1);
+    expect(r.abbondanza).toBeCloseTo(0.5, 1);
+    expect(mezzi).toBeGreaterThan(3000);
+  });
+  it('dopo un\'interruzione della scheda video riparte più leggera', () => {
+    const r = new RisoluzioneAutomatica(2);
+    expect(r.ricomincia()).toBeCloseTo(1.375);
+    expect(passa(r, 30, 16.7, 6)).toBeCloseTo(1.375);
+    expect(passa(r, 120, 16.7, 6)).toBeGreaterThan(1.5);
+  });
 });

@@ -723,7 +723,7 @@ export const CONFIG = {
 
   /** Ciuffi d'erba, solo vicino alla telecamera. */
   erba: {
-    /** Fino a quanti metri crescono, e ogni quanti metri ce n'è uno. Con la risoluzione al minimo se ne disegna la metà. */
+    /** Fino a quanti metri crescono, e ogni quanti metri ce n'è uno. Se l'iPad fatica se ne disegnano meno (`qualita`). */
     raggio: 46,
     distanza: 0.58,
     chiarezza: 0.6,
@@ -794,6 +794,35 @@ export const CONFIG = {
     campoVisivo: 38,
     /** Luminosità generale dell'immagine. */
     esposizione: 0.15,
+  },
+
+  /** Che cosa cede, e quando, se l'iPad scalda e rallenta: prima la risoluzione (vedi `disegno`), poi erba e granelli, infine 30 fotogrammi costanti. L'ombra dell'elicottero mai. */
+  qualita: {
+    /** Parte dei fotogrammi in ritardo, in un secondo e mezzo: oltre `molti` si scende subito, oltre `pochi` se succede due volte di fila. */
+    molti: 0.25,
+    pochi: 0.07,
+    /** Millisecondi della scheda video: sopra `pieno` non ha più margine, sotto `libero` può fare di più (un fotogramma ne ha 16,7). */
+    pieno: 13,
+    libero: 10,
+    /** Quanta erba e quanti granelli restano al minimo, a passi di quanto, e in quanti secondi svaniscono. */
+    abbondanzaMinima: 0.5,
+    passoAbbondanza: 0.125,
+    sfuma: 2.5,
+    /** Secondi con tutto al minimo prima di passare a 30 fotogrammi costanti. */
+    primaDeiMezzi: 6,
+    /** Secondi prima di riprovare una qualità che non reggeva; raddoppiano ogni volta che ci ricasca, fino al massimo. */
+    attesa: 60,
+    attesaMassima: 480,
+  },
+
+  /** La scheda video si interrompe (memoria piena, app in secondo piano a lungo): il gioco riparte da solo. */
+  guasto: {
+    /** Secondi da aspettare prima di riprovare, moltiplicati per il numero del tentativo, e quanti tentativi. */
+    attesa: 0.6,
+    tentativi: 5,
+    /** Più di `massimo` interruzioni entro tanti secondi: c'è qualcosa di serio, meglio dirlo. */
+    massimo: 4,
+    entro: 240,
   },
 
   cielo: {

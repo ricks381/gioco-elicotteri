@@ -99,6 +99,11 @@ export class Riquadro {
     return camera;
   }
 
+  /** Dopo un'interruzione della scheda video l'immagine è vuota: va rifatta subito. */
+  rinasci(): void {
+    this.pronta = false;
+  }
+
   /** Prima del disegno grande, un fotogramma sì e uno no. */
   disegna(): void {
     if (!this.quadro.visible) return;

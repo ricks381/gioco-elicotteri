@@ -1,5 +1,17 @@
 // Pilota automatico di prova. Gira nella pagina e gioca come una persona: legge l'obiettivo e gli strumenti,
 // e muove le leve a schermo (dita finte) oppure un controller finto. Non tocca mai la fisica né lo stato della missione.
+// Di suo è un pilota esperto. Con `__pilota.umano(carattere)` diventa una persona: legge, esita, trema, arriva lungo, si perde, urta.
+
+/**
+ * Tre persone. Secondi di riflesso, tremito della mano (parte della corsa), parte della velocità massima che osa usare,
+ * metri di frenata sbagliata, secondi per leggere un obiettivo e per decidersi a toccare un pulsante, quanto si accontenta
+ * (parte del raggio del cerchio). Per il maldestro anche quante volte si perde, urta e tocca il gancio per sbaglio.
+ */
+export const PERSONE = {
+  pratico: { riflesso: 0.2, tremito: 0.06, velocita: 0.9, lungo: 0, legge: 0.8, esita: 0.4, siAccontenta: 0.45 },
+  normale: { riflesso: 0.3, tremito: 0.12, velocita: 0.72, lungo: 12, legge: 3, esita: 1.2, siAccontenta: 0.6 },
+  maldestro: { riflesso: 0.45, tremito: 0.22, velocita: 0.55, lungo: 55, legge: 4.5, esita: 2, siAccontenta: 0.8, siPerde: 0.7, urta: 2, lascia: 0.5 },
+};
 
 /** Da mettere nella pagina prima che parta: controller finto e dita finte. */
 export function preparaMani() {
@@ -74,7 +86,73 @@ export function montaPilota() {
     return true;
   };
 
-  const stato = { mezzo: 'dita', somma: { x: 0, z: 0 }, storta: { x: 0, z: 0 }, sommaGiro: 0, sommaSu: 0, attesa: 0, prua: null, scritte: [], guasto: null, tempo: 0, era: '', coll: null };
+  const stato = { mezzo: 'dita', somma: { x: 0, z: 0 }, storta: { x: 0, z: 0 }, sommaGiro: 0, sommaSu: 0, attesa: 0, prua: null, scritte: [], guasto: null, tempo: 0, era: '', coll: null, umano: null };
+
+  // --- una persona al posto dell'esperto
+  const fra = (a, b) => a + (b - a) * stato.umano.caso();
+  /** Un difetto scelto a sorte per tutta la missione: quando urta e quando gli scappa il dito sul gancio. */
+  function nuovaPartita() {
+    const h = stato.umano;
+    if (!h) return;
+    h.semina(g.incarico?.missione?.id ?? '');
+    Object.assign(h, { coda: [], frase: '', lettura: 0, dito: 0, vuole: '', sviato: null, colpo: 0, urti: h.urta ?? 0, attesaUrto: fra(15, 60), lasciare: h.caso() < (h.lascia ?? 0) ? fra(8, 30) : Infinity, fase: [fra(0, 6), fra(0, 6), fra(0, 6), fra(0, 6)] });
+  }
+  /** Sbaglia come una persona: cambia ciò che l'esperto vorrebbe fare. */
+  function inciampa(dt, s, i, v) {
+    const h = stato.umano;
+    const l = s.volo.letture;
+    const p = i.partita.passoAttuale;
+    const c = s.operazioni.corda;
+    const fermo = { ...v, avanti: 0, destra: 0, su: 0 };
+    const aTerra = l.appoggio > 0.05;
+    h.dito -= dt;
+    if (i.obiettivo.frase !== h.frase) {
+      h.frase = i.obiettivo.frase;
+      h.lettura = h.legge * fra(0.7, 1.3);
+      if (p.fa === 'raggiungi' && h.caso() < (h.siPerde ?? 0)) {
+        h.sviato = { verso: (h.caso() < 0.5 ? -1 : 1) * fra(0.9, 2.2), resta: fra(8, 18) };
+        stato.scritte.push(`${stato.tempo.toFixed(0)}: si perde`);
+      }
+    }
+    // da quasi fermo legge a mani ferme; in corsa legge volando
+    if ((h.lettura -= dt) > 0 && l.suolo < 6 && !aTerra) return fermo;
+    if (h.sviato && l.altezza > 14 && !aTerra) {
+      if ((h.sviato.resta -= dt) <= 0) h.sviato = null;
+      else {
+        h.sviato.prua ??= l.prua + h.sviato.verso;
+        return { ...v, prua: h.sviato.prua, avanti: 22, destra: 0 };
+      }
+    }
+    // il carico lasciato per sbaglio, per aria
+    if (c.carico && !c.carico.persona && (p.fa === 'raggiungi' || p.fa === 'consegna') && (h.lasciare -= dt) <= 0 && !tenuto) {
+      h.lasciare = Infinity;
+      stato.scritte.push(`${stato.tempo.toFixed(0)}: gli scappa il dito sul gancio, a ${l.altezza.toFixed(0)} m`);
+      fai.gancio();
+    }
+    // una botta: scende a tutta forza e se ne accorge tardi
+    if (h.urti > 0 && !aTerra && l.altezza < 60 && (h.attesaUrto -= dt) <= 0) {
+      h.urti--;
+      h.attesaUrto = fra(40, 90);
+      h.colpo = fra(2.5, 7);
+      stato.scritte.push(`${stato.tempo.toFixed(0)}: spinge giù per sbaglio, a ${l.altezza.toFixed(0)} m`);
+    }
+    if ((h.colpo -= dt) > 0) return { ...v, su: -20, avanti: Math.max(v.avanti, 7) };
+    return v;
+  }
+  /** La mano arriva tardi e trema. */
+  function maniVere(dt, k) {
+    const h = stato.umano;
+    h.coda.push(k);
+    const x = { ...(h.coda.length > h.riflesso / dt ? h.coda.shift() : h.coda[0]) };
+    const t = stato.tempo;
+    // più spinge meno è preciso; vicino al centro la leva perdona
+    const trema = (n, v, quanto) => lim(v + (Math.sin(t * 2.1 + h.fase[n]) + Math.sin(t * 5.3 + h.fase[n] * 1.7) * 0.6) * h.tremito * (0.06 + quanto), -1, 1);
+    const piano = Math.hypot(x.avanti, x.destra);
+    if (piano) [x.avanti, x.destra] = [trema(0, x.avanti, piano), trema(1, x.destra, piano)];
+    if (x.su) x.su = trema(2, x.su, Math.abs(x.su));
+    if (x.gira) x.gira = trema(3, x.gira, Math.abs(x.gira));
+    return x;
+  }
 
   /** Dai comandi voluti (già in unità del gioco: -1..1) alle mani. */
   function muovi(k, volo) {
@@ -133,7 +211,9 @@ export function montaPilota() {
     const [sp, cp] = [Math.sin(l.prua), Math.cos(l.prua)];
     const vf = l.velocita.x * sp - l.velocita.z * cp;
     const vr = l.velocita.x * cp + l.velocita.z * sp;
-    const errore = voglio.prua === null ? 0 : giro(voglio.prua - l.prua);
+    // chi ha riflessi lenti impara ad anticipare: guarda dove sarà il muso, non dov'è
+    const errore = voglio.prua === null ? 0 : giro(voglio.prua - l.prua + l.omega.y * (stato.umano ? stato.umano.riflesso + 0.35 : 0));
+    const quasi = stato.umano ? 0.2 : 0.05;
     const k = { su: 0, gira: 0, avanti: 0, destra: 0, coll: v.comandi.collettivo };
     if (v.controllo.modalita === 'assistita' || v.comandi.hovering) {
       const tetto = v.comandi.hovering ? 4.5 : Infinity;
@@ -145,7 +225,7 @@ export function montaPilota() {
       const [ma, mi, ml] = v.comandi.hovering && stato.mezzo !== 'dita' ? [4.5, 4.5, 4.5] : [c.avanti, c.indietro, c.lato];
       k.avanti = Math.abs(af) < 0.1 ? 0 : af > 0 ? af / ma : af / mi;
       k.destra = vf > 15 ? lim(errore * 1.6, -0.8, 0.8) : Math.abs(ar) < 0.1 ? 0 : ar / ml;
-      k.gira = vf > 15 || Math.abs(errore) < 0.05 ? 0 : lim(errore * 1.5, -1, 1);
+      k.gira = vf > 15 || Math.abs(errore) < quasi ? 0 : lim(errore * 1.5, -1, 1);
       stato.sommaGiro = 0;
       stato.coll = null;
       return k;
@@ -195,10 +275,17 @@ export function montaPilota() {
     // si guarda anche dove si sta andando: davanti alla montagna si sale prima di arrivarci
     let sale = 0;
     const mondo = s.visitatore.mondo;
-    for (let t = 1; t <= 14; t += t < 6 ? 1 : 2) sale = Math.max(sale, mondo.solido(q.x + l.velocita.x * t, l.quota + 90, q.z + l.velocita.z * t).quota - (l.quota - l.altezza) - t * 1.5);
+    // così vicino c'è solo il proprio elicottero, che non è un ostacolo
+    for (let t = 1; t <= 14; t += t < 6 ? 1 : 2) if (l.suolo * t > 16) sale = Math.max(sale, mondo.solido(q.x + l.velocita.x * t, l.quota + 90, q.z + l.velocita.z * t).quota - (l.quota - l.altezza) - t * 1.5);
     const vaiAQuota = (h) => (v.su = lim((h + (l.suolo > 8 ? sale : 0) - l.altezza) * 0.45, -4, 7));
     const tocca = (cosa, ...a) => {
       if (stato.attesa > 0 || tenuto) return;
+      const h = stato.umano;
+      if (h) {
+        if (h.vuole !== cosa) return void ([h.vuole, h.dito] = [cosa, h.esita * fra(0.5, 1.5)]);
+        if (h.dito > 0) return;
+        h.vuole = '';
+      }
       fai[cosa](...a);
       stato.attesa = 0.9;
       stato.scritte.push(`${stato.tempo.toFixed(0)}: ${cosa}`);
@@ -210,7 +297,7 @@ export function montaPilota() {
       const [dx, dz] = [dove.x - rif.x, dove.z - rif.z];
       const d = Math.hypot(dx, dz);
       if (d > 45) {
-        const peso = c.carico ? 32 : 58;
+        const peso = (c.carico ? 32 : 58) * (stato.umano?.velocita ?? 1);
         const verso = Math.atan2(dx, -dz);
         const storto = Math.abs(giro(verso - l.prua));
         stato.prua = v.prua = verso;
@@ -218,7 +305,7 @@ export function montaPilota() {
         const salita = lim(6 / Math.max(1, (sale / 9)), 0.35, 1);
         // e se sotto manca già lo spazio ci si ferma quasi, e si sale sul posto
         const ripida = sale > 25 && l.altezza < 55 ? Math.min(salita, Math.max(0.06, (l.altezza - 30) / 70)) : salita;
-        v.avanti = ripida * Math.min(peso, Math.sqrt(2 * (c.carico ? 0.9 : 1.7) * Math.max(0, d - 25)) + 4) * (storto > 1 ? 0.12 : storto > 0.35 ? 0.5 : 1);
+        v.avanti = ripida * Math.min(peso, Math.sqrt(2 * (c.carico ? 0.9 : 1.7) * Math.max(0, d - 25 + (stato.umano?.lungo ?? 0))) + 4) * (storto > 1 ? 0.12 : storto > 0.35 ? 0.5 : 1);
       } else {
         const [sp, cp] = [Math.sin(l.prua), Math.cos(l.prua)];
         const m = Math.min(piano ? 3 : 9, d * (c.carico || !c.riposto ? 0.28 : 0.4)) / (d || 1);
@@ -271,7 +358,7 @@ export function montaPilota() {
       const d = vai(o.dove);
       if (d < 40 && l.suolo < 9 && !l.appoggio) usaMano(true);
       if (d > 45) inViaggio(d, d > 250 ? crociera : Math.max(22, Math.min(l.altezza, crociera)));
-      else if (d > Math.min(4, o.raggio * 0.4) && l.altezza > 2) vaiAQuota(Math.max(8, Math.min(l.altezza, 8 + d * 0.5)));
+      else if (d > (stato.umano ? o.raggio * stato.umano.siAccontenta : Math.min(4, o.raggio * 0.4)) && l.altezza > 2) vaiAQuota(Math.max(8, Math.min(l.altezza, 8 + d * 0.5)));
       else {
         if (l.altezza < 4) v.avanti = v.destra = 0;
         v.su = -Math.min(2.6, 0.45 + l.altezza * 0.2);
@@ -286,7 +373,8 @@ export function montaPilota() {
       const d = Math.hypot(o.dove.x - q.x, o.dove.z - q.z);
       if (d > 45) {
         vai(o.dove);
-        inViaggio(d, d > 250 ? crociera : 22);
+        // chi non è esperto resta alto finché non ci è sopra: se arriva lungo non trova un muro
+        inViaggio(d, d > 250 ? crociera : stato.umano ? 36 : 22);
         return v;
       }
       usaMano(true);
@@ -297,7 +385,7 @@ export function montaPilota() {
       const rif = gancio ?? q;
       const lontano = Math.hypot(o.dove.x - rif.x, o.dove.z - rif.z);
       if (c.riposto) {
-        vaiAQuota(17);
+        vaiAQuota(stato.umano && l.suolo > 4 ? 36 : 17);
         if (lontano < 6 && l.suolo < 2 && l.altezza > 12) tocca('gancio');
       } else if (c.presa) v.avanti = v.destra = 0;
       else if (c.vicino) {
@@ -318,7 +406,7 @@ export function montaPilota() {
       const manca = Math.hypot(o.dove.x - k.x, o.dove.z - k.z);
       if (d < 45) usaMano(true);
       if (d > 45) inViaggio(d, c.lunghezza + 28);
-      else if (manca > o.raggio * 0.45 || c.inclinazione > 9) v.su = lim((5 - k.altezza) * 0.4, -2, 4);
+      else if (manca > o.raggio * (stato.umano?.siAccontenta ?? 0.45) || c.inclinazione > 9) v.su = lim((5 - k.altezza) * 0.4, -2, 4);
       else if (k.altezza > 0.15) v.su = -Math.min(1.6, 0.35 + k.altezza * 0.25);
       else tocca('gancio');
       return v;
@@ -360,7 +448,21 @@ export function montaPilota() {
       window.__pad.collegato = mezzo !== 'dita';
       if (mezzo !== 'dita') window.__pad.tasti[8 + 3] = 0;
     },
+    /** Da adesso gioca una persona con questo carattere (vedi `PERSONE`), sempre la stessa a parità di seme. Senza nulla torna l'esperto. */
+    umano(carattere, seme = 1) {
+      let a = 0;
+      const semina = (id) => (a = [...id].reduce((n, c) => Math.imul(n ^ c.charCodeAt(0), 0x01000193), (seme * 0x9e3779b9) | 0));
+      const caso = () => {
+        a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+      stato.umano = carattere ? { ...carattere, caso, semina } : null;
+      nuovaPartita();
+    },
     azzera() {
+      nuovaPartita();
       Object.assign(stato, { somma: { x: 0, z: 0 }, storta: { x: 0, z: 0 }, sommaGiro: 0, sommaSu: 0.5, attesa: 0, prua: null, scritte: [], tempo: 0, coll: null });
       if (tenuto?.b) evento('pointerup', tenuto.b, 21, 0, 0);
       tenuto = null;
@@ -396,9 +498,11 @@ export function montaPilota() {
         if (nome !== stato.era) stato.scritte.push(`${stato.tempo.toFixed(0)}: [${(stato.era = nome)}]`);
         // appena cambia la schermata ciò che era già premuto non conta: si comincia a mani libere
         if (!g.congelato && stato.tempo > 0.3) {
-          const v = pensa(s, i);
+          const h = stato.umano;
+          const v = h ? inciampa(dt, s, i, pensa(s, i)) : pensa(s, i);
           if (s.volo.controllo.modalita === 'realistica' && !s.volo.comandi.hovering && stato.coll === null) stato.sommaSu = s.volo.comandi.collettivo || 0.45;
-          muovi(pilota(dt, s, v), s.volo);
+          const k = pilota(dt, s, v);
+          muovi(h ? maniVere(dt, k) : k, s.volo);
         }
         g.avanza(1000 * dt, false);
       }

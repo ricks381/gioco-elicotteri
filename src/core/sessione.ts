@@ -309,7 +309,9 @@ export class Sessione {
       for (const e of altro.eventi.splice(0)) if (e.tipo === 'incidente' && !this.incarico) this.avvisa({ testo: `${altro.dati.nome} distrutto. Dalla base riparte intero`, tono: 'grave', dura: 6 });
     }
     if (v.lasciaCarico) {
-      const { nome } = this.operazioni.corda.carico!;
+      const carico = this.operazioni.corda.carico!;
+      const { nome } = carico;
+      carico.striscia?.();
       this.operazioni.sgancia();
       if (!this.operazioni.corda.carico) this.avvisa({ testo: `${nome} a terra: sganciato da solo`, tono: 'normale' });
     }

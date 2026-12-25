@@ -204,6 +204,11 @@ export const CONFIG = {
     lontano: 240,
     /** Oltre questi metri non si disegnano proprio. */
     invisibili: 1400,
+    /**
+     * Lasciato a motori spenti, tocca terra piano ma corre ancora in avanti: striscia sulla base invece di inciampare e rotolare.
+     * Discesa massima (m/s) perché valga, secondi, attrito, quanto resta dritto, e quanto contano i colpi dal basso (1 = tutti).
+     */
+    striscia: { discesa: 4, secondi: 7, attrito: 0.4, dritto: 5, colpi: 0.35 },
     /** Metri (e radianti) entro cui un oggetto posato si sta solo assestando: le sue cinghie restano ferme e non si ricalcolano. */
     assesta: 0.03,
     /** Quelli sul lato est del piazzale di casa: metri a est e a sud del suo centro, prua in gradi. */

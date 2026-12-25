@@ -48,7 +48,8 @@ export class MondoFisico {
     // Rapier vuole le altezze colonna per colonna, con le righe lungo Z
     const colonne = new Float32Array(n * n);
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) colonne[c * n + r] = rilievo.griglia[r * n + c]!;
-    this.rapier.createCollider(RAPIER.ColliderDesc.heightfield(n - 1, n - 1, colonne, { x: rilievo.lato, y: 1, z: rilievo.lato }).setFriction(0.7).setCollisionGroups(TERRENO));
+    // senza `FIX_INTERNAL_EDGES` ciò che striscia inciampa nelle giunture invisibili tra un triangolo e l'altro
+    this.rapier.createCollider(RAPIER.ColliderDesc.heightfield(n - 1, n - 1, colonne, { x: rilievo.lato, y: 1, z: rilievo.lato }, RAPIER.HeightFieldFlags.FIX_INTERNAL_EDGES).setFriction(0.7).setCollisionGroups(TERRENO));
   }
 
   static async crea(rilievo: Rilievo, base = { x: 0, z: 0 }): Promise<MondoFisico> {

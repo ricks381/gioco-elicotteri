@@ -1,6 +1,6 @@
 import { CONFIG } from '../config';
 import type { MappaGuidata } from './lettore';
-import { CLASSICO, SIMULATORE, mappaValida, scambiate, type Lato, type Mappa, type Schema } from './schemi';
+import { CLASSICO, SIMULATORE, mappaValida, scambiate, type Mappa, type Schema } from './schemi';
 
 export type NomeSchema = 'classico' | 'simulatore' | 'personale';
 
@@ -105,5 +105,3 @@ export function schemaScelto(s: ScelteController): Schema {
 
 /** Schema di volo che vale davvero sotto le dita, con le levette eventualmente scambiate. */
 export const schemaVolo = (s: ScelteController): Schema => (s.scambiaLevette ? scambiate(schemaScelto(s)) : schemaScelto(s));
-
-export const latoOpposto = (l: Lato): Lato => (l === 'sinistra' ? 'destra' : 'sinistra');

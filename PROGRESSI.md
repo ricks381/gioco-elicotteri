@@ -43,7 +43,8 @@ Chi riprende: guardare la tabella, continuare dalla prima riga non chiusa, e leg
 | 4c | Viso delle persone | **chiuso**: occhi, naso, bocca, orecchie, una barba; mani e spalle arrotondate |
 | 4d | Cinghie molli | **chiuso**: pieghe rotonde, fettuccia di piatto. Prova in `test/funi.test.ts` |
 | 4e | Pezzetti di carta | **chiuso**: foglietti piegati che rotolano, qualcuno di cartone |
-| 4f | Maniche del pilota del Chinook, tessuto dei sedili | da fare |
+| 4f | Maniche del pilota | **chiuso**, in tutti e due gli elicotteri: guardando in basso si vedono petto, braccia e mani interi (prima erano gusci vuoti) |
+| 4g | Tessuto dei sedili | da fare |
 | 5 | Controllo finale | da fare |
 
 ### Decisioni prese stanotte
@@ -74,7 +75,7 @@ Chi riprende: guardare la tabella, continuare dalla prima riga non chiusa, e leg
 10. **Nuvola di polvere un po' squadrata** vista da molto lontano a bassa risoluzione.
 11. **Alberi lontani piatti**: girandoci attorno molto da vicino si nota il passaggio. Dritto dall'alto i ciuffi d'erba svaniscono.
 12. **Seahawk ripiegato lungo 13,15 m** contro i 12,5 veri, perché il modello ha la torretta sul muso. Tessuto dei sedili sfocato da meno di mezzo metro.
-13. **Chinook**: guardando dritto in basso dall'abitacolo le maniche del pilota sono tagliate; con la rampa chiusa resta aperto il portello alto, come nei veri; dei tre ganci lavora quello centrale.
+13. **Chinook**: con la rampa chiusa resta aperto il portello alto, come nei veri; dei tre ganci lavora quello centrale.
 14. **Persone a terra semplici**: braccia e gambe si muovono, il viso non c'è. Da vicino si nota.
 15. **Cinghie molli** un po' spigolose da meno di un metro; **pezzetti di carta** sollevati dal rotore, da vicino, semplici rombi bianchi.
 

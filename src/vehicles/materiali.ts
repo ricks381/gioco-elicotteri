@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { attribute, color, faceDirection, float, Fn, hash, If, int, max, mix, modelScale, normalMap, normalWorld, output, positionLocal, positionView, positionViewDirection, positionWorld, normalView, reflectVector, select, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { attribute, color, faceDirection, float, Fn, hash, If, int, max, mix, modelScale, modelViewMatrix, normalMap, normalWorld, output, positionLocal, positionView, positionViewDirection, positionWorld, normalView, reflectVector, select, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { CONFIG } from '../config';
 import { caso } from '../physics/numeri';
 import { luce } from '../world/luce';
@@ -19,7 +19,7 @@ export class Stato {
   readonly bagnato = uniform(0);
   /** Secondi, per le gocce che scivolano sui vetri. */
   readonly tempo = uniform(0);
-  /** Dall'abitacolo si guarda con gli occhi del pilota: il suo busto, più vicino di così (metri), non si disegna. */
+  /** Dall'abitacolo si guarda con gli occhi del pilota: collo e petto, più vicini di così (metri), si scostano. */
   readonly busto = uniform(0);
   /** Spostamento, in metri, di mani e piedi dei piloti: cloche, collettivo, pedale destro e sinistro. */
   readonly arti: [Vettore, Vettore, Vettore, Vettore] = Stato.arti();
@@ -234,14 +234,22 @@ export interface Abiti {
 
 /** Piloti e altre persone: mani e piedi si muovono spostando i vertici secondo il loro peso. */
 export function persona(m: THREE.MeshStandardMaterial, stato: Pick<Stato, 'arti' | 'busto'>, abiti?: Abiti): THREE.Material {
-  // dal posto di pilotaggio il busto e le maniche sono tagliati: dentro si vede stoffa scura, non il pavimento
   const v = new THREE.MeshStandardNodeMaterial({ map: m.map, side: THREE.DoubleSide, shadowSide: THREE.BackSide });
   v.name = m.name;
   const p = attribute('_pesi', 'vec4');
   const [a, b, c, d] = stato.arti;
   // la geometria è compressa: un'unità dei vertici non è un metro
-  v.positionNode = positionLocal.add(a.mul(p.x).add(b.mul(p.y)).add(c.mul(p.z)).add(d.mul(p.w)).div(modelScale));
-  v.maskNode = positionView.length().greaterThan(stato.busto);
+  // dal posto di pilotaggio gli occhi stanno quasi dentro il collo: ciò che è troppo vicino si scosta, senza buchi né tagli.
+  // Le ombre hanno la telecamera lontana, sul sole: lì il corpo resta com'è
+  v.positionNode = Fn(() => {
+    const q = positionLocal.add(a.mul(p.x).add(b.mul(p.y)).add(c.mul(p.z)).add(d.mul(p.w)).div(modelScale)).toVar();
+    const vista = modelViewMatrix.mul(vec4(q, 1)).xyz.toVar();
+    const l = vista.length().max(0.02).toVar();
+    const via = l.mul(stato.busto.div(l).pow(6).add(1).pow(1 / 6).sub(1)).toVar();
+    const colonne = modelViewMatrix as unknown as { element(i: unknown): THREE.Node<'vec4'> };
+    const asse = (i: number) => colonne.element(int(i)).xyz.dot(vista.div(l));
+    return q.add(vec3(asse(0), asse(1), asse(2)).mul(via).div(modelScale.mul(modelScale)));
+  })();
   const orm = texture(m.roughnessMap!, uv());
   let stoffa: Tre = texture(m.map!, uv()).rgb;
   if (abiti) {

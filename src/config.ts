@@ -540,8 +540,8 @@ export const CONFIG = {
     curiosi: 26,
     /** Secondi per girare la testa. */
     ritardo: 0.32,
-    /** Dall'abitacolo non si disegna il proprio busto, cioè il pilota più vicino di così, in metri. */
-    busto: 0.5,
+    /** Dall'abitacolo il proprio petto si scosta dagli occhi almeno di tanto, in metri: guardando in basso si vedono braccia e gambe. */
+    busto: 0.3,
   },
 
   /** Vernice, vetri e sporco degli elicotteri. */

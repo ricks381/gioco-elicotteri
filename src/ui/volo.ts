@@ -795,7 +795,7 @@ export class InterfacciaVolo {
         comandi,
         foto,
         tasto(!incarico ? 'Torna al menu' : incarico.missione.lezione ? 'Esci dalla lezione' : 'Esci dalla missione', '', () => this.esci()),
-        ...(motivo ? [el('p', 'motivo', `Fermato da: ${motivo.testo}${premuti && !motivo.muto ? ` · premuti ${premuti}` : ''} · ${daHome() ? 'dalla Home' : 'dal browser'}`)] : []),
+        ...(motivo ? [el('p', 'motivo', `Fermato da: ${motivo.testo}${premuti && !motivo.muto ? ` · premuti ${premuti}` : ''}`)] : []),
       ),
     );
     document.body.append(this.pausa);

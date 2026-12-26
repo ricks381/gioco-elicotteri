@@ -33,6 +33,23 @@ async function prova(webgpu) {
   }
 }
 
+/** Ciò che si scarica prima di vedere il menu: più di 40 MB sono troppi per una rete lenta. */
+const PRIMO_CARICAMENTO = 40;
+async function peso() {
+  const b = await apri({ webgpu: false, schermo: { width: 590, height: 410 } });
+  try {
+    await b.pagina.addInitScript(() => {
+      const t = setInterval(() => window.__sim && (clearInterval(t), (window.__pronto = performance.now())), 10);
+    });
+    await b.vai('hud=0');
+    const mb = await b.pagina.evaluate(() => performance.getEntriesByType('resource').filter((r) => r.startTime < window.__pronto).reduce((s, r) => s + r.encodedBodySize, 0) / 1e6);
+    if (!(mb > 10 && mb < PRIMO_CARICAMENTO)) throw new Error(`primo caricamento: ${mb.toFixed(1)} MB, al massimo ${PRIMO_CARICAMENTO}`);
+    return `ok  primo caricamento: ${mb.toFixed(1)} MB su ${PRIMO_CARICAMENTO}`;
+  } finally {
+    await b.chiudi();
+  }
+}
+
 /** Triangoli, disegni e tempo della grafica devono essere numeri veri: servono per i risultati dell'iPad. */
 async function misure() {
   const b = await apri({ schermo: { width: 590, height: 410 } });
@@ -76,6 +93,6 @@ async function guasto() {
 // prima le due lunghe, poi le altre: tutte insieme si rubano il processore
 const parte = process.argv[3];
 const esiti = parte === 'breve' ? [] : await Promise.allSettled([true, false].filter((g) => !parte || g === (parte === 'webgpu')).map(prova));
-if (!parte || parte === 'breve') esiti.push(...(await Promise.allSettled([misure(), guasto()])));
+if (!parte || parte === 'breve') esiti.push(...(await Promise.allSettled([misure(), guasto(), peso()])));
 for (const e of esiti) console.log(e.status === 'fulfilled' ? e.value : `NO  ${e.reason.message}`);
 if (esiti.some((e) => e.status === 'rejected')) process.exitCode = 1;

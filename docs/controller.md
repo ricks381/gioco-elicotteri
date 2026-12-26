@@ -158,7 +158,7 @@ Segnalato dall'utente il 24 dicembre 2026, prima con RT e LT, poi (con uno scree
 - **La regola** (`src/input/fuoco.ts`): il focus non conta, conta se il controller parla. All'istante del `blur` si fotografa lo stato del controller. Se poi cambia qualcosa, il controller parla e da lì in avanti i `blur` si ignorano. Se per un secondo (`CONFIG.controller.silenzio`) non cambia nulla è muto: pausa, spiegazione e consiglio di aprire il gioco dalla schermata Home. Se si fa risentire la pausa si toglie da sola.
 - **Con un dito sullo schermo** un `blur` resta un'interruzione immediata. L'app in secondo piano passa sempre da `visibilitychange`.
 - **Se il controller risultasse muto**: dalla pagina non c'è rimedio noto. Resta la schermata Home, dove non ci sono i pulsanti di Safari a prendersi il focus. Da provare.
-- **Per capire una pausa inattesa**: in fondo alla schermata di pausa c'è "Fermato da: …" con i tasti premuti e se il gioco è aperto dal browser o dalla Home. La pagina di prova dice quante volte il controller è stato tolto e se dopo "si sente ancora".
+- **Per capire una pausa inattesa**: in fondo alla schermata di pausa c'è "Fermato da: …" con i tasti premuti. Se il gioco è aperto dal browser o dalla Home lo dice la pagina Diagnosi. La pagina di prova dice quante volte il controller è stato tolto e se dopo "si sente ancora".
 - **Prove**: `node tools/controller.mjs cartella focus` (il controller parla) e `muto` (tace).
 
 ## Menu, missioni e addestramento (Fase 7B)

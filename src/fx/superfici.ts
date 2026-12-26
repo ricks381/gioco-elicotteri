@@ -3,7 +3,6 @@ import { CONFIG } from '../config';
 
 /** Che cosa può alzarsi da terra: una voce per ogni terreno di `CONFIG.polvere.superfici`. */
 export type Superficie = keyof typeof CONFIG.polvere.superfici;
-export const SUPERFICI = Object.keys(CONFIG.polvere.superfici) as Superficie[];
 
 /** Ciò che vola via rasoterra, un pezzetto alla volta. L'ordine è quello dei numeri passati alla scheda video. */
 export const GRANI = ['sabbia', 'sassolini', 'fili', 'foglie', 'neve', 'carta', 'gocce'] as const;

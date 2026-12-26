@@ -470,6 +470,12 @@ async function provaScelte() {
     await vivi(0.2);
     const c2 = (await volo()).comandi;
     verifica('in realistica il collettivo non salta e resta dove lo lascio', vero.comandi.hovering && !c2.hovering && Math.abs(c1 - c0) < 0.01 && Math.abs(c2.collettivo - c0 - 0.1) < 0.01, `${c0.toFixed(3)} ${c1.toFixed(3)} ${c2.collettivo.toFixed(3)}`);
+    const coperti = await p.evaluate(() => {
+      const r = (q) => [...document.querySelectorAll(q)].map((x) => x.getBoundingClientRect()).filter((x) => x.width);
+      const numeri = r('.velocita, .altezza span, .altezza b, .corda');
+      return r('.gruppo-gancio .tasto, .hovering').filter((a) => numeri.some((b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top)).length;
+    });
+    verifica('spostando le leve i pulsanti non coprono i numeri', coperti === 0, coperti);
     await foto('volo_realistica');
 
     // foto a gioco fermo, senza interfaccia

@@ -1280,6 +1280,8 @@ async function provaSuoni() {
     for (let i = 0; i < 6; i++) await premi('Destra');
     await foto('suoni_volumi');
     await scegli('Ascolta i suoni');
+    // l'audio parte un attimo dopo la pagina: con la macchina carica può volerci qualche secondo
+    await p.waitForFunction(() => window.__sim.audio().inProva, null, { timeout: 8000 }).catch(() => {});
     verifica('si apre la pagina dei suoni', (await titolo()) === 'Suoni' && (await audio()).inProva, await titolo());
     await scegli('Turbina');
     await vivi(0.1);

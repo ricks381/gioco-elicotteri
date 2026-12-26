@@ -33,7 +33,7 @@ Chi riprende: guardare la tabella, continuare dalla prima riga non chiusa, e leg
 | 1.4 | Pilota maldestro e stelle | **chiuso**: `node tools/missioni.mjs persone` fa giocare tutto a una persona normale, a una pratica e a una maldestra, con dita e controller: finiscono tutte ogni lezione e ogni missione. Tempi delle stelle presi da loro |
 | 2.1 | Singoli rallentamenti | **chiuso** (da confermare sull'iPad): i lavori pesanti che ogni tanto capitavano nello stesso fotogramma ora fanno a turno (`src/fx/turni.ts`); l'ombra delle montagne e l'erba si rifanno un pezzo alla volta; le funi si stendono in metà tempo. Si misura con `node tools/scatti.mjs` |
 | 2.2 | Scene pesanti più leggere | **chiuso**: edifici, auto, barche e mare si saltano nelle passate dove non se ne vede nemmeno un pezzo (`src/world/presenze.ts`), scogli lontani e granelli più leggeri. Triangoli: vista dal gancio un terzo in meno, ombre fino alla metà, immagine grande 8-14% in meno; foto uguali |
-| 2.3 | Primo caricamento sotto 40 MB | **chiuso**: da 44,3 a 37,4 MB. Le immagini nitide dei due elicotteri si scaricano durante il menu (`tools/dettagli.mjs`, `src/vehicles/dettagli.ts`) |
+| 2.3 | Primo caricamento sotto 40 MB | **chiuso**: da 44,3 a 37,7 MB. Le immagini nitide dei due elicotteri si scaricano durante il menu (`tools/dettagli.mjs`, `src/vehicles/dettagli.ts`) |
 | 3.1 | Planata con carico pesante | **chiuso**: il carico lasciato a terra in corsa striscia e si ferma (18 carichi su 18 interi). Prove in `test/planata.test.ts` |
 | 3.2 | Cielo in Volo libero | **chiuso**: pannello su tre righe basse, telecamera quasi rasoterra: il cielo riempie la metà alta |
 | 3.3 | Corda contro uno spigolo | **chiuso**: la corda del gancio si piega sullo spigolo di un edificio, scivola e tira da lì; tornando indietro si stacca. Prove in `test/corda.test.ts` |
@@ -45,7 +45,7 @@ Chi riprende: guardare la tabella, continuare dalla prima riga non chiusa, e leg
 | 4e | Pezzetti di carta | **chiuso**: foglietti piegati che rotolano, qualcuno di cartone |
 | 4f | Maniche del pilota | **chiuso**, in tutti e due gli elicotteri: guardando in basso si vedono petto, braccia e mani interi (prima erano gusci vuoti) |
 | 4g | Tessuto dei sedili | **chiuso** (Seahawk): da vicino si vedono i fili della trama |
-| 5 | Controllo finale | in corso: i dieci difetti qui sotto sono chiusi; restano scene A-H, tutti i test, pulizia e documenti |
+| 5 | Controllo finale | in corso: dieci difetti chiusi, scene A-H confrontate (niente è peggiorato), pulizia e documenti fatti; resta la serie completa dei test sulla versione finale |
 
 ### I dieci difetti più evidenti, trovati giocando tutto con dita e controller (blocco 5)
 
@@ -70,31 +70,31 @@ Chi riprende: guardare la tabella, continuare dalla prima riga non chiusa, e leg
 - **Immagini nitide degli elicotteri** (cabina e fusoliera da vicino) scaricate mentre si guarda il menu: chi parte subito le vede arrivare dopo qualche secondo.
 - **30 fotogrammi costanti** (`PROMPT.md` §17) solo come ultima risorsa, con risoluzione ed erba già al minimo da 6 secondi; ogni tanto si riprova a 60.
 
-## Per chi comincia la Fase 8
+## Per chi continua dopo la Fase 8
 
-**Prima di tutto**: si comincia solo quando l'utente lo chiede. Ha approvato la 7C senza dire quali missioni ha giocato, né con quali comandi: se poi una non si completa sul suo iPad, si sistema quella prima di ogni altra cosa. In `PROMPT.md` la Fase 8 è una riga sola (§17: "prestazioni, difetti, dettagli rimandati"): il lavoro vero è l'elenco qui sotto.
+La Fase 8 è stata fatta di notte senza l'utente: **quasi nulla di ciò che c'è nel diario qui sopra è stato provato su un iPad vero**. Prima di altro lavoro servono le sue impressioni e una prova di 60 secondi (`?prova=1`) da confrontare con le misure qui sotto.
 
-### Difetti ancora aperti, dal più importante
+### Da confermare sull'iPad
 
-1. **Le missioni 4-8 hanno poche prove su un iPad vero.** Le finisce il pilota automatico, con dita e controller; l'utente ha approvato, ma non si sa se le ha giocate tutte; le misure dell'iPad (60 fps) sono di prima delle missioni. Serve la prova dell'utente, e una prova di 60 secondi sul suo iPad.
-2. **Tempi delle stelle tarati su un pilota automatico** (tre stelle a circa una volta e mezza il suo tempo). Per una persona possono essere stretti o larghi: si cambiano in `tempi`, in `src/missioni/dati.ts`.
-3. **Se la scheda video si interrompe** (iPad sotto sforzo, app in secondo piano a lungo) compare un messaggio con "Riprova" e si perde il volo. Il recupero automatico è da fare.
-4. **Planata con un carico molto pesante**: a motori spenti il Chinook col container da 10 tonnellate arriva intero, ma il carico si distrugge toccando prima di lui. In missione si riparte dal punto di controllo.
-5. **Peso del primo caricamento: 44,3 MB su 45.** Non c'è spazio per altri file: prima di aggiungerne bisogna spostare qualcosa a dopo il menu.
-6. **La corda tesa non si impiglia**: contro uno spigolo la si vede appoggiarsi, ma il tiro continua in linea retta.
-7. **In Volo libero il cielo si vede poco** mentre si sceglie ora e meteo: la schermata ne copre gran parte.
-8. **Importare un salvataggio chiede un dito** anche a chi gioca col controller: è una regola di Safari e non si può aggirare. Il gioco lo spiega.
-9. **Da provare solo sull'iPad**: audio che parte senza toccare lo schermo, schermo che resta acceso, salvataggio che resta dopo settimane senza aprire il gioco (Safari può rifiutare la richiesta di tenerlo).
-10. **Nuvola di polvere un po' squadrata** vista da molto lontano a bassa risoluzione.
-11. **Alberi lontani piatti**: girandoci attorno molto da vicino si nota il passaggio. Dritto dall'alto i ciuffi d'erba svaniscono.
-12. **Seahawk ripiegato lungo 13,15 m** contro i 12,5 veri, perché il modello ha la torretta sul muso.
-13. **Chinook**: con la rampa chiusa resta aperto il portello alto, come nei veri; dei tre ganci lavora quello centrale.
-14. **Persone a terra semplici**: braccia e gambe si muovono, il viso non c'è. Da vicino si nota.
-15. **Cinghie molli** un po' spigolose da meno di un metro; **pezzetti di carta** sollevati dal rotore, da vicino, semplici rombi bianchi.
+1. **I minimi di fotogrammi** in volo basso, con la corda e con due elicotteri (erano 45-47 con medie a 60): nel cloud si misura il lavoro, non il tempo. Se restano, guardare con `node tools/scatti.mjs` che cosa capita insieme.
+2. **Interruzione della scheda video**: provata interrompendola apposta in Chromium. Safari può comportarsi in un altro modo.
+3. **Calore**: i passi di qualità sono tarati su un iPad finto (`test/comandi.test.ts`). I valori stanno in `CONFIG.qualita`.
+4. **Tempi delle stelle** (`tempi` in `src/missioni/dati.ts`): vengono da tre persone finte.
+5. **Le missioni 4-8**: l'utente ha approvato la 7C senza dire quali ha giocato, né con quali comandi.
+6. **Audio** che parte senza toccare lo schermo, schermo che resta acceso, salvataggio che resta dopo settimane senza aprire il gioco (Safari può rifiutare la richiesta di tenerlo).
 
-### Rimandato apposta alla Fase 8
+### Difetti ancora aperti
 
-- Casse piccole da caricare a bordo del Chinook spingendole col gancio (`PROMPT.md` §5.3, facoltativo).
+1. **Importare un salvataggio chiede un dito** anche a chi gioca col controller: è una regola di Safari e non si può aggirare. Il gioco lo spiega.
+2. **La corda si piega su uno spigolo alla volta**, solo contro gli edifici fermi e non per il verricello: attorno a un oggetto o a due spigoli tira ancora in linea retta.
+3. **Seahawk ripiegato lungo 13,15 m** contro i 12,5 veri, perché il modello ha la torretta sul muso.
+4. **Chinook**: con la rampa chiusa resta aperto il portello alto, come nei veri; dei tre ganci lavora quello centrale.
+5. **Erba**: dritto dall'alto i ciuffi svaniscono.
+6. **Primo caricamento: 37,7 MB su 40.** Lo controlla `tools/prova.mjs`.
+
+### Lasciato fuori apposta
+
+- Casse piccole da caricare a bordo del Chinook spingendole col gancio (`PROMPT.md` §5.3, facoltativo): l'utente ha chiesto di non farle.
 
 ### Da sapere
 
@@ -395,7 +395,7 @@ Memoria grafica 230-254 MB, WebGPU attivo, nessun errore. Per i 60 fps ogni foto
 
 ## Problemi aperti
 
-Sono tutti in "Per chi comincia la Fase 8", in ordine d'importanza.
+Sono in "Per chi continua dopo la Fase 8".
 
 ## Decisioni
 

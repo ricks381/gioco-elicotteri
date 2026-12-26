@@ -28,7 +28,7 @@ interface Barca {
 export class Barche {
   readonly gruppo = new THREE.Group();
   readonly ostacoli: Ostacolo[] = [];
-  private readonly flotte: { mobili: Mobili; barche: Barca[]; centro: THREE.Vector3; fino: number }[] = [];
+  readonly flotte: { mobili: Mobili; barche: Barca[]; centro: THREE.Vector3; fino: number }[] = [];
   private readonly q = new THREE.Quaternion();
   private readonly p = new THREE.Vector3();
 

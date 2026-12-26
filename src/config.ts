@@ -540,12 +540,14 @@ export const CONFIG = {
     curiosi: 26,
     /** Secondi per girare la testa. */
     ritardo: 0.32,
-    /** Dall'abitacolo non si disegna il proprio busto, cioè il pilota più vicino di così, in metri. */
-    busto: 0.5,
+    /** Dall'abitacolo il proprio petto si scosta dagli occhi almeno di tanto, in metri: guardando in basso si vedono braccia e gambe. */
+    busto: 0.3,
   },
 
   /** Vernice, vetri e sporco degli elicotteri. */
   aspetto: {
+    /** Larghezza di un filo della stoffa dei sedili del Seahawk, in metri: si vede solo da vicino. */
+    filo: 0.0022,
     /** Quanto la vernice riflette di sbieco (0 = velluto, 1 = plastica) e quanto è chiara rispetto al disegno originale. */
     riflesso: 0.4,
     tinta: { seahawk: 0.78, ch47: 0.38 },

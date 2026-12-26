@@ -44,14 +44,14 @@ export class Cinghie<D extends DatiImbraco = DatiCarico> {
     const m = this.matrice();
     const p = new THREE.Vector3();
     const esce: Linea[] = this.imbraco.tiranti.map((t) => {
-      const punti = new Float64Array(t.x.length);
+      const punti = this.imbraco.morbida(t, k);
       for (let i = 0; i < t.x.length; i += 3) {
-        p.set(t.prima[i]! + (t.x[i]! - t.prima[i]!) * k, t.prima[i + 1]! + (t.x[i + 1]! - t.prima[i + 1]!) * k, t.prima[i + 2]! + (t.x[i + 2]! - t.prima[i + 2]!) * k);
+        p.fromArray(punti, i);
         if (anello && i === t.x.length - 3) p.copy(anello);
         else p.applyMatrix4(m);
         p.toArray(punti, i);
       }
-      return { ...this.funi, punti, fitta: 2 };
+      return { ...this.funi, punti, fitta: 5, molle: true };
     });
     // l'anello a cui si aggancia: in piedi quando è tirato, sdraiato quando è posato
     const centro = anello?.clone() ?? new THREE.Vector3().lerpVectors(this.imbraco.anelloPrima, this.imbraco.anello, k).applyMatrix4(m);

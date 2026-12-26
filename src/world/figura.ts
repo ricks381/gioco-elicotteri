@@ -22,6 +22,49 @@ function corpo(c: Cantiere, anelli: [number, number, number, number?][], colore:
   c.faccia([...giro[0]!].reverse(), colore(0));
 }
 
+/** Forma della testa, dal collo alla fronte: quota, mezza larghezza, mezza profondità, quanto sta avanti. */
+const TESTA: [number, number, number, number][] = [[-0.02, 0.045, 0.05, 0.015], [0.02, 0.063, 0.078, 0.014], [0.07, 0.075, 0.095, 0.006], [0.13, 0.079, 0.1, 0], [0.19, 0.074, 0.093, 0], [0.225, 0.045, 0.06, 0]];
+
+/** Punto sulla faccia, `alza` metri fuori dalla pelle. */
+function sulViso(x: number, y: number, alza: number): V3 {
+  const i = Math.max(1, TESTA.findIndex(([q]) => q >= y));
+  const [a, b] = [TESTA[i - 1]!, TESTA[i]!];
+  const f = (y - a[0]) / (b[0] - a[0]);
+  const [largo, fondo, avanti] = [1, 2, 3].map((k) => a[k]! + (b[k]! - a[k]!) * f) as [number, number, number];
+  return [x, y, -fondo * Math.sqrt(1 - (x / largo) ** 2) - avanti - alza];
+}
+
+/** Occhi, sopracciglia, naso e bocca: macchie di colore appoggiate alla pelle, come nelle statuine. Chi lavora ha gli occhiali al posto degli occhi. */
+function viso(c: Cantiere, v: Vestito): void {
+  const tinta = (r: number, g: number, b: number) => {
+    const t = new THREE.Color(v.pelle);
+    return pasta('segno', `#${t.setRGB(t.r * r, t.g * g, t.b * b).getHexString()}`);
+  };
+  const [pelle, ombra, labbra] = [pasta('segno', v.pelle), tinta(0.62, 0.55, 0.5), tinta(0.62, 0.34, 0.32)];
+  const peli = pasta('segno', v.capelli ?? '#3a2a1e');
+  // i punti girano al contrario: la faccia guarda verso -Z
+  const macchia = (punti: [number, number][], alza: number, p: Pasta) => c.faccia(punti.map(([x, y]) => sulViso(x, y, alza)), p);
+  const tondo = (x: number, y: number, a: number, b: number, alza: number, p: Pasta, n = 10) => macchia(Array.from({ length: n }, (_, i): [number, number] => [x + Math.cos((-i / n) * 2 * Math.PI) * a, y + Math.sin((-i / n) * 2 * Math.PI) * b]), alza, p);
+  for (const k of [-1, 1]) {
+    if (!v.lavoro) {
+      tondo(k * 0.03, 0.112, 0.0185, 0.0115, 0.0012, ombra);
+      tondo(k * 0.03, 0.1105, 0.0125, 0.0066, 0.0024, pasta('segno', '#e4dfd6'));
+      tondo(k * 0.0295, 0.111, 0.0058, 0.0062, 0.0036, pasta('segno', '#2b1c13'), 8);
+      const ciglio: [number, number][] = [[k * 0.013, 0.1275], [k * 0.032, 0.1335], [k * 0.05, 0.1265], [k * 0.032, 0.1275]];
+      macchia(k > 0 ? ciglio : ciglio.reverse(), 0.004, peli);
+      // orecchie
+      c.tubo([k * 0.07, 0.098, 0.006], [k * 0.088, 0.1, 0.013], 0.019, pelle, 9, 0.024, true);
+    }
+    // naso: due fianchi, e sotto l'ombra
+    const [alto, punta, lato, sotto]: V3[] = [sulViso(0, 0.118, 0), [0, 0.074, -0.1225], sulViso(k * 0.0165, 0.0665, -0.001), sulViso(0, 0.064, -0.001)] as [V3, V3, V3, V3];
+    c.faccia(k > 0 ? [alto!, lato!, punta!] : [alto!, punta!, lato!], pelle);
+    c.faccia(k > 0 ? [punta!, lato!, sotto!] : [punta!, sotto!, lato!], ombra);
+  }
+  if (v.barba) corpo(c, [[-0.024, 0.045, 0.052, 0.016], [0.0, 0.058, 0.072, 0.017], [0.03, 0.0685, 0.086, 0.014], [0.058, 0.0745, 0.0935, 0.0075]], () => peli, 16);
+  // bocca appena all'insù
+  macchia([[-0.023, 0.0455], [0, 0.0445], [0.023, 0.0455], [0.012, 0.0375], [-0.012, 0.0375]], v.barba ? 0.0055 : 0.002, labbra);
+}
+
 /** Come è vestito. Senza `lavoro` è una persona qualunque: niente casco, gilet, guanti e bacchette. */
 export interface Vestito {
   lavoro?: boolean;
@@ -30,6 +73,9 @@ export interface Vestito {
   /** Berretto di lana, o capelli se è dello stesso colore. */
   testa: string;
   pelle: string;
+  /** Colore di sopracciglia e barba. */
+  capelli?: string;
+  barba?: boolean;
 }
 
 /** I dieci pezzi di una persona, nell'ordine in cui li muove `Figura`. */
@@ -62,19 +108,21 @@ export function pezzi(v: Vestito): Cantiere[] {
     c.tubo([0.12, 0.49, -0.145], [0.12, 0.6, -0.145], 0.005, nero, 4);
   });
   const testa = fatto((c) => {
-    corpo(c, [[-0.02, 0.045, 0.05, 0.015], [0.02, 0.063, 0.078, 0.014], [0.07, 0.075, 0.095, 0.006], [0.13, 0.079, 0.1], [0.19, 0.074, 0.093], [0.225, 0.045, 0.06]], () => pelle, 14);
-    c.tubo([0, 0.095, -0.095], [0, 0.07, -0.118], 0.012, pelle, 6, 0.015);
-    if (!v.lavoro) return void corpo(c, [[0.115, 0.083, 0.103, -0.012], [0.165, 0.09, 0.11, -0.008], [0.215, 0.082, 0.1, -0.004], [0.25, 0.052, 0.066]], () => casco, 16);
+    corpo(c, TESTA, () => pelle, 18);
+    viso(c, v);
+    if (!v.lavoro) return void corpo(c, [[0.139, 0.083, 0.1045], [0.142, 0.089, 0.11], [0.172, 0.09, 0.111], [0.21, 0.083, 0.102], [0.238, 0.066, 0.082], [0.256, 0.036, 0.045]], () => casco, 18);
     // casco, cuffie antirumore e occhiali
     corpo(c, [[0.125, 0.092, 0.115], [0.165, 0.099, 0.122], [0.215, 0.092, 0.113], [0.25, 0.066, 0.08], [0.268, 0.02, 0.025]], () => casco, 16);
     c.scatola(0.15, 0.012, 0.06, casco, { y: 0.128, z: -0.135, senza: '' });
     for (const k of [-1, 1]) c.tubo([k * 0.07, 0.085, 0.005], [k * 0.115, 0.085, 0.005], 0.038, giallo, 10, 0.034, true);
     c.scatola(0.13, 0.036, 0.03, nero, { y: 0.095, z: -0.098, senza: '' });
   });
-  const braccio = fatto((c) => corpo(c, [[-M.braccio - 0.02, 0.043, 0.045], [-0.2, 0.05, 0.052], [-0.06, 0.06, 0.062], [0.02, 0.062, 0.064], [0.05, 0.04, 0.045]], (i) => (i > 1 ? arancio : manica), 10));
+  const braccio = fatto((c) => corpo(c, [[-M.braccio - 0.02, 0.043, 0.045], [-0.2, 0.05, 0.052], [-0.06, 0.06, 0.062], [0.01, 0.062, 0.064], [0.04, 0.052, 0.055], [0.06, 0.032, 0.034]], (i) => (i > 1 ? arancio : manica), 12));
   const avambraccio = fatto((c) => {
     corpo(c, [[-M.avambraccio, 0.031, 0.033], [-0.15, 0.042, 0.044], [0, 0.046, 0.048], [0.025, 0.03, 0.03]], () => manica, 10);
-    corpo(c, [[-M.avambraccio - 0.1, 0.028, 0.03], [-M.avambraccio - 0.05, 0.041, 0.043], [-M.avambraccio + 0.03, 0.038, 0.04]], () => giallo, 9);
+    // mano a paletta, con il pollice in avanti
+    corpo(c, [[-M.avambraccio - 0.165, 0.012, 0.022], [-M.avambraccio - 0.145, 0.016, 0.038], [-M.avambraccio - 0.08, 0.021, 0.045], [-M.avambraccio - 0.03, 0.026, 0.036], [-M.avambraccio + 0.02, 0.028, 0.03]], () => giallo, 10);
+    c.tubo([0, -M.avambraccio - 0.03, -0.028], [0, -M.avambraccio - 0.095, -0.066], 0.014, giallo, 6, 0.009, true);
     if (!v.lavoro) return;
     // bacchetta luminosa arancione
     c.tubo([0, -M.avambraccio - 0.06, 0.03], [0, -M.avambraccio - 0.06, -0.09], 0.017, nero, 7, 0.017, true);

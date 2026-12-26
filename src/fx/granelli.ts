@@ -23,7 +23,7 @@ const ASPETTO: Record<Grano, { grande: number; lungo: number; salta: number; cor
   fili: { grande: 0.02, lungo: 7, salta: 1.5, corre: 0.5, gira: 1, colore: 0x9a9a52 },
   foglie: { grande: 0.075, lungo: 1.5, salta: 3.2, corre: 0.42, gira: 1, colore: 0x8a6a34 },
   neve: { grande: 0.026, lungo: 5, salta: 0.8, corre: 0.7, gira: 0, colore: 0xffffff },
-  carta: { grande: 0.11, lungo: 1.4, salta: 2.2, corre: 0.4, gira: 1, colore: 0xe8e4da },
+  carta: { grande: 0.13, lungo: 1.4, salta: 2.2, corre: 0.4, gira: 1, colore: 0xe8e4da },
   gocce: { grande: 0.026, lungo: 6, salta: 1.5, corre: 0.55, gira: 0, colore: 0xf4f9fc },
 };
 
@@ -35,6 +35,8 @@ export class Granelli {
   readonly mesh: THREE.Mesh;
   private readonly tempo = uniform(0);
   private readonly testa = uniform(0);
+  /** Quanti ce ne sono dove il terreno ne alza di più. */
+  private readonly pieno = uniform(CONFIG.polvere.granelli);
   private readonly posti = Array.from({ length: RICORDI }, () => new THREE.Vector4());
   private readonly forze = Array.from({ length: RICORDI }, () => new THREE.Vector4(0, 0, 8, 0));
   /** Per spicchio: che granello, quanti, vento da cui comincia. */
@@ -70,7 +72,8 @@ export class Granelli {
         const s0 = caso(4, volta).mul(1.35).add(0.4).toVar();
         const dove = int(a.mul(SPICCHI).floor().clamp(0, SPICCHI - 1)).add(select(s0.greaterThan(1.05), int(SPICCHI), int(0))).toVar();
         const settore = prendi(settori as never, dove).toVar();
-        If(caso(5, volta).lessThan(settore.y), () => {
+        // dove se ne alzano pochi volano solo i primi della fila: gli altri non si mandano nemmeno alla scheda video
+        If(float(id).add(0.5).div(this.pieno).lessThan(settore.y), () => {
           const che = int(settore.x.add(0.5)).toVar();
           const forma = prendi(forme as never, che).toVar();
           const colore = prendi(tinte as never, che).toVar();
@@ -108,12 +111,30 @@ export class Granelli {
             // le foglie si vedono ora di piatto ora di taglio
             const piatto = mix(float(1), lib.mul(0.77).sin().abs().mul(0.85).add(0.15), colore.w);
             const svanisce = smoothstep(0, 0.06, f).mul(smoothstep(1, 0.8, f));
+            const piano = p.toVar();
             p.addAssign(d1.mul(angolo.x).mul(grande.mul(mix(forma.y.mul(vede), forma.y, colore.w))).add(d2.mul(angolo.y).mul(grande).mul(piatto)).mul(svanisce));
             const sole = luce.diretta.mul(mix(float(0.13), lib.mul(1.3).sin().mul(0.13).add(0.22), colore.w));
             // sabbia, neve e gocce in controluce si accendono
             const contro = smoothstep(0.3, 1, via.div(d).dot(luce.verso).negate()).mul(colore.w.oneMinus()).mul(1.5).add(1);
             const vario = caso(16).mul(0.5).add(0.72);
             tinta.assign(colore.rgb.mul(vario).mul(sole.mul(contro).add(luce.cielo.mul(0.45))));
+            // un foglio è un rettangolo vero, che rotola nell'aria con una piega lungo la diagonale
+            If(che.equal(int(GRANI.indexOf('carta'))), () => {
+              p.assign(piano);
+              const [g1, g2] = [lib.mul(0.31).toVar(), lib.mul(0.62).add(caso(15).mul(9)).toVar()];
+              const lungoF = vec3(g1.cos(), g2.mul(0.7).sin().mul(0.35), g1.sin()).normalize().toVar();
+              const primo = vec3(g1.sin().negate().mul(g2.cos()), g2.sin(), g1.cos().mul(g2.cos()));
+              const largoF = primo.sub(lungoF.mul(primo.dot(lungoF))).normalize().toVar();
+              const dritto = lungoF.cross(largoF).toVar();
+              const q = vec2(angolo.x.sub(angolo.y), angolo.x.add(angolo.y));
+              const piega = angolo.y.abs().mul(caso(17).mul(0.9).add(0.15)).toVar();
+              p.addAssign(lungoF.mul(q.x.mul(forma.y)).add(largoF.mul(q.y)).add(dritto.mul(piega)).mul(grande).mul(svanisce));
+              // i due lembi guardano da parti diverse: uno prende più sole dell'altro, e un po' ne passa attraverso
+              const guarda = dritto.add(largoF.sub(lungoF).mul(angolo.y.mul(piega).mul(2.4))).normalize().dot(luce.verso).abs();
+              // quasi tutti bianchi, qualcuno di cartone
+              const tipo = mix(colore.rgb, vec3(0.36, 0.23, 0.13), caso(18).greaterThan(0.8).toFloat());
+              tinta.assign(tipo.mul(caso(16).mul(0.2).add(0.8)).mul(luce.diretta.mul(guarda.mul(0.27).add(0.05)).add(luce.cielo.mul(0.45))));
+            });
             esce.assign(p);
           });
         });
@@ -156,7 +177,8 @@ export class Granelli {
     this.tempo.value = tempo % 4096;
     this.testa.value = this.indice;
     this.mesh.visible = this.tempo.value - this.ultimo < RICORDI * OGNI && this.tempo.value >= this.ultimo;
-    (this.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount = Math.round(CONFIG.polvere.granelli * quanti);
+    this.pieno.value = CONFIG.polvere.granelli * quanti;
+    (this.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount = Math.ceil(this.pieno.value * Math.max(0.001, ...this.settori.map((s) => s.y)));
   }
 
   svuota(): void {

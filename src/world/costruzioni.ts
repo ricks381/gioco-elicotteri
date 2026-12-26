@@ -15,6 +15,7 @@ import { Luci, type Luce } from './luci';
 import { Muratura } from './muratura';
 import { paese } from './paese';
 import { porto } from './porto';
+import { fermo, presenze } from './presenze';
 import type { Rilievo } from './rilievo';
 import { Rocce } from './rocce';
 import { Persone } from './persone';
@@ -115,6 +116,7 @@ export class Costruzioni {
     this.persone = new Persone(this.muratura);
     this.aria = new Aria(this.camini, this.aste, this.muratura.grana, this.muratura.notte);
     this.gruppo.add(this.barche.gruppo, this.traffico.mobili.mesh, this.gabbiani.mesh, this.segnalatore.mobili.mesh, this.persone.mobili.mesh, this.aria.gruppo);
+    presenze.aggiungi(...this.barche.flotte.map((f) => f.mobili), this.traffico.mobili, this.segnalatore.mobili, this.persone.mobili);
     this.ostacoli.forEach((o) => this.pavimenti.ostacolo(o));
     this.luci = new Luci(luci, this.muratura.notte);
     this.gruppo.add(this.luci.mesh);
@@ -128,6 +130,7 @@ export class Costruzioni {
     this.aste.push(...c.aste);
     if (terra) this.pavimenti.pavimento(m.geometry);
     this.gruppo.add(m);
+    presenze.aggiungi(fermo(m));
     const s = m.geometry.boundingSphere!;
     this.zone.push({ pezzo: m, centro: s.center, raggio: s.radius, fino });
   }

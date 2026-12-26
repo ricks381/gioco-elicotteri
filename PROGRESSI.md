@@ -28,17 +28,23 @@ Chi riprende: guardare la tabella, continuare dalla prima riga non chiusa, e leg
 | Blocco | Cosa | Stato |
 |---|---|---|
 | 1.1 | Scheda video che si interrompe | **chiuso**: il motore grafico rinasce sulla stessa tela, volo e missione restano in memoria. Prova: `node tools/guasto.mjs` |
-| 1.2 | Voli lunghi, memoria | in corso: `node tools/lunghi.mjs` (12 giri = mezz'ora di gioco). Ha trovato un difetto vero, corretto: la corda ristesa in un altro posto dopo un volo "esplodeva" e il gioco si fermava con l'errore |
+| 1.2 | Voli lunghi, memoria | **chiuso**: `node tools/lunghi.mjs 12` (12 giri = mezz'ora di gioco), dal giro 8 in poi tutto fermo. Trovati e corretti due difetti veri: la corda ristesa in un altro posto dopo un volo "esplodeva" e il gioco si fermava con l'errore; i riflessi del cielo lasciavano in memoria una scena nuova a ogni cambio di luce |
 | 1.3 | Calore, qualità a piccoli passi | **chiuso**: risoluzione, poi erba e granelli che svaniscono piano, poi 30 costanti; l'attesa prima di riprovare raddoppia. Prove con un iPad finto in `test/comandi.test.ts` |
-| 1.4 | Pilota maldestro e stelle | da fare |
-| 2.1 | Singoli rallentamenti | da fare |
-| 2.2 | Scene pesanti più leggere | da fare |
-| 2.3 | Primo caricamento sotto 40 MB | da fare |
+| 1.4 | Pilota maldestro e stelle | **chiuso**: `node tools/missioni.mjs persone` fa giocare tutto a una persona normale, a una pratica e a una maldestra, con dita e controller: finiscono tutte ogni lezione e ogni missione. Tempi delle stelle presi da loro |
+| 2.1 | Singoli rallentamenti | **chiuso** (da confermare sull'iPad): i lavori pesanti che ogni tanto capitavano nello stesso fotogramma ora fanno a turno (`src/fx/turni.ts`); l'ombra delle montagne e l'erba si rifanno un pezzo alla volta; le funi si stendono in metà tempo. Si misura con `node tools/scatti.mjs` |
+| 2.2 | Scene pesanti più leggere | **chiuso**: edifici, auto, barche e mare si saltano nelle passate dove non se ne vede nemmeno un pezzo (`src/world/presenze.ts`), scogli lontani e granelli più leggeri. Triangoli: vista dal gancio un terzo in meno, ombre fino alla metà, immagine grande 8-14% in meno; foto uguali |
+| 2.3 | Primo caricamento sotto 40 MB | **chiuso**: da 44,3 a 37,4 MB. Le immagini nitide dei due elicotteri si scaricano durante il menu (`tools/dettagli.mjs`, `src/vehicles/dettagli.ts`) |
 | 3.1 | Planata con carico pesante | **chiuso**: il carico lasciato a terra in corsa striscia e si ferma (18 carichi su 18 interi). Prove in `test/planata.test.ts` |
 | 3.2 | Cielo in Volo libero | **chiuso**: pannello su tre righe basse, telecamera quasi rasoterra: il cielo riempie la metà alta |
-| 3.3 | Corda contro uno spigolo | da fare |
+| 3.3 | Corda contro uno spigolo | **chiuso**: la corda del gancio si piega sullo spigolo di un edificio, scivola e tira da lì; tornando indietro si stacca. Prove in `test/corda.test.ts` |
 | 3.4 | Rilettura delle scritte | **chiuso**: rilette tutte, tre corrette; mai sotto i pollici (`interfaccia scritte`) |
-| 4 | Dettagli visivi | da fare |
+| 4a | Alberi lontani | **chiuso**: le foto degli alberi prendono luce e ombra vere, fanno ombra a terra e passano gradualmente da un lato all'altro |
+| 4b | Nuvola di polvere da lontano | **chiuso**: grandi volute al posto del contorno squadrato |
+| 4c | Viso delle persone | **chiuso**: occhi, naso, bocca, orecchie, una barba; mani e spalle arrotondate |
+| 4d | Cinghie molli | **chiuso**: pieghe rotonde, fettuccia di piatto. Prova in `test/funi.test.ts` |
+| 4e | Pezzetti di carta | **chiuso**: foglietti piegati che rotolano, qualcuno di cartone |
+| 4f | Maniche del pilota | **chiuso**, in tutti e due gli elicotteri: guardando in basso si vedono petto, braccia e mani interi (prima erano gusci vuoti) |
+| 4g | Tessuto dei sedili | **chiuso** (Seahawk): da vicino si vedono i fili della trama |
 | 5 | Controllo finale | da fare |
 
 ### Decisioni prese stanotte
@@ -47,6 +53,8 @@ Chi riprende: guardare la tabella, continuare dalla prima riga non chiusa, e leg
 - **Due stelle anche con una cosa andata male** (`src/missioni/voto.ts`): prima un solo incidente ne lasciava una anche a chi aveva volato bene. Con due cose andate male resta una stella. Tre stelle come prima.
 - **Tempi delle stelle** presi da persone finte (`node tools/missioni.mjs persone`), non più dal pilota perfetto: tre stelle a circa 1,15 volte il tempo di una persona normale, due a circa 1,85 volte.
 - **Planata**: il carico pesante, se la discesa è corretta, tocca prima dell'elicottero, si sgancia e striscia per qualche metro. Il modo di volare in planata non è cambiato.
+- **Corda sullo spigolo**: un solo spigolo alla volta, solo contro gli edifici fermi e solo per la corda del gancio (non per il verricello). Così la fisica resta stabile.
+- **Immagini nitide degli elicotteri** (cabina e fusoliera da vicino) scaricate mentre si guarda il menu: chi parte subito le vede arrivare dopo qualche secondo.
 - **30 fotogrammi costanti** (`PROMPT.md` §17) solo come ultima risorsa, con risoluzione ed erba già al minimo da 6 secondi; ogni tanto si riprova a 60.
 
 ## Per chi comincia la Fase 8
@@ -66,8 +74,8 @@ Chi riprende: guardare la tabella, continuare dalla prima riga non chiusa, e leg
 9. **Da provare solo sull'iPad**: audio che parte senza toccare lo schermo, schermo che resta acceso, salvataggio che resta dopo settimane senza aprire il gioco (Safari può rifiutare la richiesta di tenerlo).
 10. **Nuvola di polvere un po' squadrata** vista da molto lontano a bassa risoluzione.
 11. **Alberi lontani piatti**: girandoci attorno molto da vicino si nota il passaggio. Dritto dall'alto i ciuffi d'erba svaniscono.
-12. **Seahawk ripiegato lungo 13,15 m** contro i 12,5 veri, perché il modello ha la torretta sul muso. Tessuto dei sedili sfocato da meno di mezzo metro.
-13. **Chinook**: guardando dritto in basso dall'abitacolo le maniche del pilota sono tagliate; con la rampa chiusa resta aperto il portello alto, come nei veri; dei tre ganci lavora quello centrale.
+12. **Seahawk ripiegato lungo 13,15 m** contro i 12,5 veri, perché il modello ha la torretta sul muso.
+13. **Chinook**: con la rampa chiusa resta aperto il portello alto, come nei veri; dei tre ganci lavora quello centrale.
 14. **Persone a terra semplici**: braccia e gambe si muovono, il viso non c'è. Da vicino si nota.
 15. **Cinghie molli** un po' spigolose da meno di un metro; **pezzetti di carta** sollevati dal rotore, da vicino, semplici rombi bianchi.
 

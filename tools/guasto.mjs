@@ -79,6 +79,8 @@ async function giro(webgpu) {
       if (avanti < 100) dico(false, `${nome}: dopo la ripresa il tempo non va avanti (${avanti} passi)`);
     }
     // se succede di continuo si smette di provare e lo si dice
+    // nel cloud ogni ripresa dura anche un minuto: con i quattro minuti veri le prime interruzioni sarebbero già dimenticate
+    await b.pagina.evaluate(() => (window.__sim.config.guasto.entro = 3600));
     for (let i = 0; webgpu && i < 2; i++) {
       await rompi(b.pagina);
       await ripreso(b.pagina);

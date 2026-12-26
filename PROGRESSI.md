@@ -23,48 +23,73 @@ La Fase 7 è completa: **7A Suoni** e **7B Menu, addestramento e missioni 1-3** 
 
 **Commit di partenza: `6b17857`** (main, 25 dicembre 2026 sera, 350 test superati). Per tornare indietro basta ripartire da lì.
 
-Chi riprende: guardare la tabella, continuare dalla prima riga non chiusa, e leggere `docs/fase8.md`.
+Ogni voce di `docs/fase8.md` è **fatta** o **rimandata** (con il motivo). Le voci segnate "da confermare sull'iPad" sono fatte e provate nel cloud, dove però manca una scheda video vera.
 
 | Blocco | Cosa | Stato |
 |---|---|---|
-| 1.1 | Scheda video che si interrompe | **chiuso**: il motore grafico rinasce sulla stessa tela, volo e missione restano in memoria. Prova: `node tools/guasto.mjs` |
-| 1.2 | Voli lunghi, memoria | **chiuso**: `node tools/lunghi.mjs 12` (12 giri = mezz'ora di gioco), dal giro 8 in poi tutto fermo. Trovati e corretti due difetti veri: la corda ristesa in un altro posto dopo un volo "esplodeva" e il gioco si fermava con l'errore; i riflessi del cielo lasciavano in memoria una scena nuova a ogni cambio di luce |
-| 1.3 | Calore, qualità a piccoli passi | **chiuso**: risoluzione, poi erba e granelli che svaniscono piano, poi 30 costanti; l'attesa prima di riprovare raddoppia. Prove con un iPad finto in `test/comandi.test.ts` |
-| 1.4 | Pilota maldestro e stelle | **chiuso**: `node tools/missioni.mjs persone` fa giocare tutto a una persona normale, a una pratica e a una maldestra, con dita e controller: finiscono tutte ogni lezione e ogni missione. Tempi delle stelle presi da loro |
-| 2.1 | Singoli rallentamenti | **chiuso** (da confermare sull'iPad): i lavori pesanti che ogni tanto capitavano nello stesso fotogramma ora fanno a turno (`src/fx/turni.ts`); l'ombra delle montagne e l'erba si rifanno un pezzo alla volta; le funi si stendono in metà tempo. Si misura con `node tools/scatti.mjs` |
-| 2.2 | Scene pesanti più leggere | **chiuso**: edifici, auto, barche e mare si saltano nelle passate dove non se ne vede nemmeno un pezzo (`src/world/presenze.ts`), scogli lontani e granelli più leggeri. Triangoli: vista dal gancio un terzo in meno, ombre fino alla metà, immagine grande 8-14% in meno; foto uguali |
-| 2.3 | Primo caricamento sotto 40 MB | **chiuso**: da 44,3 a 37,7 MB. Le immagini nitide dei due elicotteri si scaricano durante il menu (`tools/dettagli.mjs`, `src/vehicles/dettagli.ts`) |
-| 3.1 | Planata con carico pesante | **chiuso**: il carico lasciato a terra in corsa striscia e si ferma (18 carichi su 18 interi). Prove in `test/planata.test.ts` |
-| 3.2 | Cielo in Volo libero | **chiuso**: pannello su tre righe basse, telecamera quasi rasoterra: il cielo riempie la metà alta |
-| 3.3 | Corda contro uno spigolo | **chiuso**: la corda del gancio si piega sullo spigolo di un edificio, scivola e tira da lì; tornando indietro si stacca. Prove in `test/corda.test.ts` |
-| 3.4 | Rilettura delle scritte | **chiuso**: rilette tutte, tre corrette; mai sotto i pollici (`interfaccia scritte`) |
-| 4a | Alberi lontani | **chiuso**: le foto degli alberi prendono luce e ombra vere, fanno ombra a terra e passano gradualmente da un lato all'altro |
-| 4b | Nuvola di polvere da lontano | **chiuso**: grandi volute al posto del contorno squadrato |
-| 4c | Viso delle persone | **chiuso**: occhi, naso, bocca, orecchie, una barba; mani e spalle arrotondate |
-| 4d | Cinghie molli | **chiuso**: pieghe rotonde, fettuccia di piatto. Prova in `test/funi.test.ts` |
-| 4e | Pezzetti di carta | **chiuso**: foglietti piegati che rotolano, qualcuno di cartone |
-| 4f | Maniche del pilota | **chiuso**, in tutti e due gli elicotteri: guardando in basso si vedono petto, braccia e mani interi (prima erano gusci vuoti) |
-| 4g | Tessuto dei sedili | **chiuso** (Seahawk): da vicino si vedono i fili della trama |
-| 5 | Controllo finale | **chiuso**: dieci difetti corretti, scene A-H confrontate (niente è peggiorato), pulizia e documenti fatti, tutti i controlli superati sulla versione finale, mezz'ora di volo compresa |
+| 1.1 | Scheda video che si interrompe | **fatta** (da confermare sull'iPad): il motore grafico rinasce sulla stessa tela, volo e missione restano in memoria. Prova: `node tools/guasto.mjs` |
+| 1.2 | Voli lunghi, memoria | **fatta**: `node tools/lunghi.mjs 12` (12 giri = mezz'ora di gioco), dal giro 8 in poi tutto fermo. Trovati e corretti due difetti veri: la corda ristesa in un altro posto dopo un volo "esplodeva" e il gioco si fermava con l'errore; i riflessi del cielo lasciavano in memoria una scena nuova a ogni cambio di luce |
+| 1.3 | Calore, qualità a piccoli passi | **fatta** (da confermare sull'iPad): risoluzione, poi erba e granelli che svaniscono piano, poi 30 costanti; l'attesa prima di riprovare raddoppia. Prove con un iPad finto in `test/comandi.test.ts` |
+| 1.4 | Pilota maldestro | **fatta**: `node tools/missioni.mjs persone` fa giocare una persona normale, una pratica e una maldestra: finiscono tutto ciò che giocano, nessuna missione si blocca. Tempi delle stelle allargati su di loro: la maldestra prende quasi sempre 2 o 3 stelle |
+| 1.4 bis | Stelle: 2 al primo tentativo, 3 con un po' di pratica | **rimandata**: la persona normale finta ne prende 3 già al primo colpo, quindi può essere troppo facile. Con le persone finte non si può fare meglio: in Primo volo e nella Gola la normale e la pratica differiscono di 6 secondi o meno. Servono i tempi veri dell'utente al primo tentativo; poi si cambiano solo i `tempi` in `src/missioni/dati.ts` |
+| 2.1 | Singoli rallentamenti | **fatta** (da confermare sull'iPad): i lavori pesanti che ogni tanto capitavano nello stesso fotogramma ora fanno a turno (`src/fx/turni.ts`); l'ombra delle montagne e l'erba si rifanno un pezzo alla volta; le funi si stendono in metà tempo. Si misura con `node tools/scatti.mjs` |
+| 2.2 | Scene pesanti più leggere | **fatta**: edifici, auto, barche e mare si saltano nelle passate dove non se ne vede nemmeno un pezzo (`src/world/presenze.ts`), scogli lontani e granelli più leggeri. Triangoli: vista dal gancio un terzo in meno, ombre fino alla metà, immagine grande 8-14% in meno; foto uguali |
+| 2.3 | Primo caricamento sotto 40 MB | **fatta**: da 44,3 a 37,7 MB. Le immagini nitide dei due elicotteri si scaricano durante il menu (`tools/dettagli.mjs`, `src/vehicles/dettagli.ts`) |
+| 3.1 | Planata con carico pesante | **fatta**: il carico lasciato a terra in corsa striscia e si ferma (18 carichi su 18 interi). Prove in `test/planata.test.ts` |
+| 3.2 | Cielo in Volo libero | **fatta**: pannello su tre righe basse, telecamera quasi rasoterra: il cielo riempie la metà alta |
+| 3.3 | Corda contro uno spigolo | **fatta**: la corda del gancio si piega sullo spigolo di un edificio, scivola e tira da lì; tornando indietro si stacca. Prove in `test/corda.test.ts` |
+| 3.3 bis | Corda su due spigoli insieme, attorno agli oggetti sciolti, e cavo del verricello | **rimandata**: con più pieghe la fisica della corda, che oggi ha due soli estremi, andrebbe riscritta, e la richiesta era di non renderla instabile |
+| 3.4 | Rilettura delle scritte | **fatta**: rilette tutte, tre corrette; mai sotto i pollici (`interfaccia scritte`) |
+| 4a | Alberi lontani | **fatta**: le foto degli alberi prendono luce e ombra vere, fanno ombra a terra e passano gradualmente da un lato all'altro |
+| 4b | Nuvola di polvere da lontano | **fatta**: grandi volute al posto del contorno squadrato |
+| 4c | Viso delle persone | **fatta**: occhi, naso, bocca, orecchie, una barba; mani e spalle arrotondate |
+| 4d | Cinghie molli | **fatta**: pieghe rotonde, fettuccia di piatto. Prova in `test/funi.test.ts` |
+| 4e | Pezzetti di carta | **fatta**: foglietti piegati che rotolano, qualcuno di cartone |
+| 4f | Maniche del pilota | **fatta**, in tutti e due gli elicotteri: guardando in basso si vedono petto, braccia e mani interi (prima erano gusci vuoti) |
+| 4g | Tessuto dei sedili | **fatta** (Seahawk): da vicino si vedono i fili della trama |
+| 4h | Casse piccole dentro il Chinook | **rimandata**: l'utente ha chiesto di lasciarle fuori |
+| 5.1 | Giocare tutto e correggere dieci difetti | **fatta**: menu, lezioni, 8 missioni, volo libero, impostazioni, foto, salvataggio, con dita e controller; i dieci difetti sono qui sotto, tutti corretti |
+| 5.2 | Scene di controllo A-H | **fatta**: rifatte con la versione di partenza e con quella finale, affiancate e misurate: nessuna è peggiorata, la G ha gli alberi lontani illuminati meglio |
+| 5.3 | Tutti i test | **fatta**: esiti qui sotto |
+| 5.4 | Pulizia e documenti | **fatta**: tolte due righe di codice mai usate; non c'erano file inutili sicuri da togliere. CLAUDE.md e PROGRESSI.md aggiornati; i crediti non cambiano, perché non è entrato materiale di altri |
+
+### Esito dei test sull'ultima versione
+
+Il codice di gioco è fermo dal commit `71a3b85`; dopo sono cambiati solo i documenti. Nessun test fallito.
+
+| Prova | Esito |
+|---|---|
+| Test veloci (fisica compresa) | 376 superati; uno solo saltato, come prima della Fase 8 |
+| Dita: interfaccia / lezioni e missioni | 183 su 183 / 14 su 14 |
+| Controller: comandi e menu / lezioni e missioni | 196 su 196 / 14 su 14 |
+| Missioni in Realistica / guai / mare / imprevisti | 18 su 18 / 11 su 11 / 11 su 11 / 12 su 12 |
+| Persone finte: maldestra, normale, pratica / normale col controller | 46 su 46 / 14 su 14 |
+| Fluido (non si ricostruisce nulla in volo) | 13 su 13 |
+| Confronto WebGPU e WebGL2 | superato |
+| Scheda video interrotta | 7 su 7 |
+| Mezz'ora di gioco, memoria | 9 su 9 |
+| Prova automatica, misure, peso, errore leggibile | 5 su 5 |
+| Suoni | superato |
+| Ricerca di fotogrammi pesanti | con due elicotteri il peggiore ha gli stessi triangoli del solito |
 
 ### I dieci difetti più evidenti, trovati giocando tutto con dita e controller (blocco 5)
 
-1. **Strumenti poco leggibili** su sabbia, cemento e cielo chiari: ora lettere, scala, barre e freccia del vento hanno un bordo scuro. Chiuso.
-2. **Numeri che trasparivano** dietro introduzione, voto, pausa, "Ora e meteo" e anteprima della foto: a gioco fermo restano solo paesaggio e pannello. Chiuso.
-3. **Pulsanti sopra la quota**: spostando le leve verso il centro, "Cala gancio" e "Hovering" coprivano velocità e quota. Ora si fermano accanto (`numeri` in `CONFIG.comandi`). Chiuso.
-4. **Consiglio fuori posto**: "Spingi avanti la leva destra per partire" restava anche con l'hovering acceso o la corda calata, a volte per sempre. Chiuso.
-5. **Vano del Chinook quasi nero** dalla telecamera Rampa: chi guarda da dentro trova le plafoniere accese, e un po' più forti. Chiuso.
-6. **Suggerimenti del controller** scritti sopra il testo che scorre, nelle pagine lunghe: ora hanno uno sfondo pieno. Chiuso.
-7. **"m dal suolo" sopra il mare**: ora "m dall'acqua", e il gancio "in acqua" invece che "a terra". Chiuso.
-8. **Nomi della mappa** nascosti dalla scritta in alto e dalla scheda in basso: si mettono altrove. Chiuso.
-9. **Pausa con parole tecniche** ("dal browser"): resta solo il motivo. Chiuso.
-10. **Voto su due righe di pulsanti** nelle missioni 5 e 6: ora una sola. Chiuso.
+1. **Strumenti poco leggibili** su sabbia, cemento e cielo chiari: ora lettere, scala, barre e freccia del vento hanno un bordo scuro. Corretto.
+2. **Numeri che trasparivano** dietro introduzione, voto, pausa, "Ora e meteo" e anteprima della foto: a gioco fermo restano solo paesaggio e pannello. Corretto.
+3. **Pulsanti sopra la quota**: spostando le leve verso il centro, "Cala gancio" e "Hovering" coprivano velocità e quota. Ora si fermano accanto (`numeri` in `CONFIG.comandi`). Corretto.
+4. **Consiglio fuori posto**: "Spingi avanti la leva destra per partire" restava anche con l'hovering acceso o la corda calata, a volte per sempre. Corretto.
+5. **Vano del Chinook quasi nero** dalla telecamera Rampa: chi guarda da dentro trova le plafoniere accese, e un po' più forti. Corretto.
+6. **Suggerimenti del controller** scritti sopra il testo che scorre, nelle pagine lunghe: ora hanno uno sfondo pieno. Corretto.
+7. **"m dal suolo" sopra il mare**: ora "m dall'acqua", e il gancio "in acqua" invece che "a terra". Corretto.
+8. **Nomi della mappa** nascosti dalla scritta in alto e dalla scheda in basso: si mettono altrove. Corretto.
+9. **Pausa con parole tecniche** ("dal browser"): resta solo il motivo. Corretto.
+10. **Voto su due righe di pulsanti** nelle missioni 5 e 6: ora una sola. Corretto.
 
 ### Decisioni prese stanotte
 
 - **Dopo un'interruzione della scheda video il volo riprende subito**, senza pausa: lo schermo resta coperto per qualche secondo con una spiegazione. Riparte un gradino più leggero. Se succede più di quattro volte in quattro minuti si smette di provare e compare il messaggio di prima, con "Riprova".
 - **Due stelle anche con una cosa andata male** (`src/missioni/voto.ts`): prima un solo incidente ne lasciava una anche a chi aveva volato bene. Con due cose andate male resta una stella. Tre stelle come prima.
-- **Tempi delle stelle** presi da persone finte (`node tools/missioni.mjs persone`), non più dal pilota perfetto: tre stelle a circa 1,15 volte il tempo di una persona normale, due a circa 1,85 volte.
+- **Tempi delle stelle** presi da persone finte (`node tools/missioni.mjs persone`), non più dal pilota perfetto: tre stelle a circa 1,15 volte il tempo di una persona normale, due a circa 1,85 volte. È una scelta larga: meglio una stella in più che una missione frustrante (vedi 1.4 bis).
 - **Planata**: il carico pesante, se la discesa è corretta, tocca prima dell'elicottero, si sgancia e striscia per qualche metro. Il modo di volare in planata non è cambiato.
 - **Corda sullo spigolo**: un solo spigolo alla volta, solo contro gli edifici fermi e solo per la corda del gancio (non per il verricello). Così la fisica resta stabile.
 - **Immagini nitide degli elicotteri** (cabina e fusoliera da vicino) scaricate mentre si guarda il menu: chi parte subito le vede arrivare dopo qualche secondo.
@@ -79,7 +104,7 @@ La Fase 8 è stata fatta di notte senza l'utente: **quasi nulla di ciò che c'è
 1. **I minimi di fotogrammi** in volo basso, con la corda e con due elicotteri (erano 45-47 con medie a 60): nel cloud si misura il lavoro, non il tempo. Se restano, guardare con `node tools/scatti.mjs` che cosa capita insieme.
 2. **Interruzione della scheda video**: provata interrompendola apposta in Chromium. Safari può comportarsi in un altro modo.
 3. **Calore**: i passi di qualità sono tarati su un iPad finto (`test/comandi.test.ts`). I valori stanno in `CONFIG.qualita`.
-4. **Tempi delle stelle** (`tempi` in `src/missioni/dati.ts`): vengono da tre persone finte.
+4. **Tempi delle stelle** (`tempi` in `src/missioni/dati.ts`): vengono da tre persone finte e sono larghi. Chiedere all'utente tempo e stelle del primo tentativo, poi stringerli (vedi 1.4 bis).
 5. **Le missioni 4-8**: l'utente ha approvato la 7C senza dire quali ha giocato, né con quali comandi.
 6. **Audio** che parte senza toccare lo schermo, schermo che resta acceso, salvataggio che resta dopo settimane senza aprire il gioco (Safari può rifiutare la richiesta di tenerlo).
 

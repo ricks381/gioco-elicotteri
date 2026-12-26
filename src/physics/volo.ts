@@ -99,6 +99,8 @@ export class Volo {
     aria: 0,
     /** Altezza delle ruote dalla superficie e quota sul livello del mare. */
     altezza: 0,
+    /** La superficie da cui si misura l'altezza è acqua. */
+    suAcqua: false,
     quota: 0,
     verticale: 0,
     /** Potenza richiesta: 1 = massimo. */
@@ -321,7 +323,9 @@ export class Volo {
     l.aria = Math.hypot(v.x - l.vento.x, v.z - l.vento.z);
     l.verticale = v.y;
     l.quota = posizione.y + this.dati.suolo;
-    l.altezza = l.quota - this.mondo.sotto(posizione.x, posizione.y, posizione.z, this.corpo).quota;
+    const sotto = this.mondo.sotto(posizione.x, posizione.y, posizione.z, this.corpo);
+    l.altezza = l.quota - sotto.quota;
+    l.suAcqua = !!sotto.acqua;
   }
 
   /** Lascia l'elicottero dov'è, con il motore che si spegne, oppure riprende i comandi. */

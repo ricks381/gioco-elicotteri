@@ -31,7 +31,16 @@ export function posto(nome: NomeComando, i: Impostazioni): { x: number; y: numbe
   const bordo = pulsante ? 92 : 100;
   // sopra il pulsante Gancio ci sono le due frecce della corda
   const cima = nome === 'gancio' ? 190 : 60;
-  return { x: Math.min(l - bordo, Math.max(bordo, x * l)), y: Math.min(a - 60, Math.max(cima, p.y * a)) };
+  const q = { x: Math.min(l - bordo, Math.max(bordo, x * l)), y: Math.min(a - 60, Math.max(cima, p.y * a)) };
+  // i pulsanti non coprono mai velocità, quota e corda, che stanno ai due lati del centro: ci si fermano accanto
+  const n = c.numeri;
+  const alto = nome === 'gancio' ? 112 : 34;
+  if (pulsante && q.y + 34 > a * n.cima - n.sopra && q.y - alto < a * n.cima + n.sotto) {
+    const lato = Math.sign(q.x - l / 2) || (destra === i.mancino ? -1 : 1);
+    const fuori = l / 2 + lato * (n.larghi + 86);
+    if (Math.abs(q.x - l / 2) < n.larghi + 86) q.x = Math.min(l - bordo, Math.max(bordo, fuori));
+  }
+  return q;
 }
 
 interface LevaViva {

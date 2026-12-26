@@ -33,7 +33,7 @@ async function scena(nome) {
       spia(GPURenderPassEncoder, 'drawIndexed', conta);
       spia(GPURenderPassEncoder, 'draw', conta);
       spia(GPUQueue, 'writeBuffer', (_b, _o, dati, _i, n) => (w.mega += (n === undefined ? dati.byteLength : n * (dati.BYTES_PER_ELEMENT ?? 1)) / 1e6));
-      spia(GPUQueue, 'writeTexture', (_d, dati) => (w.mega += dati.byteLength / 1e6));
+      spia(GPUQueue, 'writeTexture', (dove, dati) => (w.mega += (dati.byteLength / Math.max(1, dove.texture.depthOrArrayLayers)) / 1e6));
     });
     await b.vai(parametri);
     await b.pagina.waitForFunction(() => window.__sim.stato().volo, null, { timeout: 60_000 });

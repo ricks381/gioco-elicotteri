@@ -247,7 +247,11 @@ export function mostraMappa(gioco: Gioco, s: Sessione, ingressi: Ingressi, parti
       }
       c.setLineDash([]);
     }
-    const occupato: [number, number, number, number][] = [];
+    // i nomi stanno alla larga dalla scritta in alto e dalla scheda in basso
+    const occupato: [number, number, number, number][] = [aiuto, scheda].map((x) => {
+      const r = x.getBoundingClientRect();
+      return [r.left - 4, r.top - 4, r.right + 4, r.bottom + 4];
+    });
     // chi conta di più si disegna per ultimo e scrive il suo nome per primo
     for (const g of [...segni].reverse()) if (siVede(g)) simbolo(c, g);
     if (meta && meta.raggio * scala > 6) {
@@ -354,7 +358,7 @@ export function mostraMappa(gioco: Gioco, s: Sessione, ingressi: Ingressi, parti
     const w = c.measureText(testo).width;
     const alta = grande ? 11 : 9;
     // a destra del simbolo, poi a sinistra, sotto, sopra: il primo posto libero
-    const r = g.tipo === 'mio' ? 28 : 18;
+    const r = g.tipo === 'mio' ? 28 : 22;
     const posti: [number, number][] = [[x + r, y], [x - r - w, y], [x - w / 2, y + r + 8], [x - w / 2, y - r - 8]];
     const libero = posti.find(([a, b]) => a > 4 && a + w < largo - 4 && !occupato.some(([p, q, r, t]) => a < r && a + w > p && b - alta < t && b + alta > q));
     if (!libero) return;

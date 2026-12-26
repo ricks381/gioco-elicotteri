@@ -320,6 +320,8 @@ export const CONFIG = {
     zona: { dentro: 215, su: 175 },
     /** Posto delle leve, in frazioni dello schermo (la destra è allo specchio). */
     posto: { x: 0.125, y: 0.77 },
+    /** Dove stanno i numeri degli strumenti: a che altezza (frazione dello schermo), quanti punti sopra e sotto, e fin dove arrivano dal centro. */
+    numeri: { cima: 0.4, sopra: 36, sotto: 150, larghi: 352 },
     /** Comandi fini: quanto resta di ogni comando (0,4 = 40%). */
     fini: 0.4,
     /** Con l'hovering acceso la velocità richiesta non supera questi m/s. */
@@ -530,7 +532,7 @@ export const CONFIG = {
     /** Luminosità degli strumenti dell'abitacolo. */
     strumenti: 1.6,
     /** Luci del vano di carico del Chinook: quanto illuminano pareti e pavimento, e quanto si vedono accese le plafoniere. */
-    vano: 9,
+    vano: 13,
     plafoniere: 60,
   },
 

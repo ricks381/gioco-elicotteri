@@ -17,6 +17,10 @@ const LAMPADE: Record<string, { colore: number; tipo: Tipo; alone: number; ritar
   luce_vano: { colore: 0xffe2b8, tipo: 'vano', alone: 0 },
 };
 
+/** Il vano di carico del Chinook, nelle misure del modello: chi guarda da qui è dentro. */
+const VANO = new THREE.Box3(new THREE.Vector3(-1.35, -1.2, -5.3), new THREE.Vector3(1.35, 1.34, 7));
+const OCCHIO = new THREE.Vector3();
+
 interface Lampada {
   tipo: Tipo;
   ritardo: number;
@@ -80,8 +84,9 @@ export class Luci {
     const c = CONFIG.luci;
     this.tempo += dt;
     const giro = 60 / c.lampi;
-    // il vano si illumina quando si apre qualcosa, e con le luci accese
-    const vano = s.luci || s.portellone.t > 0 || s.porta.t > 0 ? 1 : 0;
+    // il vano si illumina quando si apre qualcosa, con le luci accese, e quando ci si guarda da dentro: al buio non si vedrebbe nulla
+    const qui = OCCHIO.copy(occhio).applyMatrix4(this.stato.inverso.value);
+    const vano = s.luci || s.portellone.t > 0 || s.porta.t > 0 || VANO.containsPoint(qui) ? 1 : 0;
     this.stato.vano.value += (vano - this.stato.vano.value) * (1 - Math.exp(-dt / 0.18));
     for (const l of this.lampade) {
       let quanto = 0;

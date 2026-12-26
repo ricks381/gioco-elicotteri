@@ -40,6 +40,8 @@ export class Strumenti {
   /** Verso e distanza della destinazione scelta sulla mappa. */
   private readonly meta = el('div', 'meta');
   private readonly tacca = el('i', 'tacca-meta');
+  /** Terra o acqua sotto le ruote. */
+  private readonly daCosa = el('span', '', 'm dal suolo');
   private daScrivere = 0;
 
   constructor() {
@@ -62,7 +64,7 @@ export class Strumenti {
       el('div', 'bussola', this.nastro, this.prua),
       this.meta,
       el('div', 'velocita', this.velocita, el('span', '', 'km/h')),
-      el('div', 'altezza', scala, el('div', '', this.altezza, el('span', '', 'm dal suolo'), this.verticale, this.quota)),
+      el('div', 'altezza', scala, el('div', '', this.altezza, this.daCosa, this.verticale, this.quota)),
       el('div', 'motore', this.potenza.corpo, this.giri.corpo, this.carburante.corpo, el('div', 'vento', el('span', 'nome', 'Vento'), el('div', '', this.freccia, this.vento))),
       this.corda,
       this.mirino,
@@ -115,6 +117,9 @@ export class Strumenti {
     if (scritta) scrivi(this.meta, `${lato < -40 ? '◀ ' : ''}${d.nome} · ${distanza(Math.hypot(d.x - p.x, d.z - p.z))}${lato > 40 ? ' ▶' : ''}`);
     scrivi(this.velocita, numero(l.suolo * 3.6));
     scrivi(this.altezza, numero(alto, alto < 10 ? 1 : 0));
+    const acqua = l.suAcqua;
+    const daCosa = acqua ? 'm dall’acqua' : 'm dal suolo';
+    scrivi(this.daCosa, daCosa);
     scrivi(this.quota, `quota ${numero(l.quota)} m`);
     const su = Math.abs(l.verticale) < 0.05 ? 0 : l.verticale;
     scrivi(this.verticale, `${su > 0 ? '▲' : su < 0 ? '▼' : '■'} ${numero(Math.abs(su), 1)} m/s`);
@@ -134,7 +139,7 @@ export class Strumenti {
     if (!corda.riposto) {
       const sotto = corda.altezza;
       scrivi(this.lunghezza, numero(corda.lunghezza, corda.lunghezza < 10 ? 1 : 0));
-      scrivi(this.sotto, sotto < 0.05 ? `${corda.carico ? 'carico' : 'gancio'} a terra` : `${corda.carico ? 'carico' : 'gancio'} a ${numero(sotto, sotto < 10 ? 1 : 0)} m`);
+      scrivi(this.sotto, sotto < 0.05 ? `${corda.carico ? 'carico' : 'gancio'} ${acqua ? 'in acqua' : 'a terra'}` : `${corda.carico ? 'carico' : 'gancio'} a ${numero(sotto, sotto < 10 ? 1 : 0)} m`);
       scrivi(this.oscilla, `oscilla ${numero(corda.inclinazione)}°`);
       const kg = corda.carico?.massa ?? 0;
       this.carico.corpo.hidden = !corda.carico;
@@ -143,6 +148,6 @@ export class Strumenti {
     }
     const gancio = s.telecamere.tipo === 'gancio';
     this.mirino.hidden = !gancio;
-    if (gancio) scrivi(this.mirino.firstElementChild as HTMLElement, corda.riposto ? `${numero(alto, 1)} m dal suolo` : `${corda.carico ? 'carico' : 'gancio'} a ${numero(corda.altezza, 1)} m`);
+    if (gancio) scrivi(this.mirino.firstElementChild as HTMLElement, corda.riposto ? `${numero(alto, 1)} ${daCosa}` : `${corda.carico ? 'carico' : 'gancio'} a ${numero(corda.altezza, 1)} m`);
   }
 }

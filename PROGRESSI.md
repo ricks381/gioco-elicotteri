@@ -45,7 +45,20 @@ Chi riprende: guardare la tabella, continuare dalla prima riga non chiusa, e leg
 | 4e | Pezzetti di carta | **chiuso**: foglietti piegati che rotolano, qualcuno di cartone |
 | 4f | Maniche del pilota | **chiuso**, in tutti e due gli elicotteri: guardando in basso si vedono petto, braccia e mani interi (prima erano gusci vuoti) |
 | 4g | Tessuto dei sedili | **chiuso** (Seahawk): da vicino si vedono i fili della trama |
-| 5 | Controllo finale | da fare |
+| 5 | Controllo finale | in corso: i dieci difetti qui sotto sono chiusi; restano scene A-H, tutti i test, pulizia e documenti |
+
+### I dieci difetti più evidenti, trovati giocando tutto con dita e controller (blocco 5)
+
+1. **Strumenti poco leggibili** su sabbia, cemento e cielo chiari: ora lettere, scala, barre e freccia del vento hanno un bordo scuro. Chiuso.
+2. **Numeri che trasparivano** dietro introduzione, voto, pausa, "Ora e meteo" e anteprima della foto: a gioco fermo restano solo paesaggio e pannello. Chiuso.
+3. **Pulsanti sopra la quota**: spostando le leve verso il centro, "Cala gancio" e "Hovering" coprivano velocità e quota. Ora si fermano accanto (`numeri` in `CONFIG.comandi`). Chiuso.
+4. **Consiglio fuori posto**: "Spingi avanti la leva destra per partire" restava anche con l'hovering acceso o la corda calata, a volte per sempre. Chiuso.
+5. **Vano del Chinook quasi nero** dalla telecamera Rampa: chi guarda da dentro trova le plafoniere accese, e un po' più forti. Chiuso.
+6. **Suggerimenti del controller** scritti sopra il testo che scorre, nelle pagine lunghe: ora hanno uno sfondo pieno. Chiuso.
+7. **"m dal suolo" sopra il mare**: ora "m dall'acqua", e il gancio "in acqua" invece che "a terra". Chiuso.
+8. **Nomi della mappa** nascosti dalla scritta in alto e dalla scheda in basso: si mettono altrove. Chiuso.
+9. **Pausa con parole tecniche** ("dal browser"): resta solo il motivo. Chiuso.
+10. **Voto su due righe di pulsanti** nelle missioni 5 e 6: ora una sola. Chiuso.
 
 ### Decisioni prese stanotte
 

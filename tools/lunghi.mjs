@@ -7,8 +7,8 @@ import { montaPilota, preparaMani } from './pilota.mjs';
 const GIRI = Number(process.argv[2] ?? 12);
 /** Da quale giro si comincia: per ripetere solo quello che si è rotto. */
 const PRIMO = Number(process.argv[3] ?? 0);
-/** I primi giri servono a caricare ciò che si prepara una volta sola. Da lì in poi quanto può crescere in tutto. */
-const RODAGGIO = 4;
+/** Nei primi otto giri ogni volta c'è una missione mai vista, che porta in memoria luoghi e oggetti suoi: restano, ed è giusto. Da lì in poi quanto può crescere in tutto. */
+const RODAGGIO = 8;
 const LIMITI = { js: 1.5, wasm: 0, grafica: 1, immagini: 0, forme: 0, programmi: 0, elementi: 20, ascoltatori: 5, corpi: 0 };
 
 const b = await apri({ schermo: { width: 590, height: 410 } });

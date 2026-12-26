@@ -720,6 +720,8 @@ export const CONFIG = {
     /** Quanto sono chiare le foglie (1 = come nelle foto di partenza) e quanto il sole le attraversa in controluce. */
     chiarezza: 0.48,
     controluce: 0.05,
+    /** Le foto da lontano non hanno le ombre di una fronda sull'altra: si scuriscono un po' per pareggiare il modello. */
+    lontaneChiare: 0.85,
     /** Non si disegna più ciò che appare più piccolo di così: altezza divisa per distanza. */
     minuscola: 0.0022,
     /** Quale versione rimpicciolita della foto usare: più alto = più sfocata e più stabile. */

@@ -110,6 +110,21 @@ export class Imbraco {
     }
   }
 
+  /** Forma da disegnare, a metà strada `k` tra gli ultimi due passi: pieghe smussate, ma sempre fuori dall'oggetto. */
+  morbida(t: Tirante, k: number): Float64Array {
+    let x = t.prima.map((p, i) => p + (t.x[i]! - p) * k);
+    for (let giro = 0; giro < 2; giro++) {
+      const da = x;
+      x = da.map((q, i) => (i < 3 || i >= da.length - 3 ? q : q + 0.25 * (da[i - 3]! - 2 * q + da[i + 3]!)));
+      for (let i = 1; i < NODI - 1; i++) {
+        this.fuori(x, i * 3, RAGGIO * 0.6);
+        // tra due scatole sovrapposte non c'è un fuori: lì resta dov'era
+        if (this.fuori(x, i * 3, RAGGIO * 0.5, true)) for (let a = 0; a < 3; a++) x[i * 3 + a] = da[i * 3 + a]!;
+      }
+    }
+    return x;
+  }
+
   private cima(): number {
     return Math.max(...this.dati.scafo.map((s) => s.centro[1] + s.mezzi[1]));
   }

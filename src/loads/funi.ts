@@ -22,7 +22,12 @@ export interface Linea {
   taglia?: number;
   /** Quante sezioni tra un punto e l'altro. */
   fitta?: number;
+  /** Cinghia molle: più sezioni solo nelle pieghe (al massimo `fitta`), e la fettuccia si posa di piatto. */
+  molle?: boolean;
 }
+
+/** Piega, in radianti, che una cinghia molle fa tra una sezione e l'altra. */
+const GRADINO = 0.2;
 
 /** Disegno di tutte e tre le trame, una accanto all'altra: colore (alfa = ruvidità) e rilievo. */
 function trame(): { colore: THREE.DataTexture; rilievo: THREE.DataTexture } {
@@ -185,9 +190,11 @@ export class Funi {
     };
     const centri: THREE.Vector3[] = [];
     const tratti = chiusa ? n : n - 1;
+    const verso = (i: number) => new THREE.Vector3(punto(i + 1, 0) - punto(i - 1, 0), punto(i + 1, 1) - punto(i - 1, 1), punto(i + 1, 2) - punto(i - 1, 2));
     for (let i = 0; i < tratti; i++) {
-      for (let s = 0; s < fitta; s++) {
-        const t = s / fitta;
+      const quante = l.molle ? THREE.MathUtils.clamp(Math.ceil(verso(i).angleTo(verso(i + 1)) / GRADINO), 1, fitta) : fitta;
+      for (let s = 0; s < quante; s++) {
+        const t = s / quante;
         const q = [0, 1, 2].map((k) => {
           const [a, b, c, d] = [punto(i - 1, k), punto(i, k), punto(i + 1, k), punto(i + 2, k)];
           return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
@@ -215,6 +222,7 @@ export class Funi {
     const tangente = new THREE.Vector3();
     const x = new THREE.Vector3();
     const y = new THREE.Vector3();
+    const piatta = new THREE.Vector3();
     const inizio = this.v;
     const posto = POSTO[l.trama];
     const metallo = l.trama === 'acciaio' ? 0.75 : 0;
@@ -226,6 +234,12 @@ export class Funi {
       tangente.normalize();
       // la fettuccia resta con la faccia larga di piatto; le altre portano avanti la loro direzione senza avvitarsi
       if (i === 0) x.set(0, 1, 0).cross(tangente);
+      if (l.molle && l.trama === 'fettuccia') {
+        // molle si posa con la faccia larga verso l'alto, senza mai girarsi di colpo
+        piatta.set(0, 1, 0).cross(tangente);
+        if (piatta.dot(x) < 0) piatta.negate();
+        x.lerp(piatta, 0.55 * piatta.length());
+      }
       if (x.lengthSq() < 1e-4) x.set(1, 0, 0);
       x.addScaledVector(tangente, -x.dot(tangente)).normalize();
       y.copy(tangente).cross(x);

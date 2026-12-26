@@ -24,8 +24,8 @@ const RITROVI: readonly (readonly Dove[])[] = [
 
 const VESTITI: readonly Vestito[] = [
   { giacca: '#a83a2c', calzoni: '#2e3a4d', testa: '#e0b84a', pelle: '#c08e6b' },
-  { giacca: '#2f6f8f', calzoni: '#57503f', testa: '#3a2a20', pelle: '#a87452' },
-  { giacca: '#d8a02e', calzoni: '#33363b', testa: '#6d7f86', pelle: '#cf9f7e' },
+  { giacca: '#2f6f8f', calzoni: '#57503f', testa: '#3a2a20', pelle: '#a87452', capelli: '#2a1d15', barba: true },
+  { giacca: '#d8a02e', calzoni: '#33363b', testa: '#6d7f86', pelle: '#cf9f7e', capelli: '#7a5a38' },
 ];
 
 /** Le persone a terra che salutano chi vola: tre in tutto, in un disegno solo, spostate dove si sta andando. */

@@ -546,6 +546,8 @@ export const CONFIG = {
 
   /** Vernice, vetri e sporco degli elicotteri. */
   aspetto: {
+    /** Larghezza di un filo della stoffa dei sedili del Seahawk, in metri: si vede solo da vicino. */
+    filo: 0.0022,
     /** Quanto la vernice riflette di sbieco (0 = velluto, 1 = plastica) e quanto è chiara rispetto al disegno originale. */
     riflesso: 0.4,
     tinta: { seahawk: 0.78, ch47: 0.38 },

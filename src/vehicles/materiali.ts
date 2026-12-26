@@ -106,7 +106,8 @@ function vernice(m: THREE.MeshStandardMaterial, stato: Stato, dentro: boolean): 
   const usura = maschera.g.mul(c.usura);
   const sporco = maschera.b.mul(c.sporco);
 
-  let col = base.mul(m.name === 'pale' ? c.tintaPale : !dentro ? c.tinta[stato.id] : plancia ? c.tintaPlancia : abitacolo ? c.tintaAbitacolo : 1).mul(grana.mul(0.09).add(1)).add(segni.r.mul(0.022));
+  const stoffa = m.name === 'abitacolo' && stato.id === 'seahawk' ? tessuto(stato, base) : base;
+  let col = stoffa.mul(m.name === 'pale' ? c.tintaPale : !dentro ? c.tinta[stato.id] : plancia ? c.tintaPlancia : abitacolo ? c.tintaAbitacolo : 1).mul(grana.mul(0.09).add(1)).add(segni.r.mul(0.022));
   col = mix(col, color(0x9a9d97), usura.mul(0.6));
   col = mix(col, col.mul(vec3(0.42, 0.38, 0.33)), sporco);
   // le fessure restano scure anche al sole
@@ -154,6 +155,35 @@ function luceVano(stato: Stato, colore: Tre, ombra: THREE.Node<'float'>): Tre {
   return colore.mul(vec3(1, 0.9, 0.74)).mul(diretta).mul(macchie).mul(nelVano(p)).mul(ombra).mul(stato.vano).mul(CONFIG.luci.vano);
 }
 type Tre = THREE.Node<'vec3'>;
+
+/** Dove stanno i sedili dei piloti del Seahawk: metà distanza tra i due, mezza misura e centro, in metri. */
+const SEDILI = { x: 0.5, mezzo: [0.27, 0.62, 0.42], centro: [0, -0.12, -2.5] } as const;
+
+/** Stoffa dei sedili: il disegno originale è sfocato da meno di mezzo metro, qui da vicino si aggiungono i fili della trama. */
+function tessuto(stato: Stato, base: Tre): Tre {
+  return Fn(() => {
+    const col = base.toVar();
+    const d = positionView.length();
+    const p = stato.inverso.mul(vec4(positionWorld, 1)).xyz.toVar();
+    const dal = vec3(p.x.abs().sub(SEDILI.x), p.y.sub(SEDILI.centro[1]), p.z.sub(SEDILI.centro[2])).abs();
+    If(d.lessThan(1.1).and(dal.x.lessThan(SEDILI.mezzo[0])).and(dal.y.lessThan(SEDILI.mezzo[1])).and(dal.z.lessThan(SEDILI.mezzo[2])), () => {
+      const n = stato.inverso.mul(vec4(normalWorld, 0)).xyz.abs();
+      const q = select(n.y.greaterThan(max(n.x, n.z)), p.xz, select(n.x.greaterThan(n.z), p.zy, p.xy)).mul(1 / CONFIG.aspetto.filo).toVar();
+      // tela: un filo sopra e uno sotto, a turno; ognuno è tondo, chiaro al centro e scuro dove passa sotto
+      const cella = q.floor();
+      const o = q.fract().sub(0.5).toVar();
+      const sopra = cella.x.add(cella.y).mod(2).abs().greaterThan(0.5);
+      const lungo = select(sopra, o.x, o.y);
+      const largo = select(sopra, o.y, o.x);
+      const filo = largo.mul(Math.PI).cos().mul(lungo.mul(Math.PI).cos().mul(0.45).add(0.55));
+      // le righe chiare e scure del disegno si fanno più nette, come fili di due colori
+      const l = base.dot(vec3(0.3, 0.6, 0.1));
+      const netto = base.mul(smoothstep(0.02, 0.2, l).mul(0.6).add(0.62));
+      col.assign(mix(base, netto.mul(filo.mul(1.15).add(0.42)), smoothstep(1.1, 0.5, d)));
+    });
+    return col;
+  })();
+}
 
 /**
  * Gocce sui vetri: ognuna è una piccola lente che mostra il mondo capovolto, chiara in basso e scura in alto.

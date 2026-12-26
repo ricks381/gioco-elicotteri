@@ -28,6 +28,7 @@ import { Onde } from '../physics/onde';
 import { BASE, postoElicottero } from '../world/luoghi';
 import { caricaPiante, FILE_PIANTE, Vegetazione } from '../world/piante';
 import { insegui } from '../physics/numeri';
+import { presenze } from '../world/presenze';
 import type { Rilievo } from '../world/rilievo';
 import type { Suolo } from '../world/suolo';
 import { caricaSuperfici, FILE_SUPERFICI } from '../world/superfici';
@@ -212,6 +213,7 @@ export class Gioco {
     scena.add(this.effetti.granelli.mesh, this.pioggia.gruppo, this.segnale.mesh);
     this.riquadro.superflui = ['granelli', 'pioggia', 'erba', 'gabbiani', 'aria', 'maniche', 'barche-largo'].map((n) => scena.getObjectByName(n)!);
     this.riquadro.orizzonte = { terra: scena.getObjectByName('orizzonte')!, lato: this.rilievo.lato };
+    this.riquadro.mare = { acqua: this.mare.mesh, altezza: (x, z) => this.rilievo.altezza(x, z) };
     for (const id of ID_ELICOTTERI) scena.add(this.elicotteri.get(id)!.radice);
     this.alPosto();
     this.cielo.imposta(this.oraGiorno, this.meteo);
@@ -742,7 +744,7 @@ export class Gioco {
     const prima = { d: conta.drawCalls, t: conta.triangles };
     this.riquadro.disegna(this.turni.vistaGancio);
     this.composizione.sulMondo(() => {
-      renderer.render(scena, camera);
+      presenze.per(camera, () => renderer.render(scena, camera));
       this.lavoro = { disegni: conta.drawCalls - prima.d, triangoli: Math.round(conta.triangles - prima.t) };
     });
     this.composizione.finisci(camera);

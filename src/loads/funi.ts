@@ -26,6 +26,9 @@ export interface Linea {
   molle?: boolean;
 }
 
+/** Coseno e seno di ogni punto attorno alla fune, per le funi a 6 e a 8 lati. */
+const GIRI: Record<number, Float64Array> = Object.fromEntries([6, 8].map((lati) => [lati, Float64Array.from({ length: (lati + 1) * 2 }, (_, i) => (i % 2 ? Math.sin : Math.cos)((Math.floor(i / 2) / lati) * Math.PI * 2))]));
+
 /** Piega, in radianti, che una cinghia molle fa tra una sezione e l'altra. */
 const GRADINO = 0.2;
 
@@ -219,6 +222,9 @@ export class Funi {
     }
     const lati = l.trama === 'fettuccia' ? 6 : 8;
     if (this.v + centri.length * (lati + 1) > this.massimo) return false;
+    // senza oggetti nuovi nel giro più interno: sono decine di migliaia di punti
+    const { pos, fuori, nor, tinta, indici } = this;
+    const giro = GIRI[lati]!;
     const tangente = new THREE.Vector3();
     const x = new THREE.Vector3();
     const y = new THREE.Vector3();
@@ -243,25 +249,39 @@ export class Funi {
       if (x.lengthSq() < 1e-4) x.set(1, 0, 0);
       x.addScaledVector(tangente, -x.dot(tangente)).normalize();
       y.copy(tangente).cross(x);
+      const q = centri[i]!;
       for (let j = 0; j <= lati; j++) {
-        const a = (j / lati) * Math.PI * 2;
-        const [c, s] = [Math.cos(a), Math.sin(a)];
+        const c = giro[j * 2]!;
+        const s = giro[j * 2 + 1]!;
         const v = this.v++;
-        const f = [0, 1, 2].map((k) => x.getComponent(k) * c * l.largo + y.getComponent(k) * s * l.spesso);
-        const m = [0, 1, 2].map((k) => x.getComponent(k) * c * l.spesso + y.getComponent(k) * s * l.largo);
-        const lungo = Math.hypot(m[0]!, m[1]!, m[2]!);
-        for (let k = 0; k < 3; k++) {
-          this.pos[v * 3 + k] = centri[i]!.getComponent(k);
-          this.fuori[v * 3 + k] = f[k]!;
-          this.nor[v * 3 + k] = m[k]! / lungo;
-        }
+        const [cl, sl, cs, ss] = [c * l.largo, s * l.largo, c * l.spesso, s * l.spesso];
+        const [mx, my, mz] = [x.x * cs + y.x * sl, x.y * cs + y.y * sl, x.z * cs + y.z * sl];
+        const lungo = Math.sqrt(mx * mx + my * my + mz * mz);
+        const w = v * 3;
+        pos[w] = q.x;
+        pos[w + 1] = q.y;
+        pos[w + 2] = q.z;
+        fuori[w] = x.x * cl + y.x * ss;
+        fuori[w + 1] = x.y * cl + y.y * ss;
+        fuori[w + 2] = x.z * cl + y.z * ss;
+        nor[w] = mx / lungo;
+        nor[w + 1] = my / lungo;
+        nor[w + 2] = mz / lungo;
         this.uv[v * 2] = (posto + 0.004 + 0.992 * (j / lati)) / 3;
         this.uv[v * 2 + 1] = dalFondo[i]! / PASSO[l.trama];
-        this.tinta.set([l.colore.r, l.colore.g, l.colore.b, metallo], v * 4);
+        tinta[v * 4] = l.colore.r;
+        tinta[v * 4 + 1] = l.colore.g;
+        tinta[v * 4 + 2] = l.colore.b;
+        tinta[v * 4 + 3] = metallo;
         if (i > 0 && j < lati) {
-          const [q, p] = [inizio + i * (lati + 1) + j, inizio + (i - 1) * (lati + 1) + j];
-          this.indici.set([p, p + 1, q, p + 1, q + 1, q], this.i);
-          this.i += 6;
+          const k = inizio + i * (lati + 1) + j;
+          const p = k - lati - 1;
+          indici[this.i++] = p;
+          indici[this.i++] = p + 1;
+          indici[this.i++] = k;
+          indici[this.i++] = p + 1;
+          indici[this.i++] = k + 1;
+          indici[this.i++] = k;
         }
       }
     }

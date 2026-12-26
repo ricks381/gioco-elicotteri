@@ -3,6 +3,7 @@ import { add, float, Fn, If, interleavedGradientNoise, lightShadowMatrix, max, m
 import { CONFIG } from '../config';
 import { limita } from '../physics/numeri';
 import type { Coppia, Numero, Quaterna, Terna } from './tipi';
+import { presenze } from '../world/presenze';
 import type { Turni } from './turni';
 
 /** Strati della scena: ogni mappa delle ombre disegna solo i suoi. La telecamera li vede tutti. */
@@ -92,9 +93,19 @@ class Mappa extends THREE.ShadowNode {
     this.centro.copy(centro);
   }
 
+  /** Le schede video per cui la mappa è già stata disegnata una volta con tutto dentro. */
+  private readonly pronte = new WeakSet<THREE.WebGPURenderer>();
+
   renderShadow(frame: { renderer: THREE.WebGPURenderer }): void {
     this.shadow.camera.layers.mask = this.strati;
-    (THREE.ShadowNode.prototype as unknown as { renderShadow(f: unknown): void }).renderShadow.call(this, frame);
+    const disegna = () => (THREE.ShadowNode.prototype as unknown as { renderShadow(f: unknown): void }).renderShadow.call(this, frame);
+    // la prima volta si disegna tutto: così i programmi della scheda video sono già pronti quando un'auto entrerà nella mappa
+    if (!this.pronte.has(frame.renderer)) {
+      this.pronte.add(frame.renderer);
+      return disegna();
+    }
+    this.shadow.updateMatrices(this.luce);
+    presenze.per(this.shadow.camera, disegna);
   }
 
   override updateShadow(frame: THREE.NodeFrame): void {

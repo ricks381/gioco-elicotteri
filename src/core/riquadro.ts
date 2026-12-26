@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { positionGeometry, texture, uniform, uv, vec2, vec4 } from 'three/tsl';
 import { CONFIG } from '../config';
 import { vedeTutto } from '../fx/ombre';
+import { presenze } from '../world/presenze';
 import { limita } from '../physics/numeri';
 import type { Corda } from '../physics/corda';
 import type { Motore } from './motore';
@@ -25,6 +26,27 @@ export function vedeOltre(camera: THREE.PerspectiveCamera, lato: number): boolea
   });
 }
 
+/** Da qui si vede solo terra asciutta? Si guarda il suolo sotto l'inquadratura, a quadretti, con un margine attorno. */
+export function soloTerra(camera: THREE.PerspectiveCamera, altezza: (x: number, z: number) => number): boolean {
+  const { position: p } = camera;
+  const v = new THREE.Vector3();
+  const lati = [Infinity, -Infinity, Infinity, -Infinity] as [number, number, number, number];
+  for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+    v.set(x, y, 0.5).unproject(camera).sub(p);
+    if (v.y >= 0 || p.y <= 0) return false;
+    v.multiplyScalar(-p.y / v.y);
+    if (v.length() > 900) return false;
+    lati[0] = Math.min(lati[0], p.x + v.x);
+    lati[1] = Math.max(lati[1], p.x + v.x);
+    lati[2] = Math.min(lati[2], p.z + v.z);
+    lati[3] = Math.max(lati[3], p.z + v.z);
+  }
+  const [x0, x1, z0, z1] = [lati[0] - 10, lati[1] + 10, lati[2] - 10, lati[3] + 10];
+  const n = 9;
+  for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) if (altezza(x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * j) / n) < 2.5) return false;
+  return true;
+}
+
 /** Vista dal gancio in un angolo dello schermo: una seconda telecamera sotto la pancia, disegnata ogni due fotogrammi. */
 export class Riquadro {
   /** Dove mostrarlo; null = spento. Lo decide l'interfaccia. */
@@ -33,6 +55,8 @@ export class Riquadro {
   superflui: THREE.Object3D[] = [];
   /** Il terreno oltre la mappa, larga `lato` metri: si disegna solo se da qui si vede, altrimenti sul bordo ci sarebbe un buco nero. */
   orizzonte: { terra: THREE.Object3D; lato: number } | null = null;
+  /** Il mare, e la quota del suolo in un punto: sopra la terraferma si salta. */
+  mare: { acqua: THREE.Object3D; altezza: (x: number, z: number) => number } | null = null;
   readonly camera = new THREE.PerspectiveCamera(45, 4 / 3, CONFIG.disegno.vicino, 3000);
   /**
    * Deve avere le stesse caratteristiche dell'immagine grande, spazio colore compreso: se ne cambia anche una sola,
@@ -116,10 +140,10 @@ export class Riquadro {
     // le ombre sono quelle dell'immagine grande: ogni mappa si disegna una volta sola per fotogramma
     const prima = renderer.getRenderTarget();
     renderer.setRenderTarget(this.immagine);
-    const o = this.orizzonte;
-    const tolti = [this.quadro, ...this.superflui, ...(o && !vedeOltre(this.camera, o.lato) ? [o.terra] : [])].filter((x) => x.visible);
+    const { orizzonte: o, mare: m } = this;
+    const tolti = [this.quadro, ...this.superflui, ...(o && !vedeOltre(this.camera, o.lato) ? [o.terra] : []), ...(m && soloTerra(this.camera, m.altezza) ? [m.acqua] : [])].filter((x) => x.visible);
     for (const o of tolti) o.visible = false;
-    renderer.render(scena, this.camera);
+    presenze.per(this.camera, () => renderer.render(scena, this.camera));
     for (const o of tolti) o.visible = true;
     renderer.setRenderTarget(prima);
     this.pronta = true;

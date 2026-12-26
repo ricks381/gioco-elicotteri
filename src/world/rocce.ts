@@ -53,8 +53,8 @@ function pietra(seme: number, dettaglio: number): THREE.BufferGeometry {
   return g;
 }
 
-/** Fin dove arriva ogni dettaglio, in metri: pietra intera, media, semplice. */
-const FASCE = [38, 150, 3500] as const;
+/** Fin dove arriva ogni dettaglio, in metri: pietra intera, media, semplice, e pochi triangoli per quelle grandi come una formica. */
+const FASCE = [38, 150, 550, 3500] as const;
 
 interface Luogo {
   livelli: { mesh: THREE.Mesh; g: THREE.InstancedBufferGeometry; posto: THREE.InstancedBufferAttribute; forma: THREE.InstancedBufferAttribute }[];
@@ -70,7 +70,7 @@ interface Luogo {
 export class Rocce {
   readonly gruppo = new THREE.Group();
   private readonly materiale: THREE.MeshStandardNodeMaterial;
-  private readonly forme = [pietra(5, 3), pietra(5, 2), pietra(5, 1)] as const;
+  private readonly forme = [pietra(5, 3), pietra(5, 2), pietra(5, 1), pietra(5, 0)] as const;
   private readonly luoghi: Luogo[] = [];
 
   constructor({ colore }: Superfici) {
@@ -141,17 +141,17 @@ export class Rocce {
   aggiorna(camera: THREE.Vector3): void {
     for (const l of this.luoghi) {
       const via = camera.distanceTo(l.centro) - l.raggio;
-      if (via > FASCE[2]) {
+      if (via > FASCE[3]) {
         for (const { mesh } of l.livelli) mesh.visible = false;
         continue;
       }
       // da lontano basta guardare ogni tanto; da vicino ogni pochi metri
       if (camera.distanceTo(l.da) < Math.max(4, via * 0.2)) continue;
       l.da.copy(camera);
-      const quante = [0, 0, 0];
+      const quante = [0, 0, 0, 0];
       for (let i = 0; i < l.posto.length; i += 4) {
         const d = Math.hypot(l.posto[i]! - camera.x, l.posto[i + 1]! - camera.y, l.posto[i + 2]! - camera.z);
-        const k = d < FASCE[0] ? 0 : d < FASCE[1] ? 1 : 2;
+        const k = d < FASCE[0] ? 0 : d < FASCE[1] ? 1 : d < FASCE[2] ? 2 : 3;
         const v = l.livelli[k]!;
         const n = quante[k]!++ * 4;
         for (let j = 0; j < 4; j++) {

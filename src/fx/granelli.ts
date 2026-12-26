@@ -35,6 +35,8 @@ export class Granelli {
   readonly mesh: THREE.Mesh;
   private readonly tempo = uniform(0);
   private readonly testa = uniform(0);
+  /** Quanti ce ne sono dove il terreno ne alza di più. */
+  private readonly pieno = uniform(CONFIG.polvere.granelli);
   private readonly posti = Array.from({ length: RICORDI }, () => new THREE.Vector4());
   private readonly forze = Array.from({ length: RICORDI }, () => new THREE.Vector4(0, 0, 8, 0));
   /** Per spicchio: che granello, quanti, vento da cui comincia. */
@@ -70,7 +72,8 @@ export class Granelli {
         const s0 = caso(4, volta).mul(1.35).add(0.4).toVar();
         const dove = int(a.mul(SPICCHI).floor().clamp(0, SPICCHI - 1)).add(select(s0.greaterThan(1.05), int(SPICCHI), int(0))).toVar();
         const settore = prendi(settori as never, dove).toVar();
-        If(caso(5, volta).lessThan(settore.y), () => {
+        // dove se ne alzano pochi volano solo i primi della fila: gli altri non si mandano nemmeno alla scheda video
+        If(float(id).add(0.5).div(this.pieno).lessThan(settore.y), () => {
           const che = int(settore.x.add(0.5)).toVar();
           const forma = prendi(forme as never, che).toVar();
           const colore = prendi(tinte as never, che).toVar();
@@ -174,7 +177,8 @@ export class Granelli {
     this.tempo.value = tempo % 4096;
     this.testa.value = this.indice;
     this.mesh.visible = this.tempo.value - this.ultimo < RICORDI * OGNI && this.tempo.value >= this.ultimo;
-    (this.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount = Math.round(CONFIG.polvere.granelli * quanti);
+    this.pieno.value = CONFIG.polvere.granelli * quanti;
+    (this.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount = Math.ceil(this.pieno.value * Math.max(0.001, ...this.settori.map((s) => s.y)));
   }
 
   svuota(): void {

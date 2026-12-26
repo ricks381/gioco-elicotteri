@@ -31,8 +31,8 @@ Chi riprende: guardare la tabella, continuare dalla prima riga non chiusa, e leg
 | 1.2 | Voli lunghi, memoria | **chiuso**: `node tools/lunghi.mjs 12` (12 giri = mezz'ora di gioco), dal giro 8 in poi tutto fermo. Trovati e corretti due difetti veri: la corda ristesa in un altro posto dopo un volo "esplodeva" e il gioco si fermava con l'errore; i riflessi del cielo lasciavano in memoria una scena nuova a ogni cambio di luce |
 | 1.3 | Calore, qualità a piccoli passi | **chiuso**: risoluzione, poi erba e granelli che svaniscono piano, poi 30 costanti; l'attesa prima di riprovare raddoppia. Prove con un iPad finto in `test/comandi.test.ts` |
 | 1.4 | Pilota maldestro e stelle | **chiuso**: `node tools/missioni.mjs persone` fa giocare tutto a una persona normale, a una pratica e a una maldestra, con dita e controller: finiscono tutte ogni lezione e ogni missione. Tempi delle stelle presi da loro |
-| 2.1 | Singoli rallentamenti | da fare |
-| 2.2 | Scene pesanti più leggere | da fare |
+| 2.1 | Singoli rallentamenti | **chiuso** (da confermare sull'iPad): i lavori pesanti che ogni tanto capitavano nello stesso fotogramma ora fanno a turno (`src/fx/turni.ts`); l'ombra delle montagne e l'erba si rifanno un pezzo alla volta; le funi si stendono in metà tempo. Si misura con `node tools/scatti.mjs` |
+| 2.2 | Scene pesanti più leggere | **chiuso**: edifici, auto, barche e mare si saltano nelle passate dove non se ne vede nemmeno un pezzo (`src/world/presenze.ts`), scogli lontani e granelli più leggeri. Triangoli: vista dal gancio un terzo in meno, ombre fino alla metà, immagine grande 8-14% in meno; foto uguali |
 | 2.3 | Primo caricamento sotto 40 MB | **chiuso**: da 44,3 a 37,4 MB. Le immagini nitide dei due elicotteri si scaricano durante il menu (`tools/dettagli.mjs`, `src/vehicles/dettagli.ts`) |
 | 3.1 | Planata con carico pesante | **chiuso**: il carico lasciato a terra in corsa striscia e si ferma (18 carichi su 18 interi). Prove in `test/planata.test.ts` |
 | 3.2 | Cielo in Volo libero | **chiuso**: pannello su tre righe basse, telecamera quasi rasoterra: il cielo riempie la metà alta |

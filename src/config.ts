@@ -655,6 +655,12 @@ export const CONFIG = {
     /** Grumi nella foschia: differenza tra dove è fitta e dove è rada (0-1), e quanto si stacca il lato in luce da quello in ombra. */
     contrasto: 0.7,
     rilievo: 2.6,
+    /**
+     * Vista da lontano la nuvola si gonfia in grandi volute, e il bordo rado svanisce tra l'una e l'altra.
+     * `metri` = distanza a cui comincia e a cui è completo; `largo` = quattro volute, in metri; `morde` = fittezza (1/m) sotto cui il bordo si strappa;
+     * `sposta` = metri di cui le volute piegano il contorno.
+     */
+    daLontano: { metri: [70, 130], largo: 95, morde: 0.02, sposta: 34 },
     /** Quanta luce lascia passare di lato: più alto = lato in ombra più scuro. */
     ombra: 1.4,
     /** Turbolenza che rimescola le nuvole, rispetto alla velocità dell'aria lì attorno. */

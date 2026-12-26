@@ -42,7 +42,6 @@ export class Riquadro {
   private readonly immagine = new THREE.RenderTarget(4, 3, { type: THREE.HalfFloatType, samples: 4, colorSpace: THREE.LinearSRGBColorSpace });
   private readonly posto = uniform(new THREE.Vector4());
   private readonly quadro: THREE.Mesh;
-  private turno = 0;
   private pronta = false;
 
   constructor(private readonly motore: Motore) {
@@ -99,10 +98,20 @@ export class Riquadro {
     return camera;
   }
 
-  /** Prima del disegno grande, un fotogramma sì e uno no. */
-  disegna(): void {
+  /** Dopo un'interruzione della scheda video l'immagine è vuota: va rifatta subito. */
+  rinasci(): void {
+    this.pronta = false;
+  }
+
+  /** C'è qualcosa da mostrare in questo fotogramma. */
+  get acceso(): boolean {
+    return this.quadro.visible;
+  }
+
+  /** Prima del disegno grande, un fotogramma sì e uno no: `tocca` = è il suo turno. */
+  disegna(tocca: boolean): void {
     if (!this.quadro.visible) return;
-    if (this.pronta && this.turno++ % 2) return;
+    if (this.pronta && !tocca) return;
     const { renderer, scena } = this.motore;
     // le ombre sono quelle dell'immagine grande: ogni mappa si disegna una volta sola per fotogramma
     const prima = renderer.getRenderTarget();

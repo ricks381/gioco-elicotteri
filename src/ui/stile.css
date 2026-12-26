@@ -93,21 +93,24 @@ a { color: inherit; }
 .elenco-parti { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
 .parte { min-height: 56px; padding: 0 8px; line-height: 1.2; text-align: left; border-color: var(--colore); border-left-width: 10px; font-size: 15px; }
 
-/* --- volo libero: il pannello sta sotto, l'elicottero sopra --- */
-.pagina.libero { inset: auto 0 0; max-height: 82%; padding-top: 14px; border-top: 1px solid var(--riga); background: rgb(18 24 29 / 0.95); }
-.libero .colonne { grid-template-columns: 5fr 6fr; gap: 0 40px; }
-.libero .riga { display: block; min-height: 0; padding: 0 0 12px; border-bottom: 0; }
+/* --- volo libero: il pannello sta sotto e resta basso, sopra si vedono l'elicottero e il cielo che si sceglie --- */
+.pagina.libero { inset: auto 0 0; display: flex; gap: 20px; max-height: 60%; padding-top: 12px; padding-bottom: max(12px, calc(var(--fondo) - 12px)); border-top: 1px solid var(--riga); background: rgb(18 24 29 / 0.95); }
+.libero .righe { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.libero .righe > div { display: flex; align-items: flex-end; gap: 20px; }
+.libero .riga { display: block; flex: 2 1 0; min-width: 0; min-height: 0; padding: 0; border-bottom: 0; }
+.libero .riga.sparsa { flex-grow: 7; }
+.libero .riga:has(+ .momenti) { flex-grow: 3; }
+.libero .riga:has(+ .riga) { flex-grow: 3.6; }
+.libero .riga:has(+ .riga.sparsa) { flex-grow: 2; }
 .libero .riga > div:first-child { display: flex; align-items: baseline; gap: 12px; min-height: 26px; }
-.libero .riga > div:first-child > span:first-child { font-weight: 650; }
-.libero .riga .nota { margin: 0; }
-.libero .scelta .tasto { flex: 1 1 auto; padding: 0 4px; font-size: 16px; white-space: nowrap; }
-.libero .sparsa .scelta { flex-wrap: wrap; gap: 8px; }
-.libero .sparsa .scelta .tasto { flex: 1 1 22%; margin: 0; border-radius: 12px; }
-.libero input { width: 100%; height: 44px; }
-.libero .momenti { display: flex; gap: 8px; margin: -8px 0 12px; }
-.libero .momenti .tasto { flex: 1 1 0; padding: 0 4px; font-size: 16px; }
-.libero .bottoni { display: flex; gap: 10px; margin-top: 6px; }
-.libero .vola { flex: 1; }
+.libero .riga > div:first-child > span:first-child { font-weight: 650; white-space: nowrap; }
+.libero .riga .nota { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.libero .riga .scelta .tasto { flex: 1 1 auto; padding: 0 3px; font-size: 15px; white-space: nowrap; }
+.libero input { width: 100%; height: 56px; }
+.libero .momenti { display: flex; flex: 2.6 1 0; gap: 8px; min-width: 0; }
+.libero .momenti .tasto { flex: 1 1 auto; margin: 0; padding: 0 4px; font-size: 15px; }
+.libero .bottoni { display: flex; flex-direction: column; gap: 10px; width: 150px; padding-top: 26px; }
+.libero .vola { flex: 1; font-size: 22px; line-height: 1.2; }
 
 /* --- elenco di missioni e lezioni --- */
 .pagina.elenco { background: rgb(18 24 29 / 0.88); }
@@ -245,6 +248,9 @@ body:has(> :is(.elenco, .libero)) .interfaccia { visibility: hidden; }
 .nuova-versione { position: fixed; top: max(24px, env(safe-area-inset-top)); right: var(--margine); }
 
 .guasto { position: fixed; inset: 0; z-index: 10; overflow: auto; padding: 48px max(48px, env(safe-area-inset-left)); background: var(--notte); }
+/* la grafica riparte da sola: non prende i tocchi, così i pollici restano sulle leve */
+.ripresa { position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; gap: 10px; padding: 24px; background: var(--notte); text-align: center; pointer-events: none; }
+.ripresa p { margin: 0; font-size: 18px; color: var(--tenue); }
 .guasto p { margin: 10px 0 18px; }
 .guasto .tasto { margin-top: 24px; }
 

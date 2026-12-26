@@ -906,7 +906,9 @@ async function provaTempo() {
     await tocca('Volo libero');
     const male = await storti('.pagina.libero .tasto');
     verifica('Volo libero: pulsanti di almeno 56 punti e dentro lo schermo', !male.length, JSON.stringify(male));
-    verifica('sopra resta libero il cielo, con l’elicottero', (await p.$eval('.pagina.libero', (x) => x.getBoundingClientRect().top)) > IPAD.height * 0.4);
+    const stretti = await p.$$eval('.pagina.libero .tasto', (t) => t.filter((x) => x.scrollWidth > x.clientWidth).map((x) => x.textContent));
+    verifica('Volo libero: nessuna scritta tagliata', !stretti.length, stretti.join());
+    verifica('sopra restano liberi quasi due terzi dello schermo: il cielo e l’elicottero', (await p.$eval('.pagina.libero', (x) => x.getBoundingClientRect().top)) > IPAD.height * 0.62);
     await tocca('Notte');
     verifica('un tocco e viene notte', (await cielo()).ora === 22.5);
     await foto('tempo_notte');

@@ -66,5 +66,7 @@ function consiglio(m: Missione, x: Misure, voci: readonly Voce[]): string {
 export function vota(m: Missione, x: Misure): Voto {
   const voci = [tempo(m, x.tempo), precisione(x), delicatezza(x)] as const;
   const somma = voci.reduce((s, v) => s + v.stelle, 0);
-  return { stelle: somma >= 8 ? 3 : somma >= 6 ? 2 : 1, voci, consiglio: consiglio(m, x, voci) };
+  // tre stelle quasi piene; due se al massimo una cosa su tre è andata male; una se si è arrivati in fondo comunque
+  const male = voci.filter((v) => v.stelle === 1).length;
+  return { stelle: somma >= 8 ? 3 : male <= 1 ? 2 : 1, voci, consiglio: consiglio(m, x, voci) };
 }

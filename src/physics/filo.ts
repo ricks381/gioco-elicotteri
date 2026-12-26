@@ -83,6 +83,10 @@ export class Filo {
     }
     this.prima.set(this.adesso);
     this.v.fill(0);
+    // le superfici trovate dov'era prima non valgono più: spingerebbero i nodi a centinaia di metri
+    for (const q of this.piani) q.attivo = false;
+    this.viaggia.set(0, 0, 0);
+    this.tiroPrima = 0;
     this.tesa = pancia > 0 ? 0 : 1;
     this.tiro = 0;
     for (const m of this.modi) m.x = m.y = m.vx = m.vy = 0;
@@ -96,7 +100,7 @@ export class Filo {
     const { n, v, adesso: x } = this;
     this.passi++;
     this.prima.set(x);
-    const d = p.alto.distanceTo(p.basso);
+    const d = p.perno ? p.alto.distanceTo(p.perno) + p.perno.distanceTo(p.basso) : p.alto.distanceTo(p.basso);
     const L = Math.max(p.lunghezza, 0.05);
     const lasca = 1 - d / L;
     // lo stato "tesa" segue il gioco che resta nella corda
@@ -129,7 +133,8 @@ export class Filo {
         const ax = w.x + agita * 3 * rumore1(f, 611) - v[k]!;
         const ay = -aria.soffio + agita * rumore1(f, 612) - v[k + 1]!;
         const az = w.z + agita * 3 * rumore1(f, 613) - v[k + 2]!;
-        const c = (i === n - 1 ? 0.01 : 0.026) * Math.hypot(ax, ay, az);
+        // l'aria può al massimo portare il nodo alla sua velocità, mai oltre
+        const c = Math.min((i === n - 1 ? 0.01 : 0.026) * Math.hypot(ax, ay, az), 1 / h);
         v[k]! += ax * c * h;
         v[k + 1]! += (ay * c - GRAVITA) * h;
         v[k + 2]! += az * c * h;
@@ -218,9 +223,13 @@ export class Filo {
     const meta = new Vector3();
     // lo scarto dalla retta si riassorbe in un decimo di secondo: abbastanza svelto da sembrare uno strappo, senza salti
     const presa = 0.3 * tesa * tesa;
+    // piegata su uno spigolo sono due rette: il nodo più vicino sta proprio lì, e ogni tratto vibra per conto suo
+    const { perno } = p;
+    const nodo = perno ? limita(Math.round((p.alto.distanceTo(perno) / Math.max(d, 1e-3)) * (n - 1)), 1, n - 2) : n - 1;
     for (let i = 1; i < n - 1; i++) {
-      const t = i / (n - 1);
-      meta.lerpVectors(p.alto, p.basso, t).addScaledVector(freccia, 4 * t * (1 - t));
+      const prima = i <= nodo;
+      const t = prima ? i / nodo : (i - nodo) / (n - 1 - nodo);
+      meta.lerpVectors(prima ? p.alto : perno!, prima && perno ? perno : p.basso, t).addScaledVector(freccia, 4 * t * (1 - t) * (perno ? 0.3 : 1));
       for (const m of this.modi) {
         const s = Math.sin(m.n * Math.PI * t);
         meta.addScaledVector(lato, m.x * s).addScaledVector(altro, m.y * s);

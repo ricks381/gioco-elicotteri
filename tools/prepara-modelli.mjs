@@ -10,6 +10,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { copyToDocument, dedup, meshopt, prune, textureCompress } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import sharp from 'sharp';
+import { dividi } from './dettagli.mjs';
 import { finitura } from './finitura.mjs';
 import { MODELLI } from './parti.mjs';
 
@@ -193,6 +194,8 @@ for (const [nome, cfg] of Object.entries(MODELLI)) {
   // i materiali non si uniscono: vernice, vano e cabina del Chinook usano lo stesso disegno ma nel gioco hanno luce e colore diversi
   await finito.transform(dedup({ propertyTypes: ['Accessor', 'Mesh', 'Texture', 'Skin'] }), prune({ keepExtras: true, keepLeaves: true, keepAttributes: true }), ...(finale ? [] : [textureCompress({ encoder: sharp, targetFormat: 'webp', quality: 94, effort: 90 })]), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
   await io.write(cfg.uscita, finito);
+  // le immagini che servono solo da vicino si scaricano dopo, durante il menu
+  dividi(cfg.uscita);
 
   const dim = meno(hi, lo).map((v) => +(v * cfg.scala).toFixed(2));
   riepilogo[nome] = {

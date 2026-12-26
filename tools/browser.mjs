@@ -8,7 +8,8 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 export const IPAD = { width: 1180, height: 820 };
 
 export async function apri({ webgpu = true, schermo = IPAD, densita = 1 } = {}) {
-  const server = await preview({ root: fileURLToPath(new URL('..', import.meta.url)), preview: { port: 0, host: '127.0.0.1' }, logLevel: 'error' });
+  // DIST = un'altra cartella compilata: per confrontare due versioni, o provarne una mentre l'altra è in uso
+  const server = await preview({ ...(process.env.DIST && { build: { outDir: process.env.DIST } }), root: fileURLToPath(new URL('..', import.meta.url)), preview: { port: 0, host: '127.0.0.1' }, logLevel: 'error' });
   const base = server.resolvedUrls.local[0];
   // WebGPU c'è solo nel Chromium completo, e disegna solo fuori schermo (parametro fuorischermo=1)
   const browser = await chromium.launch(
@@ -34,7 +35,7 @@ export async function apri({ webgpu = true, schermo = IPAD, densita = 1 } = {}) 
       if (guasto) throw new Error(`Il gioco non è partito:\n${guasto}`);
       if (ferma) await pagina.evaluate(() => { window.__sim.pausa(true); window.__sim.imposta({ gira: false }); });
       // gli oggetti da sollevare arrivano poco dopo l'avvio. Prima la pausa: senza scheda video i fotogrammi dell'attesa farebbero la fila per minuti
-      await pagina.evaluate(() => window.__sim.gioco.oggetti().then(() => {}));
+      await pagina.evaluate(() => window.__sim.gioco.oggetti().then(() => window.__sim.gioco.daVicino?.()));
     },
     /** Disegna e salva un fotogramma senza interfaccia. */
     async foto(percorso) {

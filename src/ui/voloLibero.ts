@@ -20,11 +20,11 @@ const ONDE = {
 /** Tutto ciò che serve per partire, in una schermata sola. Sopra si vedono l'elicottero scelto e il cielo che cambia. */
 export function mostraVoloLibero(gioco: Gioco, volo: InterfacciaVolo, ricentra: () => void): void {
   const i = gioco.impostazioni;
-  if (gioco.vista === 'entrambi') gioco.guarda('seahawk');
   const quale = () => (gioco.vista === 'ch47' ? 'ch47' : 'seahawk');
   const chiudi = () => {
     pagina.remove();
     gioco.sceglieTempo = false;
+    gioco.guarda(quale());
     ricentra();
   };
   const vola = tasto('', 'primario vola', () => {
@@ -49,9 +49,12 @@ export function mostraVoloLibero(gioco: Gioco, volo: InterfacciaVolo, ricentra: 
     salvaImpostazioni(i);
   }, (m) => ONDE[m]);
   scrivi();
-  const pagina = el('section', 'pagina libero', el('div', 'colonne', el('div', '', elicottero, da, el('div', 'bottoni', vola, via)), el('div', '', ore, momenti, sceltaMeteo(gioco), mare)));
+  // tre righe basse, e i pulsanti di lato: il cielo che si sta scegliendo deve restare in vista
+  const righe = el('div', 'righe', el('div', '', elicottero, da), el('div', '', ore, momenti), el('div', '', sceltaMeteo(gioco), mare));
+  const pagina = el('section', 'pagina libero', righe, el('div', 'bottoni', vola, via));
   document.body.append(pagina);
-  // il cielo cambia in fretta, mentre si sceglie
+  // il cielo cambia in fretta, mentre si sceglie, e si vede dal basso
   gioco.sceglieTempo = true;
+  gioco.guarda(quale());
   ricentra();
 }

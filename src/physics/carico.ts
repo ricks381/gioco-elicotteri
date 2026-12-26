@@ -35,6 +35,8 @@ export interface Agganciabile {
   /** Tiro della corda in questo passo, applicato nel punto `p`. */
   tira(f: Vector3, p: Vector3): void;
   sospendi(c: Corda | null): void;
+  /** Lasciato in corsa a fine planata: striscia fino a fermarsi. */
+  striscia?(): void;
 }
 
 const v3 = (v: { x: number; y: number; z: number }) => new Vector3(v.x, v.y, v.z);
@@ -53,6 +55,9 @@ export interface PosaCarico {
   posizione: Vector3;
   rotazione: Quaternion;
 }
+
+/** Attrito con il suolo. */
+const ATTRITO = 0.65;
 
 /** Un oggetto sollevabile: peso, urti, aria, acqua e danni. */
 export class Carico implements Agganciabile {
@@ -85,13 +90,15 @@ export class Carico implements Agganciabile {
   /** Secondi da quando è stato messo lì: nei primi istanti si assesta di qualche centimetro. */
   messoDa = 0;
   private riposa = false;
+  /** Secondi in cui striscia ancora sulla base dopo una planata: vedi `striscia`. */
+  private strisciata = 0;
 
   constructor(private readonly mondo: MondoFisico, readonly id: string, readonly dati: DatiCarico) {
     this.corpo = mondo.rapier.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setAngularDamping(0.1));
     const alto = new Vector3();
     this.scafo = dati.scafo.map((s) => {
       alto.max(new Vector3(Math.abs(s.centro[0]) + s.mezzi[0], s.centro[1] + s.mezzi[1], Math.abs(s.centro[2]) + s.mezzi[2]));
-      return mondo.rapier.createCollider(RAPIER.ColliderDesc.cuboid(...s.mezzi).setTranslation(...s.centro).setDensity(0).setFriction(0.65).setRestitution(0.08).setCollisionGroups(SOLLEVABILI), this.corpo);
+      return mondo.rapier.createCollider(RAPIER.ColliderDesc.cuboid(...s.mezzi).setTranslation(...s.centro).setDensity(0).setFriction(ATTRITO).setRestitution(0.08).setCollisionGroups(SOLLEVABILI), this.corpo);
     });
     this.mezzi = new Vector3(alto.x, alto.y / 2, alto.z);
     this.baricentro = new Vector3(0, dati.baricentro, 0);
@@ -133,6 +140,7 @@ export class Carico implements Agganciabile {
     this.salute = 1;
     this.urto = this.colpo = this.messoDa = 0;
     this.riposa = false;
+    this.finisciStriscia();
     this.prima = this.adesso = this.posa();
     // i raggi vedono i nuovi posti solo dopo un aggiornamento
     this.mondo.rapier.propagateModifiedBodyPositionsToColliders();
@@ -171,7 +179,22 @@ export class Carico implements Agganciabile {
     this.momento.add(p.clone().sub(this.centro()).cross(f));
   }
 
+  /** Planando a motori spenti si arriva a terra in corsa: se la discesa è giusta il carico striscia sulla base e si ferma da solo. */
+  striscia(): void {
+    const s = CONFIG.carichi.striscia;
+    if (-this.corpo.linvel().y > s.discesa) return;
+    this.strisciata = s.secondi;
+    for (const x of this.scafo) x.setFriction(s.attrito);
+  }
+
+  private finisciStriscia(): void {
+    if (this.strisciata === 0) return;
+    this.strisciata = 0;
+    for (const x of this.scafo) x.setFriction(ATTRITO);
+  }
+
   sospendi(c: Corda | null): void {
+    if (c) this.finisciStriscia();
     this.corda = c;
     for (const s of this.scafo) s.setCollisionGroups(c ? APPESI : SOLLEVABILI);
     this.corpo.enableCcd(true);
@@ -224,6 +247,17 @@ export class Carico implements Agganciabile {
       const freno = CONFIG.carichi.frenaGiro;
       this.momento.add(new Vector3(-w.x * this.inerzia[0] * freno * 3, -w.y * this.inerzia[1] * freno, -w.z * this.inerzia[2] * freno * 3).applyQuaternion(q));
     }
+    if (this.strisciata > 0) {
+      this.strisciata = Math.max(1e-6, this.strisciata - dt);
+      if (this.strisciata < 0.01 || Math.hypot(v.x, v.y, v.z) < 0.4) this.finisciStriscia();
+      else {
+        // la base larga lo tiene dritto: spinge verso il verticale e smorza, senza toccare la prua
+        const k = CONFIG.carichi.striscia.dritto;
+        const su = new Vector3(0, 1, 0).applyQuaternion(inversa);
+        const e = new Vector3(0, 1, 0).cross(su);
+        this.momento.add(new Vector3((e.x * k * k - w.x * 2 * k) * this.inerzia[0], 0, (e.z * k * k - w.z * 2 * k) * this.inerzia[2]).applyQuaternion(q));
+      }
+    }
     this.acqua(dt, q);
 
     c.resetForces(false);
@@ -269,7 +303,9 @@ export class Carico implements Agganciabile {
     if (this.riposa) return;
     const v = this.corpo.linvel();
     // da fermo il suolo restituisce solo il peso: quello non è un urto
-    const colpo = Math.hypot(v.x - this.attesa.x, v.y - this.attesa.y, v.z - this.attesa.z) - GRAVITA * dt * 2.5;
+    // strisciando, i sobbalzi dal basso contano poco; contro un muro invece ci si fa male come sempre
+    const basso = this.strisciata > 0 ? CONFIG.carichi.striscia.colpi : 1;
+    const colpo = Math.hypot(v.x - this.attesa.x, (v.y - this.attesa.y) * basso, v.z - this.attesa.z) - GRAVITA * dt * 2.5;
     this.urto = this.urto * Math.exp(-dt / 0.06) + Math.max(0, colpo);
     if (this.urto > this.dati.regge) {
       this.salute = Math.max(0, this.salute - 0.4 * (this.urto / this.dati.regge - 1));

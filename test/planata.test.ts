@@ -73,7 +73,10 @@ function spegni(id: IdElicottero, altezza: number, avanti: number, { mani = {}, 
   const traccia: string[] = [];
   for (let t = 0; t < 90 && !v.distrutto && !(l.appoggio > 0.9 && l.suolo < 0.3); t += DT) {
     ogni?.(t, v);
-    if (v.lasciaCarico) c!.sgancia();
+    if (v.lasciaCarico) {
+      k!.striscia();
+      c!.sgancia();
+    }
     passo();
     m.tempo = t;
     if (l.altezza > 12) m.giriMinimi = Math.min(m.giriMinimi, v.giri);
@@ -108,6 +111,12 @@ describe.each(['seahawk', 'ch47'] as IdElicottero[])('%s: motori spenti in volo,
     }
   });
 
+  it.each((id === 'seahawk' ? ['cassa', 'container', 'auto'] : ['container', 'containerPieno', 'camion']) as IdCarico[])('con %s appeso: tocca prima lui, striscia sulla base e arriva intero', (appeso) => {
+    const r = spegni(id, 120, 0.3, { appeso });
+    expect(r.v.distrutto, r.detto).toBe(false);
+    expect(r.salute, r.detto).toBeGreaterThan(0.8);
+  });
+
   it('anche col vento forte e con un carico appeso', () => {
     for (const vento of [8, 16]) {
       const r = spegni(id, 120, 0.4, { vento });
@@ -124,5 +133,34 @@ describe.each(['seahawk', 'ch47'] as IdElicottero[])('%s: motori spenti in volo,
     expect(r.v.motore.stato, r.detto).toBe('acceso');
     expect(r.v.letture.altezza, r.detto).toBeGreaterThan(80);
     expect(Math.abs(r.v.letture.verticale), r.detto).toBeLessThan(0.5);
+  });
+});
+
+describe('il carico lasciato in corsa', () => {
+  const lancia = (avanti: number, giu: number, aiuto: boolean) => {
+    const k = new Carico(mondo, 'containerPieno', CARICHI.containerPieno);
+    pulisci.push(() => k.libera());
+    k.metti({ x: 5, z: 250 }, 0.3);
+    k.corpo.setLinvel({ x: 0, y: -giu, z: -avanti }, true);
+    if (aiuto) k.striscia();
+    for (let t = 0; t < 9; t += DT) {
+      k.passo(DT);
+      mondo.passo();
+      k.dopo(DT);
+    }
+    const { rotazione, posizione } = k.adesso;
+    return { salute: k.salute, dritto: 1 - 2 * (rotazione.x ** 2 + rotazione.z ** 2), corsa: 250 - posizione.z, corre: Math.hypot(k.corpo.linvel().x, k.corpo.linvel().z) };
+  };
+
+  it('striscia dritto fino a fermarsi, anche attraversando le giunture del terreno', () => {
+    const r = lancia(25, 1.5, true);
+    expect(r.salute).toBeGreaterThan(0.9);
+    expect(r.dritto).toBeGreaterThan(0.99);
+    expect(r.corsa).toBeGreaterThan(30);
+    expect(r.corre).toBeLessThan(0.1);
+  });
+
+  it('se invece cade forte si rovina come sempre', () => {
+    expect(lancia(25, 9, true).salute).toBeLessThan(0.5);
   });
 });

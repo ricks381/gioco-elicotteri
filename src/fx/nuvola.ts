@@ -72,6 +72,8 @@ export class Nuvola {
   /** Strada fatta dai grumi, in giri di `GIRO` metri: corre quando il rotore spinge. */
   private readonly corsa = uniform(0);
   private prima = 0;
+  /** 0 = si guarda da vicino, 1 = da lontano: lì la nuvola prende volute grandi, altrimenti mostrerebbe il quadrato della griglia. */
+  private readonly lontana = uniform(0);
   private readonly umida = uniform(0);
   /** Quanto splende la polvere: sotto il sole e sotto il cielo. */
   private readonly rende = uniform(new THREE.Vector2(1, 1));
@@ -133,6 +135,19 @@ export class Nuvola {
       const lato = q.yzw.sub(0.5).dot(luce.verso).mul(-CONFIG.polvere.rilievo).add(1).clamp(0.25, 1.9);
       return vec2(fitto, lato);
     })() as unknown as Coppia;
+  }
+
+  /** Volute grandi, per chi guarda da lontano: quanto sono gonfie qui (x) e verso dove si gonfiano (yzw). */
+  private voluta(p: Terna): Quaterna {
+    const { largo: grande } = CONFIG.polvere.daLontano;
+    return texture3D(this.grumi, p.sub(vec3(0, this.tempo.mul(1.1), 0)).div(vec3(grande, grande * 0.8, grande))).level(float(0) as never) as unknown as Quaterna;
+  }
+
+  /** Quanto resta della polvere tra una voluta e l'altra (x), e quanta luce prende questo lato (y). */
+  private gonfia(v: Quaterna, fitta: Numero): Coppia {
+    const gonfia = smoothstep(0.28, 0.72, v.x);
+    const resta = fitta.div(CONFIG.polvere.daLontano.morde).add(gonfia.mul(1.5)).sub(0.85).clamp().mul(gonfia.mul(0.9).add(0.5));
+    return vec2(resta, v.yzw.sub(0.5).dot(luce.verso).mul(-CONFIG.polvere.rilievo).add(1).clamp(0.4, 1.7)) as unknown as Coppia;
   }
 
   /** Luce del faro in un punto: cono morbido che cala con il quadrato della distanza. */
@@ -208,9 +223,9 @@ export class Nuvola {
     m.vertexNode = vec4(angolo.xy, 0.5, 1);
     const PASSI = 18;
     m.fragmentNode = Fn(() => {
-      const v = cameraProjectionMatrixInverse.mul(vec4(screenUV.x.mul(2).sub(1), screenUV.y.mul(-2).add(1), 0.5, 1)).toVar();
+      const occhio = cameraProjectionMatrixInverse.mul(vec4(screenUV.x.mul(2).sub(1), screenUV.y.mul(-2).add(1), 0.5, 1)).toVar();
       // direzione che avanza di un metro lungo lo sguardo: così la distanza si confronta con la profondità
-      const dir = cameraWorldMatrix.mul(vec4(v.xyz.div(v.z.negate()), 0)).xyz.toVar();
+      const dir = cameraWorldMatrix.mul(vec4(occhio.xyz.div(occhio.z.negate()), 0)).xyz.toVar();
       const metri = dir.length().toVar();
       const inverso = vec3(1).div(dir.add(vec3(1e-5))).toVar();
       const a = this.basso.sub(cameraPosition).mul(inverso).toVar();
@@ -233,10 +248,17 @@ export class Nuvola {
           const dt = t.sub(prima).toVar();
           const p = cameraPosition.add(dir.mul(prima.add(dt.mul(salto.mul(0.4).add(0.3))))).toVar();
           prima.assign(t);
-          const q = this.leggi(p as unknown as Terna).toVar();
+          const v = vec4(0.5).toVar();
+          If(this.lontana.greaterThan(0), () => {
+            v.assign(this.voluta(p as unknown as Terna));
+          });
+          const q = this.leggi(p.add(v.yzw.sub(0.5).mul(this.lontana.mul(CONFIG.polvere.daLontano.sposta))) as unknown as Terna).toVar();
           If(q.x.greaterThan(0.00004), () => {
             // lontano i passi sono lunghi: i grumi più piccoli del passo farebbero grana
             const g = mix(vec2(1), this.grumo(p as unknown as Terna), smoothstep(9, 2.5, dt.mul(metri))).toVar();
+            If(this.lontana.greaterThan(0), () => {
+              g.mulAssign(mix(vec2(1), this.gonfia(v as unknown as Quaterna, q.x as unknown as Numero), this.lontana));
+            });
             const resta = q.x.mul(g.x).mul(dt).mul(metri).negate().exp().toVar();
             const qui = sole.mul(q.y).mul(g.y).add(luce.cielo.mul(q.z).mul(this.rende.y));
             somma.addAssign(qui.mul(passa).mul(resta.oneMinus()));
@@ -379,6 +401,7 @@ export class Nuvola {
     this.gruppo.visible = p.totale > 0.02;
     if (!this.gruppo.visible) return false;
     this.tempo.value = tempo % 4096;
+    this.lontana.value = gradino(camera.position.distanceTo(suolo), ...CONFIG.polvere.daLontano.metri);
     // a rotore fermo la nuvola quasi si posa, sotto la scia ribolle
     this.corsa.value = (this.corsa.value + Math.min(0.1, Math.max(0, tempo - this.prima)) * (0.08 + 0.026 * forza)) % 512;
     this.prima = tempo;

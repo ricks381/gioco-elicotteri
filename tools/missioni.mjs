@@ -1,17 +1,19 @@
 // Gioca davvero lezioni e missioni con il pilota automatico di prova (tools/pilota.mjs) e controlla i casi brutti.
-// Uso: npm run build && node tools/missioni.mjs [cartella] [dita | controller | realistica | guai | mare | imprevisti] [id di una missione...]
+// Uso: npm run build && node tools/missioni.mjs [cartella] [dita | controller | realistica | guai | mare | imprevisti | persone] [id di una missione...]
 // Senza nome tutte le parti, due alla volta (circa 3 minuti). Con la cartella salva una foto a ogni passo (più lento).
 //   dita, controller = tutto in Assistita; realistica = le missioni con dita e con lo schema Simulatore; guai e mare = carico perso, incidente, carburante finito, pausa, uscita e ritorno, persona lasciata in mare; imprevisti = gli stessi guai nelle missioni da 4 a 8, col tempo che cambia
 import { mkdirSync } from 'node:fs';
 import { apri } from './browser.mjs';
-import { montaPilota, preparaMani } from './pilota.mjs';
+import { montaPilota, PERSONE, preparaMani } from './pilota.mjs';
 
-const PARTI = ['dita', 'controller', 'realistica', 'guai', 'mare', 'imprevisti'];
+const PARTI = ['dita', 'controller', 'realistica', 'guai', 'mare', 'imprevisti', 'persone'];
 const argomenti = process.argv.slice(2);
 const cartella = argomenti[0] && /[/.]|foto/.test(argomenti[0]) ? argomenti.shift() : null;
 if (cartella) mkdirSync(cartella, { recursive: true });
 const parti = argomenti.filter((a) => PARTI.includes(a));
-const solo = argomenti.filter((a) => !PARTI.includes(a));
+const chi = argomenti.find((a) => a in PERSONE);
+const seme = Number(argomenti.find((a) => /^\d+$/.test(a)) ?? 1);
+const solo = argomenti.filter((a) => !PARTI.includes(a) && !(a in PERSONE) && !/^\d+$/.test(a));
 const esiti = [];
 
 async function banco(titolo, { modalita = 'assistita', schema = 'classico' } = {}) {
@@ -259,6 +261,29 @@ async function provaTempesta() {
   await k.finito();
 }
 
+/**
+ * Lezioni e missioni giocate da una persona e non dall'esperto: lenta, imprecisa, e se è maldestra si perde, urta, lascia cadere il carico e riprova.
+ * Devono finire tutte. I tempi servono a tarare le stelle: almeno due al primo tentativo, tre con un po' di pratica.
+ */
+async function gente(chi, mezzo, seme, lezioni = false) {
+  const nome = `${chi} ${mezzo} ${seme}`;
+  const k = await banco(nome);
+  await k.mani(mezzo);
+  await k.p.evaluate(([c, s]) => window.__pilota.umano(c, s), [PERSONE[chi], seme]);
+  const id = [...(lezioni ? await elenco(k, true) : []), ...(await elenco(k, false))].filter((n) => !solo.length || solo.includes(n));
+  const attese = { pratico: 3, normale: 2, maldestro: 1 }[chi];
+  for (const n of id) {
+    await k.comincia(n);
+    const r = await k.gioca(1200);
+    // quando è cominciato ogni passo, e che cosa è andato storto
+    const guai = (r?.scritte ?? []).filter((x) => /INCIDENTE|perde|sbaglio|scappa/.test(x));
+    const passi = (r?.scritte ?? []).filter((x) => /\[/.test(x)).map((x) => x.replace(/^(\d+): \[(.*)\]$/, '$2 $1 s')).join(' | ');
+    if (process.env.PASSI) console.log(`      ${passi}`);
+    k.verifica(`${n}: finita${attese > 1 ? `, ${attese} stelle` : ''}`, r?.esito && r.stelle >= attese, r?.esito ? `${racconta(r)}${guai.length ? `\n      ${guai.join('\n      ')}` : ''}` : { ...r, scritte: r?.scritte.slice(-25) });
+  }
+  await k.finito();
+}
+
 const PROVE = {
   dita: [() => gioca('dita', {}, 'dita', true)],
   controller: [() => gioca('controller', {}, 'controller', true)],
@@ -266,6 +291,9 @@ const PROVE = {
   guai: [provaGuai],
   mare: [provaMare],
   imprevisti: [provaImprevisti, provaTempesta],
+  // `node tools/missioni.mjs persone normale 7 porto` = solo quella persona, con quel seme e quella missione
+  // MEZZO=controller fa giocare la stessa persona col controller
+  persone: chi ? [() => gente(chi, process.env.MEZZO ?? 'dita', seme, true)] : [() => gente('maldestro', 'dita', 1, true), () => gente('maldestro', 'controller', 2), () => gente('normale', 'dita', 1, true), () => gente('pratico', 'dita', 1)],
 };
 const fila = (parti.length ? parti : PARTI).flatMap((n) => PROVE[n]);
 await Promise.all([0, 1].map(async () => {

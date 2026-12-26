@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CONFIG } from '../config';
 import type { Motivo } from '../input/fuoco';
 import { ELICOTTERI, ID_ELICOTTERI, type GruppoParti, type IdElicottero } from '../vehicles/dati';
+import { Dettagli } from '../vehicles/dettagli';
 import { Elicottero } from '../vehicles/elicottero';
 import { Cortile } from '../loads/cortile';
 import { Funi } from '../loads/funi';
@@ -13,6 +14,7 @@ import { Effetti } from '../fx/effetti';
 import { Nuvola, ombraPolvere } from '../fx/nuvola';
 import { type Corpo, type DiscoOmbra, Ombre, STRATI, vedeTutto } from '../fx/ombre';
 import type { LeggiSuolo } from '../fx/superfici';
+import { Turni } from '../fx/turni';
 import { Campo } from '../world/campo';
 import { Cielo } from '../world/cielo';
 import { Costruzioni } from '../world/costruzioni';
@@ -34,7 +36,7 @@ import type { Incarico } from '../missioni/incarico';
 import { Segnale } from '../missioni/segnale';
 import type { Partenza } from '../physics/volo';
 import { CicloFisso } from './ciclo';
-import { registraErrore, scarica } from './errori';
+import { copri, erroreGrave, registraErrore, scarica } from './errori';
 import { caricaImpostazioni } from './impostazioni';
 import type { Motore } from './motore';
 import type { Parametri } from './parametri';
@@ -116,6 +118,7 @@ export class Gioco {
   costruzioni!: Costruzioni;
   private vegetazione!: Vegetazione;
   private erba!: Erba;
+  private readonly dettagli = new Dettagli();
   /** Gli oggetti da sollevare: arrivano subito dopo l'avvio, per non far aspettare la prima immagine. */
   cortile: Cortile | null = null;
   private inArrivo: Promise<Cortile> | null = null;
@@ -130,7 +133,7 @@ export class Gioco {
   readonly riquadro: Riquadro;
   readonly composizione: Composizione;
   private readonly controlli: OrbitControls;
-  private readonly timer: THREE.GPUTimer;
+  private timer: THREE.GPUTimer;
   private readonly cpu = new Statistiche(120);
   private readonly gpu = new Statistiche(60);
   private misuraInCorso = false;
@@ -140,6 +143,8 @@ export class Gioco {
   // telecamera della vetrina: stato precedente e attuale, per interpolare tra due passi di fisica
   private rotazione = { prima: 0, ora: 0 };
   private applicata = 0;
+  /** Un solo lavoro pesante per fotogramma. */
+  private readonly turni = new Turni();
   private gira = true;
   private passaggio: { t: number; da: Inquadratura; a: Inquadratura } | null = null;
   private inProva: { elicottero: Elicottero; gruppo: GruppoParti; t: number } | null = null;
@@ -162,7 +167,7 @@ export class Gioco {
   }
 
   async carica(avanzamento: (frazione: number) => void): Promise<void> {
-    const { renderer, scena, camera } = this.motore;
+    const { renderer, scena } = this.motore;
     const file = [...Object.values(ELICOTTERI).map((d) => d.file), ...FILE_MONDO, ...FILE_SUPERFICI.terreno, ...FILE_SUPERFICI.edifici, ...FILE_PIANTE];
     const pesi = file.map((f) => __PESI__[f]!);
     const letti = pesi.map(() => 0);
@@ -191,7 +196,7 @@ export class Gioco {
         this.vegetazione = new Vegetazione(mondo.alberi, await piante, mondo.rilievo.lato);
       }),
       ...ID_ELICOTTERI.map(async (id) => {
-        this.elicotteri.set(id, await Elicottero.carica(id, renderer, letto(ELICOTTERI[id].file)));
+        this.elicotteri.set(id, await Elicottero.carica(id, renderer, this.dettagli, letto(ELICOTTERI[id].file)));
       }),
     ]);
     this.campo = campo;
@@ -213,9 +218,23 @@ export class Gioco {
     this.guarda(this.parametri.heli ?? 'entrambi', true);
     this.mostraParti(this.parametri.parti);
     avanzamento(0.93);
-    await this.composizione.sulMondo(() => renderer.compileAsync(scena, camera));
-    await this.composizione.prepara(camera);
+    await this.compila();
     avanzamento(1);
+  }
+
+  /** Prepara i programmi della scheda video per tutto ciò che c'è nella scena, più l'aria che comparirà in volo. */
+  private async compila(cosa?: THREE.Object3D): Promise<void> {
+    const { renderer, scena, camera } = this.motore;
+    try {
+      if (cosa) await this.composizione.sulMondo(() => renderer.compileAsync(cosa, camera, scena));
+      else {
+        await this.composizione.sulMondo(() => renderer.compileAsync(scena, camera));
+        await this.composizione.prepara(camera);
+      }
+    } catch (e) {
+      // se nel frattempo la scheda video si è interrotta, i programmi si rifanno alla rinascita
+      if (!this.motore.perso) throw e;
+    }
   }
 
   private leggiSuolo(suolo: Suolo): LeggiSuolo {
@@ -250,11 +269,11 @@ export class Gioco {
 
   /** Scarica gli oggetti da sollevare e li mette al loro posto. Senza rete si riprova alla richiesta seguente. */
   oggetti(): Promise<Cortile> {
-    const { renderer, scena, camera } = this.motore;
+    const { renderer, scena } = this.motore;
     this.inArrivo ??= Modelli.carica(renderer, this.costruzioni.muratura.materiale)
       .then(async (m) => {
         const c = new Cortile(m, this.rilievo);
-        await this.composizione.sulMondo(() => renderer.compileAsync(c.gruppo, camera, scena));
+        await this.compila(c.gruppo);
         scena.add(c.gruppo);
         return (this.cortile = c);
       })
@@ -271,6 +290,7 @@ export class Gioco {
       .then(([{ Sessione }, cortile]) => Sessione.crea(this.motore, this.elicotteri, this.rilievo, [...this.campo.ostacoli, ...this.costruzioni.ostacoli], cortile, this.impostazioni, this.parametri.seed, this.onde))
       .then((s) => {
         void this.arruola(s);
+        void this.daVicino();
         return s;
       })
       .catch((e: unknown) => {
@@ -278,6 +298,16 @@ export class Gioco {
         throw e;
       });
     return this.preparata;
+  }
+
+  private nitide: Promise<void> | null = null;
+
+  /** Le immagini grandi di cabina, abitacolo e piloti: anche queste durante il menu. Senza rete restano quelle piccole, e si riprova al volo seguente. */
+  daVicino(): Promise<void> {
+    return (this.nitide ??= this.dettagli.scarica(() => this.motore.renderer).catch((e: unknown) => {
+      this.nitide = null;
+      registraErrore(e);
+    }));
   }
 
   /** Le persone del verricello arrivano dopo, senza far aspettare. Senza rete si riprova al volo seguente. */
@@ -290,7 +320,7 @@ export class Gioco {
         const scena = await Squadra.scarica(this.motore.renderer);
         s.operazioni.arruola(scena, this.elicotteri.get('seahawk')!);
         s.operazioni.squadra!.tutteVisibili(true);
-        await this.composizione.sulMondo(() => this.motore.renderer.compileAsync(this.motore.scena, this.motore.camera));
+        await this.compila(this.motore.scena);
         s.operazioni.squadra!.tutteVisibili(false);
       } catch (e) {
         this.arruolata = null;
@@ -303,6 +333,7 @@ export class Gioco {
   async vola(id: IdElicottero, dove?: Partenza): Promise<Sessione> {
     const s = await this.prepara();
     void this.arruola(s);
+    void this.daVicino();
     this.fermaProva();
     this.passaggio = null;
     this.mostraParti(false);
@@ -354,7 +385,8 @@ export class Gioco {
       bersaglio.set(this.elicotteri.get(vista)!.radice.position.x, BASE.y + d.altezza, BASE.z);
       distanza = d.distanza;
     }
-    const posizione = new THREE.Vector3(-0.62, 0.17, -0.77).normalize().multiplyScalar(distanza).add(bersaglio);
+    // mentre si scelgono ora e meteo si guarda quasi rasoterra: l'orizzonte scende e il cielo riempie lo schermo
+    const posizione = new THREE.Vector3(-0.62, this.sceglieTempo ? v.bassa : v.alta, -0.77).normalize().multiplyScalar(distanza).add(bersaglio);
     this.vaiA(posizione, bersaglio, subito);
     this.alCambio?.();
   }
@@ -501,6 +533,7 @@ export class Gioco {
     for (const [id, e] of this.elicotteri) e.guardatoDa(camera, this.congelato ? 0 : dt, this.sessione?.attivo === id && this.sessione.telecamere.tipo === 'abitacolo');
     // mentre si sceglie il tempo il volo è fermo, ma il cielo cambia sotto gli occhi
     const dtCielo = !this.congelato ? dt : this.sceglieTempo ? this.reale : 0;
+    this.turni.comincia(this.riquadro.acceso);
     this.faiCielo(vento, dtCielo);
     this.piove(vento, ora, dtCielo);
     this.sporca(this.congelato ? 0 : dt);
@@ -510,7 +543,7 @@ export class Gioco {
     this.terreno.aggiorna(camera, giu);
     this.mare.aggiorna(camera, giu, this.cielo.sole, this.cielo.direzione);
     const scia = this.sessione?.volo.scia ?? null;
-    const abbondanza = this.risoluzioneAutomatica && this.adatta.valore <= CONFIG.disegno.risoluzioneMinima ? 0.5 : 1;
+    const abbondanza = this.risoluzioneAutomatica ? this.adatta.abbondanza : 1;
     this.effetti.aggiorna(camera, ora, this.sessione?.volo ?? null, this.sessione?.elicottero.radice ?? null, abbondanza, this.sessione?.elicottero.faroAcceso ?? null);
     this.campo.aggiorna(vento, ora, scia && ((x, z) => scia.raso(x, z)));
     this.costruzioni.aggiorna(camera.position, this.cielo.altezzaSole, ora, this.congelato ? 0 : dt, vento, this.onde, this.sessione?.visitatore ?? null);
@@ -545,7 +578,7 @@ export class Gioco {
     this.dovEra.copy(position);
     this.cielo.suolo(this.suoloNebbia);
     this.cielo.segui(position);
-    this.cielo.aggiorna(this.oraGiorno, this.meteo, vento, dt);
+    this.cielo.aggiorna(this.oraGiorno, this.meteo, vento, dt, this.turni);
     this.monti.aggiorna(this.cielo.direzione);
   }
 
@@ -597,11 +630,14 @@ export class Gioco {
     if (altro && altro.raggio > 1) vicini.push([...altro.centro.toArray(), altro.raggio * 0.7]);
     premi(vicini);
     const { x, z } = camera.position;
-    this.ombre.aggiorna(camera, this.cielo.direzione, corpi, dischi, alto, Math.max(0, this.rilievo.altezza(x, z)), dt);
+    this.ombre.aggiorna(camera, this.cielo.direzione, corpi, dischi, alto, Math.max(0, this.rilievo.altezza(x, z)), dt, this.turni);
   }
 
   avvia(): void {
-    this.motore.renderer.setAnimationLoop((t: number) => this.fotogramma(t));
+    this.motore.alGuasto = () => void this.rinasci();
+    // interrotta mentre si caricava: si comincia dalla ripresa
+    if (this.motore.perso) void this.rinasci();
+    this.gira60();
     // il `blur` lo segue la regia: col controller può non essere un'interruzione vera (vedi `Fuoco`)
     document.addEventListener('visibilitychange', () => {
       this.pausa(document.hidden);
@@ -610,14 +646,66 @@ export class Gioco {
     addEventListener('pagehide', () => this.alleInterruzioni?.({ testo: 'pagina chiusa' }));
   }
 
+  private gira60(): void {
+    this.motore.renderer.setAnimationLoop((t: number) => this.fotogramma(t));
+  }
+
+  /** Momenti delle ultime interruzioni della scheda video, in millisecondi. */
+  private guasti: number[] = [];
+
+  /**
+   * La scheda video si è interrotta (memoria piena, app in secondo piano a lungo, calore). Volo, missione e mondo stanno nella memoria normale:
+   * si aspetta di essere in primo piano, si riparte con una scheda nuova e si riprende dallo stesso istante.
+   */
+  async rinasci(): Promise<void> {
+    const c = CONFIG.guasto;
+    const adesso = performance.now();
+    this.guasti = [...this.guasti.filter((t) => adesso - t < c.entro * 1000), adesso];
+    const scopri = copri('Un attimo…', 'La scheda video dell’iPad si è interrotta. Riprendo da dove eri.');
+    try {
+      if (this.guasti.length > c.massimo) throw new Error(`${this.guasti.length} interruzioni in pochi minuti`);
+      for (let prova = 1; ; prova++) {
+        while (document.hidden) await new Promise((r) => document.addEventListener('visibilitychange', r, { once: true }));
+        await new Promise((r) => setTimeout(r, c.attesa * prova * 1000));
+        try {
+          await this.motore.rinasci();
+          break;
+        } catch (e) {
+          registraErrore(e);
+          if (prova >= c.tentativi) throw e;
+        }
+      }
+      const { renderer } = this.motore;
+      // l'interruzione dice che si chiedeva troppo: si riparte più leggeri, e si risale con calma
+      if (this.risoluzioneAutomatica) this.motore.risoluzione(this.adatta.ricomincia());
+      this.timer = new THREE.GPUTimer(renderer);
+      this.misuraInCorso = false;
+      this.composizione.rinasci();
+      this.cielo.rinasci(renderer);
+      this.ombre.daRifare();
+      this.riquadro.rinasci();
+      await this.compila();
+      this.ultimo = null;
+      this.azzeraMisure();
+      this.disegna();
+      this.gira60();
+    } catch (e) {
+      erroreGrave('La scheda video si è interrotta', e);
+    } finally {
+      scopri();
+    }
+  }
+
   pausa(ferma: boolean): void {
     this.inPausa = ferma;
     this.ultimo = null;
   }
 
   private fotogramma(t: number): void {
-    if (this.inPausa) return;
+    if (this.inPausa || this.motore.perso) return;
     const ms = this.ultimo === null ? null : t - this.ultimo;
+    // iPad caldo e già al minimo: uno sì e uno no, 30 costanti
+    if (this.adatta.mezzi && this.risoluzioneAutomatica && this.sessione && !this.congelato && ms !== null && ms < 25) return;
     this.ultimo = t;
     if (ms === null) return this.disegna();
     this.statistiche.aggiungi(ms);
@@ -652,7 +740,7 @@ export class Gioco {
     if (cronometra) this.timer.begin();
     // i contatori si azzerano da soli a ogni fotogramma: si leggono qui, appena disegnato
     const prima = { d: conta.drawCalls, t: conta.triangles };
-    this.riquadro.disegna();
+    this.riquadro.disegna(this.turni.vistaGancio);
     this.composizione.sulMondo(() => {
       renderer.render(scena, camera);
       this.lavoro = { disegni: conta.drawCalls - prima.d, triangoli: Math.round(conta.triangles - prima.t) };

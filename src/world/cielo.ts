@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { cameraPosition, dot, exp, float, floor, fog, fract, Fn, If, length, max, mix, normalize, pmremTexture, positionWorld, pow, smoothstep, sqrt, uniform, vec2, vec3 } from 'three/tsl';
 import { CONFIG } from '../config';
+import type { Turni } from '../fx/turni';
 import type { Coppia, Numero, Terna } from '../fx/tipi';
 import { type AriaCielo, ariaCielo, type Colore, G, mediaCielo } from './aria-cielo';
 import { luce } from './luce';
@@ -21,8 +22,10 @@ export class Cielo {
   readonly nubi = new Nubi();
   private readonly gruppo = new THREE.Group();
   private readonly volta: THREE.Mesh;
-  private readonly pmrem: THREE.PMREMGenerator;
+  private pmrem: THREE.PMREMGenerator;
   private riflessi: THREE.CubeRenderTarget | null = null;
+  /** Il cielo da solo, per ricavarne i riflessi. Sempre la stessa: Three.js tiene in memoria tutto ciò che è legato a ogni scena disegnata. */
+  private readonly soloCielo = new THREE.Scene();
   /** Ora e tempo per cui sono stati fatti i riflessi. */
   private fatti = '';
   private attesa = 0;
@@ -175,12 +178,12 @@ nubi.guarda(d as unknown as Terna, cameraPosition as unknown as Terna, dot(d, lu
   }
 
   /** A ogni fotogramma: le nuvole scorrono e la luce segue l'orologio. I riflessi, più cari, si rifanno solo quando la luce è cambiata. */
-  aggiorna(ora: number, meteo: Meteo, vento: THREE.Vector3, dt: number): void {
+  aggiorna(ora: number, meteo: Meteo, vento: THREE.Vector3, dt: number, turni: Turni): void {
     this.nubi.passo(vento, dt);
     this.luci(ora, meteo);
     this.attesa += dt;
     const chiave = this.chiave(ora, meteo.adesso);
-    if (chiave === this.fatti || this.attesa < CONFIG.cielo.ogniRiflessi) return;
+    if (chiave === this.fatti || this.attesa < CONFIG.cielo.ogniRiflessi || !turni.raro()) return;
     this.rifletti();
     this.fatti = chiave;
     this.attesa = 0;
@@ -276,16 +279,22 @@ nubi.guarda(d as unknown as Terna, cameraPosition as unknown as Terna, dot(d, lu
     this.u.suolo.value = quota;
   }
 
+  /** Dopo un'interruzione della scheda video: i riflessi stavano solo lì, vanno rifatti. */
+  rinasci(renderer: THREE.WebGPURenderer): void {
+    this.pmrem = new THREE.PMREMGenerator(renderer);
+    this.fatti = '';
+    this.rifletti();
+  }
+
   private rifletti(): void {
     const { u } = this;
     // i riflessi si ricavano dal cielo stesso, senza il disco del sole (altrimenti farebbe macchie)
-    const scenaCielo = new THREE.Scene();
     const dove = this.volta.position.clone();
     this.gruppo.remove(this.volta);
     this.volta.position.set(0, 0, 0);
-    scenaCielo.add(this.volta);
+    this.soloCielo.add(this.volta);
     u.riflesso.value = 1;
-    this.riflessi = this.pmrem.fromScene(scenaCielo, 0.02, 1, CONFIG.disegno.lontano, this.riflessi ? { renderTarget: this.riflessi } : {});
+    this.riflessi = this.pmrem.fromScene(this.soloCielo, 0.02, 1, CONFIG.disegno.lontano, this.riflessi ? { renderTarget: this.riflessi } : {});
     u.riflesso.value = 0;
     this.volta.position.copy(dove);
     this.gruppo.add(this.volta);

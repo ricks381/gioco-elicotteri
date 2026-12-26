@@ -138,6 +138,12 @@ export class Composizione {
     this.mezzo.value.set(l, a);
   }
 
+  /** Dopo un'interruzione della scheda video: stessa ricetta, motore nuovo. */
+  rinasci(): void {
+    this.finale.renderer = this.motore.renderer;
+    this.finale.needsUpdate = true;
+  }
+
   /** Fa disegnare qualcosa nell'immagine del mondo. */
   sulMondo<T>(fai: () => T): T {
     const { renderer } = this.motore;

@@ -124,6 +124,8 @@ export const CONFIG = {
     /** Allungamento con il peso massimo appeso (0,012 = 1,2%) e quanto si smorza il rimbalzo (1 = subito). */
     cede: 0.012,
     smorza: 0.35,
+    /** Si piega sullo spigolo di un edificio solo se ci arriva poco alla volta: metri di strada in più, oltre i quali resta dritta. */
+    spigolo: 0.25,
     /** Velocità massima, in m/s, e quanto in fretta parte e si ferma, in m/s². */
     velocita: 3,
     rampa: 3,
@@ -204,6 +206,11 @@ export const CONFIG = {
     lontano: 240,
     /** Oltre questi metri non si disegnano proprio. */
     invisibili: 1400,
+    /**
+     * Lasciato a motori spenti, tocca terra piano ma corre ancora in avanti: striscia sulla base invece di inciampare e rotolare.
+     * Discesa massima (m/s) perché valga, secondi, attrito, quanto resta dritto, e quanto contano i colpi dal basso (1 = tutti).
+     */
+    striscia: { discesa: 4, secondi: 7, attrito: 0.4, dritto: 5, colpi: 0.35 },
     /** Metri (e radianti) entro cui un oggetto posato si sta solo assestando: le sue cinghie restano ferme e non si ricalcolano. */
     assesta: 0.03,
     /** Quelli sul lato est del piazzale di casa: metri a est e a sud del suo centro, prua in gradi. */
@@ -648,6 +655,12 @@ export const CONFIG = {
     /** Grumi nella foschia: differenza tra dove è fitta e dove è rada (0-1), e quanto si stacca il lato in luce da quello in ombra. */
     contrasto: 0.7,
     rilievo: 2.6,
+    /**
+     * Vista da lontano la nuvola si gonfia in grandi volute, e il bordo rado svanisce tra l'una e l'altra.
+     * `metri` = distanza a cui comincia e a cui è completo; `largo` = quattro volute, in metri; `morde` = fittezza (1/m) sotto cui il bordo si strappa;
+     * `sposta` = metri di cui le volute piegano il contorno.
+     */
+    daLontano: { metri: [70, 130], largo: 95, morde: 0.02, sposta: 34 },
     /** Quanta luce lascia passare di lato: più alto = lato in ombra più scuro. */
     ombra: 1.4,
     /** Turbolenza che rimescola le nuvole, rispetto alla velocità dell'aria lì attorno. */
@@ -713,6 +726,8 @@ export const CONFIG = {
     /** Quanto sono chiare le foglie (1 = come nelle foto di partenza) e quanto il sole le attraversa in controluce. */
     chiarezza: 0.48,
     controluce: 0.05,
+    /** Le foto da lontano non hanno le ombre di una fronda sull'altra: si scuriscono un po' per pareggiare il modello. */
+    lontaneChiare: 0.85,
     /** Non si disegna più ciò che appare più piccolo di così: altezza divisa per distanza. */
     minuscola: 0.0022,
     /** Quale versione rimpicciolita della foto usare: più alto = più sfocata e più stabile. */
@@ -723,7 +738,7 @@ export const CONFIG = {
 
   /** Ciuffi d'erba, solo vicino alla telecamera. */
   erba: {
-    /** Fino a quanti metri crescono, e ogni quanti metri ce n'è uno. Con la risoluzione al minimo se ne disegna la metà. */
+    /** Fino a quanti metri crescono, e ogni quanti metri ce n'è uno. Se l'iPad fatica se ne disegnano meno (`qualita`). */
     raggio: 46,
     distanza: 0.58,
     chiarezza: 0.6,
@@ -794,6 +809,35 @@ export const CONFIG = {
     campoVisivo: 38,
     /** Luminosità generale dell'immagine. */
     esposizione: 0.15,
+  },
+
+  /** Che cosa cede, e quando, se l'iPad scalda e rallenta: prima la risoluzione (vedi `disegno`), poi erba e granelli, infine 30 fotogrammi costanti. L'ombra dell'elicottero mai. */
+  qualita: {
+    /** Parte dei fotogrammi in ritardo, in un secondo e mezzo: oltre `molti` si scende subito, oltre `pochi` se succede due volte di fila. */
+    molti: 0.25,
+    pochi: 0.07,
+    /** Millisecondi della scheda video: sopra `pieno` non ha più margine, sotto `libero` può fare di più (un fotogramma ne ha 16,7). */
+    pieno: 13,
+    libero: 10,
+    /** Quanta erba e quanti granelli restano al minimo, a passi di quanto, e in quanti secondi svaniscono. */
+    abbondanzaMinima: 0.5,
+    passoAbbondanza: 0.125,
+    sfuma: 2.5,
+    /** Secondi con tutto al minimo prima di passare a 30 fotogrammi costanti. */
+    primaDeiMezzi: 6,
+    /** Secondi prima di riprovare una qualità che non reggeva; raddoppiano ogni volta che ci ricasca, fino al massimo. */
+    attesa: 60,
+    attesaMassima: 480,
+  },
+
+  /** La scheda video si interrompe (memoria piena, app in secondo piano a lungo): il gioco riparte da solo. */
+  guasto: {
+    /** Secondi da aspettare prima di riprovare, moltiplicati per il numero del tentativo, e quanti tentativi. */
+    attesa: 0.6,
+    tentativi: 5,
+    /** Più di `massimo` interruzioni entro tanti secondi: c'è qualcosa di serio, meglio dirlo. */
+    massimo: 4,
+    entro: 240,
   },
 
   cielo: {
@@ -897,6 +941,9 @@ export const CONFIG = {
     /** Posizione laterale dei due elicotteri, in metri. */
     postoSeahawk: -11,
     postoChinook: 12,
+    /** Quanto la telecamera sta in alto rispetto all'elicottero, in metri ogni metro di distanza circa: nel menu, e in Volo libero dove deve vedersi il cielo. */
+    alta: 0.17,
+    bassa: 0.03,
     /** Giri lenti della telecamera, finché non si tocca lo schermo: gradi al secondo. */
     rotazione: 2.2,
     /** Durata dello spostamento da un elicottero all'altro, in secondi. */

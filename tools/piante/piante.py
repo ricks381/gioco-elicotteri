@@ -2,7 +2,8 @@
 
 1. fotografa rametti e ciuffi veri e li mette in un'immagine sola (`rami.png`);
 2. costruisce alberi leggeri con quei rametti, in due versioni: vicino e a media distanza (`piante.bin`);
-3. fotografa ogni albero da 8 lati e 3 altezze: da lontano nel gioco si vede la foto (`lontane.png`).
+3. fotografa ogni albero da 8 lati e 3 altezze: da lontano nel gioco si vede la foto (`lontane.png`),
+   con un'altra immagine che dice da che parte guarda ogni foglia, per dare luce e ombra alla chioma (`verso.png`).
 
 Uso: npm run piante                 (scarica 150 MB la prima volta, poi un paio di minuti)
      ... piante.py lavoro rami      solo il punto 1        ... piante.py lavoro alberi     solo 2 e 3
@@ -438,7 +439,11 @@ def alberi():
     L(tr.outputs[0], mx.inputs[1])
     L(em.outputs[0], mx.inputs[2])
     L(mx.outputs[0], fine.inputs[0])
+    verso = N('ShaderNodeAttribute')
+    verso.attribute_name = 'verso'
     foglio = np.zeros((LATO, LATO, 4))
+    # il verso delle foglie cambia piano: basta mezza misura
+    versi = np.full((LATO // 2, LATO // 2, 3), (0.5, 0.5, 1.0))
     lati = []
     grande = PICCOLA * 2
     for w, (nome, livelli) in enumerate(tutte.items()):
@@ -450,6 +455,8 @@ def alberi():
         # l'ombra tra le foglie resta nella foto; un po' di più dove la chioma guarda in basso
         o = ao * (0.86 + 0.14 * n[:, 1])
         mesh.color_attributes.new('luce', 'FLOAT_COLOR', 'POINT').data.foreach_set('color', np.c_[o, o, o, np.ones(len(o))].ravel())
+        # verso della superficie, da -1..1 a 0..1, con gli assi di Blender
+        mesh.color_attributes.new('verso', 'FLOAT_COLOR', 'POINT').data.foreach_set('color', np.c_[np.c_[n[:, 0], -n[:, 2], n[:, 1]] * 0.5 + 0.5, np.ones(len(o))].ravel())
         mesh.materials.append(m)
         lato = max(1.04, 2.06 * np.hypot(p[:, 0], p[:, 2]).max())
         lati.append(lato)
@@ -469,22 +476,36 @@ def alberi():
             s.render.resolution_x, s.render.resolution_y = grande * GIRI, grande
             s.render.filepath = os.path.abspath(f'{LAVORO}/lontano.png')
             bpy.ops.render.render(write_still=True)
+            r = np.asarray(Image.open(f'{LAVORO}/lontano.png').convert('RGBA')) / 255
+            L(verso.outputs['Color'], em.inputs[0])
+            bpy.ops.render.render(write_still=True)
+            L(per.outputs[0], em.inputs[0])
+            v = np.asarray(Image.open(f'{LAVORO}/lontano.png').convert('RGBA')) / 255
             for ob in copie:
                 bpy.data.objects.remove(ob)
-            r = np.asarray(Image.open(f'{LAVORO}/lontano.png').convert('RGBA')) / 255
             a = r[..., 3]
             col = lineare(allarga(r[..., :3], a))
             # rimpicciolita a metà pesando il colore con quanto è pieno
             meta = lambda v: v.reshape(PICCOLA, 2, PICCOLA * GIRI, 2, -1).mean((1, 3))
             pieno = meta(a[..., None])
             c = meta(col * (a[..., None] + 0.01)) / (pieno + 0.01)
+            quarto = lambda v: v.reshape(PICCOLA // 2, 4, PICCOLA // 2 * GIRI, 4, -1).mean((1, 3))
+            nn = quarto(lineare(allarga(v[..., :3], v[..., 3])) * 2 - 1)
             for j in range(GIRI):
                 x = w * GIRI * len(ALTEZZE) + e * GIRI + j
                 rr, cc = (x // 16) * PICCOLA, (x % 16) * PICCOLA
                 b = slice(j * PICCOLA, (j + 1) * PICCOLA)
                 foglio[rr:rr + PICCOLA, cc:cc + PICCOLA, :3] = video(c[:, b])
                 foglio[rr:rr + PICCOLA, cc:cc + PICCOLA, 3] = pieno[:, b, 0]
+                # dagli assi della pianta girata a quelli della foto: destra, alto, verso chi guarda
+                h = PICCOLA // 2
+                t = nn[:, j * h:(j + 1) * h]
+                a = -j / GIRI * 2 * np.pi
+                X, Y, Z = t[..., 0] * np.cos(a) - t[..., 1] * np.sin(a), t[..., 0] * np.sin(a) + t[..., 1] * np.cos(a), t[..., 2]
+                f = np.stack([X, Y * np.sin(g) + Z * np.cos(g), -Y * np.cos(g) + Z * np.sin(g)], -1)
+                versi[rr // 2:rr // 2 + h, cc // 2:cc // 2 + h] = f / np.maximum(np.linalg.norm(f, axis=-1, keepdims=True), 1e-3) * 0.5 + 0.5
     Image.fromarray((np.clip(foglio, 0, 1) * 255).round().astype(np.uint8)).save(f'{LAVORO}/lontane.png')
+    Image.fromarray((np.clip(versi, 0, 1) * 255).round().astype(np.uint8)).save(f'{LAVORO}/verso.png')
     scrivi(tutte, lati)
 
 

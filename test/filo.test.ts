@@ -1,3 +1,4 @@
+import RAPIER from '@dimforge/rapier3d-compat';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Vector3 } from 'three/webgpu';
 import { CONFIG } from '../src/config';
@@ -97,6 +98,23 @@ describe('come si vede la corda', () => {
     vivi(f, 2, () => p, a, null, () => (mosso = Math.max(mosso, mossa(f))));
     expect(mosso).toBeLessThan(0.02);
     for (let i = 0; i < 32; i++) expect(f.adesso[i * 3 + 1]! - mondo.rilievo.altezza(f.adesso[i * 3]!, f.adesso[i * 3 + 2]!)).toBeGreaterThan(-0.005);
+  });
+
+  it('ristesa altrove dimentica le superfici toccate prima, e non esplode', () => {
+    const f = new Filo(mondo, 0.022);
+    // sotto una lastra: la superficie più vicina è sopra la corda, e la spinge in giù
+    const lastra = mondo.rapier.createCollider(RAPIER.ColliderDesc.cuboid(6, 0.1, 6).setTranslation(-300, 60, 0));
+    mondo.aggiorna();
+    const sotto = posa([-300, 59.8, 0], [-299, 59.5, 0], 3);
+    f.stendi(sotto);
+    vivi(f, 1, () => sotto, aria());
+    mondo.rapier.removeCollider(lastra, false);
+    mondo.aggiorna();
+    const nuova = posa([400, 200, 0], [400, 199.98, 0], 0.03);
+    f.stendi(nuova);
+    let lontano = 0;
+    vivi(f, 1, () => nuova, aria(8), null, () => { for (let i = 0; i < f.n; i++) lontano = Math.max(lontano, Math.hypot(f.adesso[i * 3]! - 400, f.adesso[i * 3 + 1]! - 200)); });
+    expect(lontano).toBeLessThan(0.3);
   });
 
   it('con le cinghie lente il gancio si posa sul tetto del carico, senza attraversarlo', () => {

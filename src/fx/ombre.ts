@@ -3,7 +3,7 @@ import { add, float, Fn, If, interleavedGradientNoise, lightShadowMatrix, max, m
 import { CONFIG } from '../config';
 import { limita } from '../physics/numeri';
 import type { Coppia, Numero, Quaterna, Terna } from './tipi';
-
+import type { Turni } from './turni';
 
 /** Strati della scena: ogni mappa delle ombre disegna solo i suoi. La telecamera li vede tutti. */
 export const STRATI = { mondo: 0, elicottero: 1, carteAlberi: 2, alberi: 3 } as const;
@@ -145,7 +145,6 @@ export class Ombre {
   private readonly discoA = uniformArray(this.valori.a, 'vec4');
   private readonly discoB = uniformArray(this.valori.b, 'vec4');
   private readonly discoC = uniformArray(this.valori.c, 'vec4');
-  private turno = 0;
   private attesa = 0;
   private readonly soleLarga = new THREE.Vector3();
 
@@ -270,8 +269,9 @@ export class Ombre {
   /**
    * Una volta per fotogramma, prima di disegnare.
    * `corpi` = chi sta nella mappa dedicata (il primo è l'elicottero); `suolo` = quota del terreno sotto la telecamera.
+   * L'ombra dell'elicottero si rifà sempre; quelle del mondo quando tocca a loro.
    */
-  aggiorna(camera: THREE.PerspectiveCamera, sole: THREE.Vector3, corpi: readonly Corpo[], dischi: readonly DiscoOmbra[], alto: number, suolo: number, dt: number): void {
+  aggiorna(camera: THREE.PerspectiveCamera, sole: THREE.Vector3, corpi: readonly Corpo[], dischi: readonly DiscoOmbra[], alto: number, suolo: number, dt: number, turni: Turni): void {
     const o = CONFIG.ombre;
     const { valori } = this;
     this.verso.value.copy(sole);
@@ -306,26 +306,26 @@ export class Ombre {
       valori.c[i]!.set(d?.pale ?? 1, d?.fase ?? 0, d?.piano ? o.sfarfallio : 0, 0);
     }
 
-    // --- mondo vicino: attorno a dove si guarda, un fotogramma sì e uno no
     const avanti = camera.getWorldDirection(new THREE.Vector3()).setY(0);
     const qui = (metri: number) => camera.position.clone().addScaledVector(avanti, metri).setY(suolo);
     const basso = Math.max(0.12, sole.y);
-    const vicino = qui(o.areaVicina * 0.3);
-    this.turno++;
     this.attesa += dt;
-    const salto = vicino.distanceTo(this.vicina.centro) > o.areaVicina * 0.15;
-    if (salto || this.turno % 2 === 0) {
-      const lungo = Math.min(1100, (o.areaVicina * 0.75) / basso + 60);
-      this.vicina.inquadra(vicino, sole, o.areaVicina, lungo, lungo, 0.09, 0.045);
-    }
     // --- mondo lontano: solo quando ci si è spostati, o il sole è andato avanti
     const lontano = qui(o.areaLarga * 0.28);
     const via = lontano.distanceTo(this.larga.centro);
-    if (via > o.areaLarga * 0.45 || (this.attesa > 0.4 && this.turno % 2 === 1 && (via > o.areaLarga * 0.1 || sole.distanceTo(this.soleLarga) > 0.004)) || this.attesa > o.ogniLarga) {
+    const vecchia = (this.attesa > 0.4 && (via > o.areaLarga * 0.1 || sole.distanceTo(this.soleLarga) > 0.004)) || this.attesa > o.ogniLarga;
+    if (via > o.areaLarga * 0.45 || (vecchia && turni.raro())) {
       const lungo = Math.min(2500, (o.areaLarga * 0.75) / basso + 150);
       this.larga.inquadra(lontano, sole, o.areaLarga, lungo, lungo, 0.6, 0.35);
       this.soleLarga.copy(sole);
       this.attesa = 0;
+    }
+    // --- mondo vicino: attorno a dove si guarda, un fotogramma sì e uno no
+    const vicino = qui(o.areaVicina * 0.3);
+    const salto = vicino.distanceTo(this.vicina.centro) > o.areaVicina * 0.15;
+    if (salto || turni.vicine) {
+      const lungo = Math.min(1100, (o.areaVicina * 0.75) / basso + 60);
+      this.vicina.inquadra(vicino, sole, o.areaVicina, lungo, lungo, 0.09, 0.045);
     }
   }
 

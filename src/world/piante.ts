@@ -3,6 +3,7 @@ import { attribute, cameraPosition, cross, float, Fn, fwidth, hash, max, mix, no
 import { CONFIG } from '../config';
 import { scarica } from '../core/errori';
 import { leggiKtx2 } from '../core/glb';
+import { STRATI, strato } from '../fx/ombre';
 import { soffio } from '../fx/scia';
 import type { Terna } from '../fx/tipi';
 import type { MondoFisico, Ostacolo } from '../physics/mondo';
@@ -26,9 +27,11 @@ export interface Piante {
   forme: Forma[];
   rami: THREE.CompressedTexture;
   lontane: THREE.CompressedTexture;
+  /** Da che parte guardano le foglie nelle foto da lontano. */
+  verso: THREE.CompressedTexture;
 }
 
-export const FILE_PIANTE = ['mondo/piante.bin', 'mondo/piante-rami.ktx2', 'mondo/piante-lontane.ktx2'] as const;
+export const FILE_PIANTE = ['mondo/piante.bin', 'mondo/piante-rami.ktx2', 'mondo/piante-lontane.ktx2', 'mondo/piante-verso.ktx2'] as const;
 
 /** Per ogni tipo del generatore, le forme tra cui scegliere e quanto è largo tronco e chioma, in altezze (vedi `tools/piante/piante.py`); `grande` = ingrandimento rispetto all'altezza del generatore. */
 const TIPI: { forme: number[]; tronco: number; chioma: number; grande: number }[] = [
@@ -51,7 +54,7 @@ type N2 = THREE.Node<'vec2'>;
 type N3 = THREE.Node<'vec3'>;
 
 export async function caricaPiante(renderer: THREE.WebGPURenderer, letto: (file: number) => (byte: number) => void): Promise<Piante> {
-  const [dati, rami, lontane] = await scarica('gli alberi', Promise.all([
+  const [dati, rami, lontane, verso] = await scarica('gli alberi', Promise.all([
     fetch(import.meta.env.BASE_URL + FILE_PIANTE[0]).then(async (r) => {
       if (!r.ok || !r.body) throw new Error(`${FILE_PIANTE[0]}: errore ${r.status}`);
       const b = await r.arrayBuffer();
@@ -60,6 +63,7 @@ export async function caricaPiante(renderer: THREE.WebGPURenderer, letto: (file:
     }),
     leggiKtx2(FILE_PIANTE[1], renderer, letto(1)),
     leggiKtx2(FILE_PIANTE[2], renderer, letto(2)),
+    leggiKtx2(FILE_PIANTE[3], renderer, letto(3)),
   ]));
   const testa = new Uint32Array(dati, 0, 1)[0]!;
   const voci = JSON.parse(new TextDecoder().decode(new Uint8Array(dati, 4, testa))) as { nome: string; lato: number; livelli: [number, number][] }[];
@@ -75,12 +79,12 @@ export async function caricaPiante(renderer: THREE.WebGPURenderer, letto: (file:
       return apri(q, i, vertici);
     }),
   }));
-  for (const t of [rami, lontane]) {
+  for (const t of [rami, lontane, verso]) {
     t.magFilter = THREE.LinearFilter;
     t.minFilter = THREE.LinearMipmapLinearFilter;
   }
   rami.anisotropy = 4;
-  return { forme, rami, lontane };
+  return { forme, rami, lontane, verso };
 }
 
 function apri(q: Int16Array, indici: Uint16Array, n: number): THREE.BufferGeometry {
@@ -275,15 +279,28 @@ export class Vegetazione {
     return m;
   }
 
-  /** Un disegno per ogni quarto di mappa per lato: la scheda video scarta da sola le piante vicine e quelle minuscole. */
+  /**
+   * Un disegno per ogni quarto di mappa per lato: la scheda video scarta da sola le piante vicine e quelle minuscole.
+   * Ogni foto ha accanto il verso delle foglie: la chioma prende luce e ombra come il modello. Girandoci attorno, da una foto
+   * alla seguente si passa a puntini. Nella mappa delle ombre lontane la stessa carta guarda il sole.
+   */
   private daLontano(lato: number): THREE.Mesh[] {
     const m = new MaterialeOpaco({ name: 'piante-lontane', side: THREE.DoubleSide });
-    const { lontane, forme } = this.piante;
+    const { lontane, verso: versi, forme } = this.piante;
     const [posto, modo, quale] = [attribute<'vec4'>('posto', 'vec4'), attribute<'vec4'>('modo', 'vec4'), attribute<'vec2'>('quale', 'vec2')];
     const angolo = attribute<'vec3'>('position', 'vec3');
-    const tessera = property('vec2', 'tesseraPianta');
-    const tonda = property('vec3', 'normalePiantaLontana');
+    const [tessera, altra, peso] = [property('vec2', 'tesseraPianta'), property('vec2', 'tesseraAltra'), property('float', 'pesoAltra')];
+    const [assi, asseSu, asseFronte] = [property('vec3', 'destraPianta'), property('vec3', 'suPianta'), property('vec3', 'frontePianta')];
     const nitida = property('float', 'nitidezzaPianta');
+    const orlo = angolo.xy.mul(0.985).add(0.5);
+    /** Dove sta, nell'immagine, la foto presa dall'altezza `riga` e dal lato `giro`. */
+    const foto = (riga: N1, giro: N1): N2 => {
+      const x = quale.x.mul(GIRI * SGUARDI.length).add(riga.mul(GIRI)).add(giro.add(GIRI).mod(GIRI)).add(0.5).floor().toVar();
+      return vec2(x.mod(PER_RIGA).add(orlo.x), x.div(PER_RIGA).floor().add(orlo.y.oneMinus())).div(PER_RIGA) as N2;
+    };
+    /** Da che lato si guarda la pianta, in passi da una foto all'altra. */
+    const lati = (v: N3): N1 => v.x.atan(v.z).sub(modo.x).div((2 * Math.PI) / GIRI).add(GIRI * 2).mod(GIRI) as N1;
+    const RAD = Math.PI / 180;
     m.positionNode = Fn(() => {
       const centro = posto.xyz.add(vec3(0, posto.w.mul(0.5), 0)).toVar();
       // la grandezza dipende dall'occhio vero (anche nella vista dal gancio), il cambio con i modelli da quello della telecamera principale
@@ -292,31 +309,54 @@ export class Vegetazione {
       const piano = v.xz.length().max(0.001).toVar();
       const verso = vec3(v.x.div(piano), 0, v.z.div(piano)).toVar();
       const gradi = v.y.div(piano).atan().mul(180 / Math.PI).toVar();
-      const riga = gradi.greaterThan(22).toFloat().add(gradi.greaterThan(59).toFloat()).toVar();
-      const alza = mix(mix(float(SGUARDI[0]), float(SGUARDI[1]), riga.min(1)), float(SGUARDI[2]), riga.sub(1).max(0)).mul(Math.PI / 180).toVar();
+      // tra un'altezza fotografata e l'altra la carta s'inclina a poco a poco
+      const riga = smoothstep(14, 30, gradi).add(smoothstep(48, 70, gradi)).toVar();
+      const alza = mix(mix(float(SGUARDI[0]), float(SGUARDI[1]), riga.min(1)), float(SGUARDI[2]), riga.sub(1).max(0)).mul(RAD).toVar();
       const destra = cross(vec3(0, 1, 0), verso).toVar();
       const su = vec3(0, alza.cos(), 0).sub(verso.mul(alza.sin())).toVar();
-      const fronte = verso.mul(alza.cos()).add(vec3(0, alza.sin(), 0)).toVar();
-      const giro = v.x.atan(v.z).sub(modo.x).div((2 * Math.PI) / GIRI).add(0.5).floor().mod(GIRI).toVar();
-      const x = quale.x.mul(GIRI * SGUARDI.length).add(riga.mul(GIRI)).add(giro).toVar();
-      const orlo = angolo.xy.mul(0.985).add(0.5);
-      tessera.assign(vec2(x.mod(PER_RIGA).add(orlo.x), x.div(PER_RIGA).floor().add(orlo.y.oneMinus())).div(PER_RIGA));
+      assi.assign(destra);
+      asseSu.assign(su);
+      asseFronte.assign(verso.mul(alza.cos()).add(vec3(0, alza.sin(), 0)));
+      const giro = lati(v as unknown as N3).toVar();
+      const [r, g] = [riga.add(0.5).floor().toVar(), giro.add(0.5).floor().toVar()];
+      const [dr, dg] = [riga.sub(r).toVar(), giro.sub(g).toVar()];
+      const pesoGiro = smoothstep(0.3, 0.5, dg.abs()).mul(0.5).toVar();
+      const diRiga = dr.abs().greaterThan(pesoGiro).toFloat().toVar();
+      tessera.assign(foto(r as unknown as N1, g as unknown as N1));
+      altra.assign(foto(r.add(dr.sign().mul(diRiga)) as unknown as N1, g.add(dg.sign().mul(diRiga.oneMinus())) as unknown as N1));
+      peso.assign(mix(pesoGiro, dr.abs(), diRiga));
       const lato = posto.w.mul(quale.y).toVar();
       nitida.assign(d.div(lato).mul(CONFIG.piante.nitidezza).log2().clamp(0, 4.5));
-      tonda.assign(destra.mul(angolo.x.mul(1.5)).add(su.mul(angolo.y.mul(1.1))).add(fronte.mul(0.55)).add(vec3(0, 0.45, 0)).normalize());
       const siVede = this.cambio(posto.xyz.distance(this.occhio) as N1).greaterThan(0.001).and(posto.w.div(d).greaterThan(CONFIG.piante.minuscola));
       const p = centro.add(destra.mul(angolo.x).mul(modo.y).add(su.mul(angolo.y)).mul(lato));
       // quelle da non disegnare si schiacciano in un punto
       return siVede.select(p, centro);
     })();
-    const uvs = varying(tessera, 'vTessera') as unknown as N2;
-    const foto = texture(lontane, uvs).level(varying(nitida, 'vNitida') as unknown as N1);
-    const seme = varying(modo.z, 'vSemeLontana') as unknown as N1;
-    this.foglie(m, foto.rgb as N3, seme);
-    m.normalNode = transformNormalToView(varying(tonda, 'vTonda').normalize());
+    m.castShadowPositionNode = Fn(() => {
+      const centro = posto.xyz.add(vec3(0, posto.w.mul(0.5), 0)).toVar();
+      const s = this.versoSole;
+      const piano = s.xz.length().max(0.001).toVar();
+      const destra = vec3(s.z.div(piano), 0, s.x.div(piano).negate()).toVar();
+      const su = s.cross(destra).toVar();
+      const alto = s.y.div(piano).atan().div(RAD).toVar();
+      tessera.assign(foto(alto.greaterThan(22).toFloat().add(alto.greaterThan(59).toFloat()) as unknown as N1, lati(s as unknown as N3).add(0.5).floor() as unknown as N1));
+      // più vicino l'ombra la fa già il modello; più lontano la mappa finisce
+      const d = posto.xyz.distance(this.occhio).toVar();
+      const siVede = d.greaterThan(CONFIG.piante.lontano).and(d.lessThan(CONFIG.ombre.areaLarga)).and(posto.w.greaterThan(1.2));
+      return siVede.select(centro.add(destra.mul(angolo.x).mul(modo.y).add(su.mul(angolo.y)).mul(posto.w.mul(quale.y))), centro);
+    })();
+    const mia = varying(tessera, 'vTessera') as unknown as N2;
+    m.maskShadowNode = texture(lontane, mia).level(float(1)).a.greaterThan(0.4);
     const grana = hash(screenCoordinate.x.mul(1.37).add(screenCoordinate.y.mul(311.7)));
+    const sorte = hash(screenCoordinate.x.mul(2.71).add(screenCoordinate.y.mul(173.3)).add(9));
+    const uvs = sorte.lessThan(varying(peso, 'vPesoAltra') as unknown as N1).select(varying(altra, 'vAltra') as unknown as N2, mia) as unknown as N2;
+    const livello = varying(nitida, 'vNitida') as unknown as N1;
+    const colore = texture(lontane, uvs).level(livello);
+    this.foglie(m, colore.rgb.mul(CONFIG.piante.lontaneChiare) as N3, varying(modo.z, 'vSemeLontana') as unknown as N1);
+    const n = texture(versi, uvs).level(livello.sub(1).max(0)).xyz.mul(2).sub(1);
+    m.normalNode = transformNormalToView((varying(assi, 'vDestraPianta') as unknown as N3).mul(n.x).add((varying(asseSu, 'vSuPianta') as unknown as N3).mul(n.y)).add((varying(asseFronte, 'vFrontePianta') as unknown as N3).mul(n.z)).normalize());
     const cambia = this.cambio(varying(posto.xyz.distance(this.occhio), 'vLontanaPianta') as unknown as N1);
-    const a = foto.a.mul((varying(nitida, 'vNitida2') as unknown as N1).mul(0.16).add(1));
+    const a = colore.a.mul(livello.mul(0.16).add(1));
     m.opacityNode = a.sub(0.42).div(fwidth(a).max(0.1)).add(0.5).clamp().mul(grana.lessThan(cambia).toFloat());
 
     const base = new THREE.PlaneGeometry(1, 1);
@@ -348,6 +388,9 @@ export class Vegetazione {
       const o = new THREE.Mesh(g, m);
       o.name = 'piante-lontane';
       o.receiveShadow = false;
+      // la loro ombra serve solo nella mappa lontana
+      o.castShadow = true;
+      strato(o, STRATI.carteAlberi);
       return o;
     });
   }

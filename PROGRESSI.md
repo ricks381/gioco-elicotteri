@@ -2,7 +2,7 @@
 
 ## A che punto siamo
 
-La Fase 7 è completa: **7A Suoni** e **7B Menu, addestramento e missioni 1-3** approvate; **7C Missioni 4-8, scritte e salvataggio** approvata il 25 dicembre 2026 ("la 7C va bene, ma non cominciare la 8"). La richiesta completa è in `docs/fase7.md`. **La Fase 8 è in corso** dalla sera del 25 dicembre 2026: l'utente l'ha chiesta tutta in una notte, senza aspettare il suo ok tra un blocco e l'altro. La richiesta completa è in `docs/fase8.md`.
+La Fase 7 è completa: **7A Suoni** e **7B Menu, addestramento e missioni 1-3** approvate; **7C Missioni 4-8, scritte e salvataggio** approvata il 25 dicembre 2026 ("la 7C va bene, ma non cominciare la 8"). La richiesta completa è in `docs/fase7.md`. **La Fase 8 è finita** nella notte tra il 25 e il 26 dicembre 2026: l'utente l'ha chiesta tutta insieme, senza aspettare il suo ok tra un blocco e l'altro. **Ora si aspettano le sue prove sull'iPad**; da qui in poi vale di nuovo una fase alla volta. La richiesta completa è in `docs/fase8.md`.
 
 | Fase | Stato |
 |---|---|
@@ -17,7 +17,7 @@ La Fase 7 è completa: **7A Suoni** e **7B Menu, addestramento e missioni 1-3** 
 | 7A. Suoni | fatta e approvata |
 | 7B. Menu, addestramento, prime missioni | fatta e approvata |
 | 7C. Altre missioni e salvataggio | fatta e approvata |
-| 8. Rifinitura | in corso, un blocco alla volta |
+| 8. Rifinitura | fatta nella notte del 25 dicembre 2026, da provare su iPad |
 
 ## Fase 8: diario della notte
 
@@ -45,7 +45,7 @@ Chi riprende: guardare la tabella, continuare dalla prima riga non chiusa, e leg
 | 4e | Pezzetti di carta | **chiuso**: foglietti piegati che rotolano, qualcuno di cartone |
 | 4f | Maniche del pilota | **chiuso**, in tutti e due gli elicotteri: guardando in basso si vedono petto, braccia e mani interi (prima erano gusci vuoti) |
 | 4g | Tessuto dei sedili | **chiuso** (Seahawk): da vicino si vedono i fili della trama |
-| 5 | Controllo finale | in corso: dieci difetti chiusi, scene A-H confrontate (niente è peggiorato), pulizia e documenti fatti; resta la serie completa dei test sulla versione finale |
+| 5 | Controllo finale | **chiuso**: dieci difetti corretti, scene A-H confrontate (niente è peggiorato), pulizia e documenti fatti, tutti i controlli superati sulla versione finale, mezz'ora di volo compresa |
 
 ### I dieci difetti più evidenti, trovati giocando tutto con dita e controller (blocco 5)
 
